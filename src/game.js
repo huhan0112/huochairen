@@ -56,6 +56,7 @@ export class Game{
     if(!this.run.choices?.[index])return false;
     const old=this.run.stats;
     this.run.take(index);
+    if(this.travel?.fitted)this.run.stats=this.travel.attributes(this.run);
     this.p.maxHP=this.run.stats.life;
     this.p.hp+=this.p.maxHP-old.life;
     this.run.advance();
@@ -191,6 +192,7 @@ export class Game{
     if(input.click)p.queued=old?max(.19,old.dur-old.t+.09):.19;
     if(input.evade){p.evade=input.evade;p.dodgeBuffer=.235}
     if(input.sword!=null&&SWORDS[input.sword])p.swap=SWORDS[input.sword];
+    else if(input.sword===3&&this.travel?.quickSword())p.swap=this.travel.quickSword();
     const evade=p.dodgeBuffer>0?p.evade:null;
     const progress=old?old.t/old.dur:0;
     const ready=!old||old.kind==='attack'&&(progress<.17||progress>=.41)||
@@ -207,7 +209,7 @@ export class Game{
     if(!p.action){
       if(p.swap){
         if(p.swap!==p.weapon){
-          p.weapon=p.swap; this.sound('swap');
+          p.weapon=p.swap;this.travel?.swapped(this);this.sound('swap');
           this.fx.flash(p.x+p.pose.blade.guard[0]*HERO_SCALE,p.y+p.pose.blade.guard[1]*HERO_SCALE,p.pose.blade.guard[2]*HERO_SCALE,45,p.a,p.weapon.edge,.18);
         }
         p.swap=null;
@@ -482,6 +484,7 @@ export class Game{
       this.run=new Journey();this.age=0;this.killsToHeal=0;this.seq=0;this.lights=[];
       this.deathNotice=3.2;this.feedback.focus=null;
       p.maxHP=100;p.queued=p.special=p.wait=p.dodgeBuffer=0;p.swap=null;
+      if(this.travel?.fitted)this.travel.refresh(this);
       this.foes.length=0;this.spawnIn=.35;this.waves.reset();
       for(let i=0;i<48;i++){
         const a=rand(0,TAU),v=rand(64,242);

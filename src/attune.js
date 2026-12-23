@@ -264,7 +264,8 @@ export function progress(c,g,pause=false){
     text(c,'暂 停',0,-26,58,pearl,brush);
     text(c,'P 继续战斗     ·     Esc 保存并返回画卷',0,36,18,gold,numbers);
     text(c,'N 伤害数字     ·     V 减弱特效     ·     M 声音',0,69,15,pearl,numbers);
-    text(c,'死亡将清空等级、经验与碎片，保留剑和地图',0,108,15,gold,numbers);
+    text(c,'G 寻枫     ·     古枫旁 F 触印     ·     B 行囊',0,142,15,pearl,numbers);
+    text(c,'阵亡清空等级、经验与碎片，保留行囊和地图',0,108,15,gold,numbers);
   }
   c.restore();
 }

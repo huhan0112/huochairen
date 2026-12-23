@@ -42,6 +42,8 @@ button:focus-visible{outline:2px solid #9e4126}
 .populated .enter,.entry:hover b,.entry:focus-visible b{color:var(--seal)}
 .populated .chap:before{border-color:#133c38}
 .manage{margin-top:.67em;display:inline-flex;align-items:center;justify-content:center;gap:.49em;padding:.34em .5em;font-size:.91em;letter-spacing:.15em}
+.visit{margin-left:.87em;border-left:1px solid var(--hair);padding:.18em .26em .18em 1.28em;color:#8c321d;font-size:.9em;letter-spacing:.12em;vertical-align:baseline}
+.visit:hover,.visit:focus{color:#b03017;text-decoration:underline;text-underline-offset:.35em}
 .manage svg{width:1.12em;height:1.12em}
 .manage:hover,.manage:focus,.act:hover,.act:focus{color:var(--seal);text-decoration:underline;text-underline-offset:.33em}
 .act{z-index:1;margin-right:.16em;font-size:.86em;padding:.33em;letter-spacing:.1em}

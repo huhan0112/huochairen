@@ -127,12 +127,17 @@ function dressingKeys(l){
   if(y<17*u)return null;
   const x=narrow?-88:-104;
   const box=(k,width)=>({x:right+(k-width)*u,y:y-16*u,w:width*u,h:32*u});
-  return {right,y,u,x,boxes:[box(x+8,112),box(7,76)],hint:y+39*u<slots[3].y};
+  const bx=x-212;
+  return {right,y,u,x,bx,boxes:[box(x+8,112),box(7,76),box(bx+92,92)],hint:y+39*u<slots[3].y};
 }
-function drawKeys(c,keys,worn,hot){
+function drawKeys(c,keys,worn,hot,fitted){
   const {right,y,u,x,hint}=keys;
   c.save();c.translate(right,y);c.scale(u,u);
-  const label=worn?'卸下行装':'穿上行装';
+  const bx=keys.bx;
+  c.fillStyle=hot===14?'#77371d':'#233d34';c.fillRect(bx,-16,92,32);
+  c.lineWidth=.8;c.strokeStyle='#ebcb8d';c.strokeRect(bx+3,-13,86,26);
+  write(c,'B   行囊',bx+46,0,17,body,'#fff3d4',400,80);
+  const label=fitted?(worn?'隐藏行装':'显示行装'):(worn?'卸下行装':'穿上行装');
   write(c,'C  '+label,x,0,17.5,body,'#432f24',400,95,'right');
   write(c,'R  试剑',0,0,17.5,body,'#7e2716',400,75,'right');
   line(c,[[x+16,-8],[x+16,8]],'#7d705b99',.84);
@@ -140,7 +145,7 @@ function drawKeys(c,keys,worn,hot){
     const left=hot===12?x-95:-65,end=hot===12?x+4:4;
     spear(c,left,15,end,11,1.43,'#b6381e');spear(c,left+7,14,end-7,15,.83,'#c23f28');
   }
-  if(hint)write(c,'点击部位可单独穿脱',0,27,13.5,body,'#706454',400,195,'right');
+  if(hint)write(c,fitted?'点击部位可打开行囊':'外观试装 · 点击部位穿脱',0,27,13.5,body,'#706454',400,195,'right');
   c.restore();
 }
 const labels=[[188,813,146,45],[493,813,144,45],[731,813,161,45],[1003,812,150,47],[1249,812,141,47]];
@@ -309,7 +314,7 @@ export class Profile {
     c.save();c.resetTransform();c.globalAlpha=1;
     if(this.opening){c.drawImage(this.opening,0,0);reveal(c,w,h,t)}
     c.drawImage(this.page,0,0);
-    if(this.keys)drawKeys(c,this.keys,this.g.p.look,this.hot);
+    if(this.keys)drawKeys(c,this.keys,this.g.p.look,this.hot,this.g.travel?.fitted);
     c.save();c.beginPath();c.rect(0,0,w,deck);c.clip();
     breeze(c,l,t,reduced);
     c.save();c.translate(w/2-836*s,top);c.scale(s,s);

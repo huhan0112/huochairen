@@ -1,8 +1,9 @@
 import alea from 'alea';
-import {qualities,trials,field,collection,slots,settle,filled,pct,LIMIT,goldMean,COOLDOWN,DROUGHT,MAX_CLEARS} from './掉落.js';
+import {qualities,trials,field,collection,slots,settle,filled,pct,LIMIT,goldMean,COOLDOWN,DROUGHT,DUPLICATES,MAX_CLEARS} from './掉落.js';
 import {FittingRoom} from './试衣.js';
 import {amount,labels} from '../试装.js';
-const $=id=>document.getElementById(id);
+import {root} from './页面.js';
+const $=id=>root.getElementById(id);
 const qs=qualities;
 const cssRank=q=>'style="color:'+qs[q].ink+'"';
 export function icon(i,q=-1){
@@ -19,6 +20,13 @@ export function rewardTile(item,index){
   const {i,q,pity,force,source,before,upgrade}=item;
   const reason=pity?'传说保底':force?'补齐缺位':source==='首胜'?'首胜加赠':before<0?'新部位':upgrade?'品质提升':'同款入囊';
   return `<div><button data-try-item="${index}" aria-label="试穿${qs[q].name}${slots[i].name}">${icon(i,q)}<b>${slots[i].name}</b><span ${cssRank(q)}>${qs[q].name} · ${stat(i,q)}</span><em>${reason}</em></button></div>`;
+}
+// The real tally is read-only. Rolls below use an independent book and RNG.
+function progress(b){
+  const next=!b.total?'首胜可再得一件白装':filled(b.best)===6?`传说 ${b.best.filter(q=>q===3).length} / 6 部位`:
+    b.repeat>=DUPLICATES?'下次必补未得部位':`连续重复 ${b.repeat} / ${DUPLICATES} 次`;
+  return `<hr><div class="sub"><h3>本卷守印</h3><span>通关 ${n(b.total)} 次</span></div>
+    <p style="margin-top:.5em">已得 ${filled(b.best)} / 6 部位　·　${next}<br>烬印保底进度 ${b.dry} / ${LIMIT}</p>`;
 }
 export class Book{
   constructor(state,refresh,notify){
@@ -45,12 +53,15 @@ export class Book{
     if('resetSim' in k){this.sim=collection();this.recent=null;this.resultNote='';this.updateSim()}
   }
   show(type,reward){
-    const s=this.state;
+    this.room.close();
+    const s=this.state,pages=$('pages');
     this.sampleTier=s.d;
-    $('pages').querySelector('.paper').scrollTop=0;
+    pages.querySelector('.paper').scrollTop=0;
+    const back=pages.querySelector('[data-home]');
+    if(back)back.firstChild.nodeValue=`返回${s.travel?.where??'谷口'} `;
     $('pageName').textContent=type==='loot'?'掉落簿':'行囊';
     $('pageKicker').textContent='丹 枫 谷　 /　'+(type==='loot'?'枫 印 拾 遗':'行 旅 六 件');
-    document.querySelectorAll('.tabs [data-show]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.show===type));
+    pages.querySelectorAll('.tabs [data-show]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.show===type));
     const paper=$('folio');
     if(type==='loot'){
       paper.innerHTML='<div class="bookCols"><section><h3>每次守印，必得一件</h3>'+
@@ -59,9 +70,9 @@ export class Book{
         '</tbody></table><p>表中为基础概率。首次通关再送一件不同部位的白装，三档共用一次。</p>'+
         '<dl class="details"><dt>补缺</dt><dd>连续两次主奖励都是已有部位，下一件从缺少的部位中等概率抽取。不同品质可混穿成套。</dd>'+
         '<dt>传说</dt><dd>烬印最多 '+LIMIT+' 次必出传说，出金重计。金装集齐前不重复，换难度保留计数。</dd>'+
-        '<dt>失守</dt><dd>失败不发装备，保留首胜和保底。守印不叠加野外掉落。</dd></dl>'+
-        '<hr><h3>野外偶得 <small class="note">　拟定</small></h3>'+
-        '<p style="margin-top:.5em">墨灵、狐影每只 '+pct(field[0].chance)+'，精英 '+pct(field[1].chance)+'。掉装后间隔 '+COOLDOWN+' 秒，累计战斗 '+(DROUGHT/60)+' 分钟未出，下一只精英必掉。野外规则尚未接入正式游戏。</p>'+
+        '<dt>失守</dt><dd>失败不发装备，保留首胜和保底。'+(s.travel?'':'守印不叠加野外掉落。')+'</dd></dl>'+
+        (s.travel?progress(s.book):'<hr><h3>野外偶得 <small class="note">　拟定</small></h3>'+
+        '<p style="margin-top:.5em">墨灵、狐影每只 '+pct(field[0].chance)+'，精英 '+pct(field[1].chance)+'。掉装后间隔 '+COOLDOWN+' 秒，累计战斗 '+(DROUGHT/60)+' 分钟未出，下一只精英必掉。野外规则尚未接入正式游戏。</p>')+
         '</section><section id="sim"></section></div>';
       this.updateSim();return;
     }
@@ -69,7 +80,7 @@ export class Book{
   }
   updateSim(){
     const b=this.sim,d=this.sampleTier,last=this.recent;
-    document.querySelectorAll('.ledger tbody tr').forEach((row,i)=>row.classList.toggle('sel',i===d));
+    $('folio').querySelectorAll('.ledger tbody tr').forEach((row,i)=>row.classList.toggle('sel',i===d));
     $('sim').innerHTML='<div class="sub"><h3>模拟掉落</h3><span>不计入行囊</span></div>'+
       '<div class="switches">'+choose('sample',d)+'</div><p>每次模拟代表一次成功守印，首胜赠礼和保底均按实战规则结算。</p>'+
       '<div class="buttons"><button class="red" data-roll="1">一次</button><button class="red" data-roll="10">十次</button><button class="red" data-roll="1000">千次</button><button data-reset-sim>重置</button></div>'+

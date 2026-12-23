@@ -1,4 +1,4 @@
-// Only a confirmed choice is passed to SealTrial. A fitting, the full-costume
+// Only a confirmed choice is passed back to the game. A fitting, the full-costume
 // illustration and the independent drop simulator never mint an item.
 import {Portrait} from '../../src/portrait.js';
 import {dressFigure} from '../../src/travel-portrait.js';
@@ -6,9 +6,10 @@ import paper from '../../art/moon-paper.png';
 import {fmt} from '../../src/growth.js';
 import {player,bonus,amount,labels,unit} from '../试装.js';
 import {example} from './试炼.js';
-import {slots,qualities as ranks,trials,empty,dressed,filled} from './掉落.js';
+import {slots,qualities as ranks,trials,empty,dressed,filled,LIMIT} from './掉落.js';
+import {root} from './页面.js';
 
-const $=id=>document.getElementById(id);
+const $=id=>root.getElementById(id);
 const fields=[['life','生命'],['power','物攻'],['speed','攻速'],['crit','暴击'],['armor','防御']];
 const disabled=when=>when?' disabled':'';
 const selected=when=>` aria-pressed="${when}"`;
@@ -33,10 +34,14 @@ class Model {
     const dpr=Math.min(2,devicePixelRatio||1);
     el.width=Math.round(el.clientWidth*dpr);el.height=Math.round(el.clientHeight*dpr);
     this.scale=Math.min(el.width/755,el.height/783);
+    // Glaze only the paper behind the actor. Fade the wash before the waterline
+    // so the scarf, sword edge, ink mountains and reflection keep their contrast.
+    this.wash=this.c.createLinearGradient(0,455,0,634);
+    this.wash.addColorStop(0,'#faf1df91');this.wash.addColorStop(1,'#faf1df00');
     this.actor=new Portrait(this.scale,dressFigure);this.paint();this.run();
   }
-  wear(gear){
-    this.hero=player(gear.map(q=>q>=0),0);
+  wear(gear,sword=0){
+    this.hero=player(gear.map(q=>q>=0),sword);
     this.canvas.setAttribute('aria-label',`侠客试衣，${slots.filter((_,i)=>i!==5&&gear[i]>=0).map(x=>x.name).concat(this.hero.weapon.name).join('、')}`);
     this.paint();this.run();
   }
@@ -50,12 +55,14 @@ class Model {
     const {c,canvas:{width:w,height:h},scale:s}=this;
     c.resetTransform();c.clearRect(0,0,w,h);c.save();
     c.translate(w/2-836*s,(h-783*s)/2-12*s);c.scale(s,s);
-    if(backdrop.naturalWidth)c.drawImage(backdrop,0,0);
+    if(backdrop.naturalWidth){
+      c.drawImage(backdrop,0,0);c.fillStyle=this.wash;c.fillRect(0,0,backdrop.naturalWidth,634);
+    }
     this.actor.draw(c,this.hero,this.time,.65,this.reduced&&this.time>=this.playUntil,true);
     c.restore();
   }
   run(){
-    if(this.frame||document.hidden||!this.canvas||this.c.isContextLost?.()||this.reduced&&this.time>=this.playUntil)return;
+    if(this.frame||document.hidden||!this.canvas?.isConnected||this.c.isContextLost?.()||this.reduced&&this.time>=this.playUntil)return;
     this.frame=requestAnimationFrame(now=>{
       this.frame=0;
       if(!this.last||now-this.last>=1000/60-1){
@@ -69,7 +76,7 @@ class Model {
   close(){
     this.stop();this.observer.disconnect();document.removeEventListener('visibilitychange',this.onVisibility);
     this.canvas.oncontextlost=this.canvas.oncontextrestored=null;
-    this.canvas=this.actor=this.c=null;
+    this.canvas=this.actor=this.c=this.wash=null;
   }
 }
 
@@ -79,10 +86,11 @@ export class FittingRoom {
   }
   get opened(){return !!this.model}
   open(folio,reward){
-    const {book,d}=this.state;
-    this.base=example(d).stats;
+    const {book,d,travel}=this.state;
+    this.base=travel?.base??example(d).stats;
+    const heading=travel?`游历 · ${travel.level} 级`:`${trials[d].name} · ${trials[d].level} 级`;
     folio.innerHTML=`<div class="room" id="room">
-      <section class="mirror"><div class="sub"><h3>侠客</h3><span>${trials[d].name} · ${trials[d].level} 级</span></div>
+      <section class="mirror"><div class="sub"><h3>侠客</h3><span>${heading}</span></div>
         <div class="portrait"><canvas id="figure" role="img"></canvas><span id="modelTag"></span></div>
         <div class="modelTools"><button data-lift><kbd>R</kbd> 试剑</button><i></i><button data-full>看全套</button><button data-list>返回六件</button></div>
       </section>
@@ -92,13 +100,16 @@ export class FittingRoom {
         <div class="setInfo" id="setInfo"></div>
       </section>
       <section class="fitting" id="fitting"></section></div>
-      <footer class="roomFoot"><span>守印成功 ${book.total} 次　·　刷新试玩页后重置</span><span><kbd>←</kbd> <kbd>→</kbd> 选部位　 <kbd>Esc</kbd> 返回谷口</span></footer>`;
+      <footer class="roomFoot"><span>守印成功 ${book.total} 次　·　<span id="roomNote"></span></span><span><kbd>←</kbd> <kbd>→</kbd> 选部位　 <kbd>Esc</kbd> 返回${travel?.where??'谷口'}</span></footer>`;
     this.detail(!!reward);
     this.model=new Model($('figure'));
     const i=reward?.i??Math.max(0,book.best.findIndex(q=>q>=0));
     this.select(i,reward?.q??this.state.gear[i]);
   }
-  close(){this.model?.close();this.model=null;$('folio').replaceChildren()}
+  close(){
+    if(!this.opened)return;
+    this.model.close();this.model=this.base=null;$('folio').replaceChildren();
+  }
   detail(yes){
     $('room').classList.toggle('detail',yes);
     if(matchMedia('(max-width:690px)').matches)$('pages').querySelector('.paper').scrollTop=0;
@@ -116,7 +127,7 @@ export class FittingRoom {
   }
   command(button){
     const k=button.dataset,s=this.state,i=this.slot,q=this.rank,gear=s.gear;
-    const focus=button===document.activeElement&&button.matches(':focus-visible')?button.id:'';
+    const focus=button===root.activeElement&&button.matches(':focus-visible')?button.id:'';
     if('lift' in k)return this.model.lift();
     if('list' in k){this.detail(false);this.select(i,gear[i])}
     else if('slot' in k){this.detail(true);this.select(+k.slot)}
@@ -139,25 +150,27 @@ export class FittingRoom {
     if(focus)($(focus)||$(`slot-${i}`))?.focus({preventScroll:true});
   }
   render(){
-    const {book:b,gear:g}=this.state,i=this.slot,q=this.rank,item=slots[i],worn=g[i];
+    const {book:b,gear:g,travel}=this.state,i=this.slot,q=this.rank,item=slots[i],worn=g[i];
     const next=g.slice();next[i]=q;
     const changing=q!==worn,count=filled(g),after=filled(next),removing=changing&&q<0;
     const shown=this.full?Array(6).fill(0):this.original?g:next;
-    this.model.wear(shown);
+    this.model.wear(shown,travel?.sword);
     const tag=$('modelTag');
     tag.textContent=this.full?'全套图鉴 · 仅看外观':this.original?'当前穿戴':changing?(removing?'试卸':'试穿')+' · '+item.name:'佩剑 · '+this.model.hero.weapon.name;
     tag.classList.toggle('trying',changing&&!this.original&&!this.full);
-    const look=document.querySelector('.modelTools [data-full]');look.textContent=this.full?'返回试衣':'看全套';look.setAttribute('aria-pressed',this.full);
+    const look=$('room').querySelector('.modelTools [data-full]');look.textContent=this.full?'返回试衣':'看全套';look.setAttribute('aria-pressed',this.full);
     $('wardCount').textContent=`已穿戴 ${count} / 6`;
+    $('roomNote').textContent=!travel?'刷新试玩页后重置':travel.kit?.fitted===false&&!count?
+      '首次穿戴将替换试装外观':`烬印保底 ${b.dry} / ${LIMIT}`;
     $('pockets').innerHTML=slots.map((piece,j)=>{
       const rank=g[j]>=0?g[j]:b.best[j],amt=b.piles[j].reduce((x,y)=>x+y,0);
       const mark=g[j]>=0?'<span class="mark">已穿</span>':'';
       return `<button id="slot-${j}" data-slot="${j}"${selected(i===j)}>${this.icon(j,rank).replace('</span>',mark+'</span>')}
         <b>${piece.name}</b><small>${rank<0?'未拾得':ranks[rank].name+' · 共'+amt}</small></button>`;
     }).join('');
-    const best=document.querySelector('[data-best]');
+    const best=$('room').querySelector('[data-best]');
     best.disabled=g.every((v,j)=>v===b.best[j]);
-    document.querySelector('[data-clear]').disabled=!count;
+    $('room').querySelector('[data-clear]').disabled=!count;
     $('setInfo').innerHTML=`<div class="sub"><h3>套装效果</h3><span>${after===count?'不同品质可混穿':`穿戴 ${count} → ${after} 件`}</span></div>`+
       `<div class="sets">${bonus.map(([n,k,v])=>{
         const on=count>=n,active=after>=n;
@@ -178,11 +191,11 @@ export class FittingRoom {
     const action=changing?`<button data-cancel>取消</button><button id="compare" data-compare>${this.original?'看试穿':'看原装'}</button><button id="apply" class="red" data-apply>${intent}</button>`:
       worn>=0?'<button id="remove" class="remove" data-remove>试着卸下</button>':b.best[i]>=0?`<button data-gear="${b.best[i]}">试穿最高品质</button>`:'<span>守印成功后有机会拾得</span>';
     const help=changing&&count!==after&&Math.max(count,after)>=3?`${removing?'卸下将失去':'穿上将激活'}${Math.max(count,after)}件效果，已计入对比。`:
-      i===5?'素铁剑沿用青溪招式。战中换剑会暂时卸下它的物攻和套装加成。':
-      changing?'确认后带入下一场守印。':'点选已拾得的品质试穿。';
+      i===5&&b.best[5]>=0?(travel?'按 1–3 切换佩剑，按 4 换回素铁剑。':'素铁剑沿用青溪招式。战中换剑会暂时卸下它的物攻和套装加成。'):
+      changing?(travel?'确认后生效，返回时保留穿戴。':'确认后带入下一场守印。'):b.best[i]<0?'尚未拾得此部位。':'点选已拾得的品质试穿。';
     $('fitting').innerHTML=`<div class="sub"><h3>${item.name}</h3><span>${item.label}</span></div>
       <p class="flavor">${item.flavor}</p><div class="gearRows">${rows}</div>
-      <div class="sub"><h3>入谷属性</h3><span>${changing?removing?'当前 → 卸下后':'当前 → 试穿后':'当前穿戴'}</span></div>
+      <div class="sub"><h3>${travel?'侠客属性':'入谷属性'}</h3><span>${changing?removing?'当前 → 卸下后':'当前 → 试穿后':'当前穿戴'}</span></div>
       <div class="statsGrid" aria-live="polite">${stats}</div><p class="fitNote">${help}</p>
       <div class="fitActions">${this.full?'<button data-full>返回试衣</button><span>图鉴不改变穿戴</span>':action}</div>`;
   }

@@ -23,7 +23,7 @@ export function gallery(book,onPlay,sound,onPreview){
     <i class="roller top"></i><i class="roller bottom"></i>
     <h1>画中行<span class="seal">侠<br>客</span></h1>
     <div class="rule">选择画卷</div><div class="slots"></div>
-    <button class="manage"></button><div class="hint"></div></div>`;
+    <button class="manage"></button><button class="visit" title="30 级侠客，古枫旁起步。本次试游不写入画卷。">丹枫谷试游</button><div class="hint"></div></div>`;
   const leaves=root.querySelector('#leaves');
   for(let i=0;i<16;i++){
     const leaf=document.createElement('i');
@@ -32,7 +32,14 @@ export function gallery(book,onPlay,sound,onPreview){
   }
   const hint=root.querySelector('.hint'),heading=root.querySelector('.rule');
   const slots=root.querySelector('.slots'),button=root.querySelector('.manage');
-  const shortcuts='<span>WASD 移动　·　E 自动挥剑　·　空格 翻滚</span><span>Shift 冲刺　·　Tab 侠客　·　Esc 存档返回</span>';
+  const shortcuts='<span>WASD 移动　·　E 自动挥剑　·　空格 翻滚</span><span>Shift 冲刺　·　Tab 侠客　·　G 寻枫　·　Esc 存档返回</span>';
+  const visit=root.querySelector('.visit');
+  visit.onclick=()=>{
+    if(mode!=='pick')return;
+    sound.unlock();
+    if(onPlay(null,{data:null,raw:null,visit:true})===false)return;
+    root.hidden=true;toast('丹枫谷试游 · 沿路向北按 F 触印，本次不存档');
+  };
   const notice=document.createElement('div');
   notice.id='notice';notice.hidden=true;notice.setAttribute('role','status');
   document.body.append(root,notice);
@@ -53,7 +60,7 @@ export function gallery(book,onPlay,sound,onPreview){
   }
   function remove(i){
     mode='confirm';button.style.visibility='hidden';heading.textContent='删除档案';
-    slots.innerHTML='<div class="dialog" role="alertdialog"><strong>删除「'+NAMES[i]+'」？</strong><p>这份画卷的等级、碎片与地图记录将永久清除。<br>其他画卷不受影响。</p><div class="actions"><button>取消</button><button class="danger">确认删除</button></div></div>';
+    slots.innerHTML='<div class="dialog" role="alertdialog"><strong>删除「'+NAMES[i]+'」？</strong><p>等级、碎片、行囊与地图记录将永久清除。<br>其他画卷不受影响。</p><div class="actions"><button>取消</button><button class="danger">确认删除</button></div></div>';
     const [cancel,confirm]=slots.querySelectorAll('button');
     cancel.onclick=()=>show('manage');cancel.focus();
     confirm.onclick=()=>{
@@ -83,14 +90,14 @@ export function gallery(book,onPlay,sound,onPreview){
   }
   function show(next='pick'){
     mode=next;root.hidden=false;button.style.visibility='visible';
-    const manage=mode==='manage';
+    const manage=mode==='manage';visit.hidden=manage;
     heading.textContent=manage?'管理档案':'选择画卷';
     slots.innerHTML='';
     button.innerHTML=manage?'返回画卷':pen+'管理档案';
     hint.innerHTML=manage?'仅可导入空位　·　删除前建议导出备份':shortcuts;
     try{files=NAMES.map((_,i)=>book.read(i))}
     catch{
-      mode='locked';heading.textContent='本地存储不可用';button.style.visibility='hidden';
+      mode='locked';visit.hidden=true;heading.textContent='本地存储不可用';button.style.visibility='hidden';
       slots.innerHTML='<div class="dialog"><p>浏览器禁止了本地存储。<br>请允许保存本地数据，或仅体验本局。</p><div class="actions"><button>重新读取</button><button>临时游玩</button></div></div>';
       const [retry,guest]=slots.querySelectorAll('button');
       retry.onclick=()=>show();guest.onclick=()=>{sound.unlock();onPlay(null,{data:null,raw:null});root.hidden=true};

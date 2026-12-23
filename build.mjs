@@ -14,15 +14,15 @@ for(const id of [...Object.keys(pkg.dependencies),'quickselect']){
 }
 credits.push('Ma Shan Zheng · glyph subset\n'+await fs.readFile('art/OFL.txt','utf8'));
 const result=await build({entryPoints:['src/main.js'],bundle:true,write:false,format:'iife',target:'es2020',
-  loader:{'.png':'dataurl','.css':'text','.woff2':'dataurl'},minify:true,legalComments:'none',charset:'utf8',logLevel:'warning'});
+  loader:{'.png':'dataurl','.css':'text','.html':'text','.woff2':'dataurl'},minify:true,legalComments:'none',charset:'utf8',logLevel:'warning'});
 const js=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
 const start='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'+
   '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'+
-  '<title>画中行 Ⅴ · 侠客</title><style>html,body{background:#ece7cd;margin:0;overflow:hidden;overscroll-behavior:none}canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:crosshair;user-select:none}</style></head>'+
+  '<title>画中行 · 丹枫谷</title><style>html,body{background:#ece7cd;margin:0;overflow:hidden;overscroll-behavior:none}canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:crosshair;user-select:none}</style></head>'+
   // Let the browser load two silent PCM samples concurrently with the art.
   // Never play this clip. Web Audio still starts only on the user's gesture.
   '<body><audio hidden preload="auto" src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA"></audio>'+
-  '<canvas id="scroll" aria-label="画中行，WASD 移动，按住 J 自动挥剑，空格翻滚，Shift 冲刺，Tab 查看侠客"></canvas>';
+  '<canvas id="scroll" aria-label="画中行，WASD 移动，按住 J 自动挥剑，空格翻滚，Shift 冲刺，Tab 查看侠客，B 行囊，G 寻枫，古枫旁按 F 触印"></canvas>';
 const end='\n<!--\nOpen source notices\n'+credits.join('\n\n').replaceAll('--','- -')+'\n--></body></html>';
 const out=process.argv[2]||'dist/Inkbound.html';
 await fs.mkdir(path.dirname(out),{recursive:true});

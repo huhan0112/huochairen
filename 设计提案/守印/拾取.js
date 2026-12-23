@@ -13,7 +13,7 @@ function landing(view,count){
   const x=p=>w/2+scale/k*((p.x-g.cam.x)*focus.zoom-focus.dx);
   const y=(p,lift=0)=>h/2+scale/k*(((p.y-g.cam.y)*DEPTH-lift)*focus.zoom-focus.dy);
   const px=x(g.p),py=y(g.p,31),source=g.waves.fallAt||g.p;
-  const ox=x(source),oy=y(source),top=h*.31+84,bottom=h*.85-56;
+  const ox=x(source),oy=y(source),top=h*.31+90,bottom=h*.85-56;
   let cx=clamp(ox,edge,w-edge),cy=clamp(oy-44,top,bottom);
   if(abs(cx-px)<span+92&&abs(cy-py)<126){
     if(py+134<=bottom)cy=py+134;
@@ -87,7 +87,7 @@ export function treasureFlight(view,items,u,reduced,atlas){
     c.restore();
     // Wait for the fan-out, then fade names in place before the objects converge.
     if(u>.19&&u<.53){
-      c.save();c.translate(x,y-56);c.globalAlpha=ease(u,.19,.245)*ease(u,.53,.46);
+      c.save();c.translate(x,y-62);c.globalAlpha=ease(u,.19,.245)*ease(u,.53,.46);
       nameSeal(c,slots[i].name,shade);c.restore();
     }
   });

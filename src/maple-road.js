@@ -1,0 +1,79 @@
+import {DEPTH,dist} from './math.js';
+import {baseOf,REACH} from './field-kit.js';
+import {nearbyShrines} from './maple-shrine.js';
+import {createSeal} from '../设计提案/守印/印境.js';
+import {useRoot} from '../设计提案/守印/页面.js';
+import page from '../设计提案/守印/卷首.html';
+import css from '../设计提案/守印/墨色.css';
+
+export const nearest=g=>nearbyShrines(g.land,g.p.x,g.p.y)[0];
+export const atShrine=g=>dist(g.p,nearest(g))<=REACH;
+
+// A single lazily mounted overlay. No iframe, duplicate game clock, storage
+// namespace or postMessage bridge. The caller keeps the field Game alive.
+export function mapleRoad(sound,save,leave){
+  let el,api,field;
+  const host={sound,get active(){return !!el&&!el.hidden},
+    enter(g,art,{type,auto,numbers,where,guest}){
+      field=g;
+      if(!el){
+        el=document.createElement('section');el.id='maple';el.setAttribute('aria-label','丹枫谷与行囊');
+        el.style.cssText='position:fixed;inset:0;z-index:12';
+        const shadow=el.attachShadow({mode:'open'});useRoot(shadow);
+        const style=document.createElement('style');
+        style.textContent=css.replace(':root{',':host{').replace('body,html,main{','main{').replace('body{','main{')+
+          'canvas{display:block} #page{height:100%} #gate nav{row-gap:.8em;flex-wrap:wrap} #gate .ranks button:disabled{opacity:.67}'+
+          '@media(max-width:470px){#gate nav{font-size:clamp(13px,3.8vw,16px);gap:.5em}#gate .ranks button small{letter-spacing:0}}';
+        shadow.innerHTML=page.slice(page.indexOf('<main'),page.indexOf('</main>')+7);
+        shadow.prepend(style);document.body.append(el);host.art=art;
+        api=createSeal(host);
+      }
+      el.hidden=false;
+      const kit=g.travel;
+      api.enter({kit,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
+        sword:kit.sword,id:type?null:nearest(g).id,where,auto,numbers,guest,reduced:g.fx.reduced},type);
+    },
+    key:e=>api.key(e),
+    get screen(){return api},
+    equip(gear,t){field.travel.equip(field,gear);t.look=field.p.look;save()},
+    won(t){t.kit.finish(t.id);save()},
+    leave(finished){
+      el.hidden=true;
+      if(finished)field.p.immune=Math.max(field.p.immune,1.25);
+      field=null;leave();
+    }
+  };
+  return host;
+}
+
+// A brush mark near the top edge is enough to follow a tree. Distance and
+// arrow use the same foreshortening as the world. No persistent minimap.
+export function waymark(c,g,tracking){
+  const p=g.p;if(p.down)return;
+  const sites=nearbyShrines(g.land,p.x,p.y),target=sites[0],near=dist(p,target)<=REACH;
+  const t=g.travel,rest=t.remaining(target.id),intro=g.time<6||g.run.level>=12&&g.time-g.openedAt<5;
+  if(!near&&!tracking&&!intro&&dist(p,target)>550)return;
+  const aim=near?target:tracking?sites.find(a=>!t.remaining(a.id))||target:target;
+  const angle=Math.atan2((aim.y-p.y)*DEPTH,aim.x-p.x),distance= Math.ceil(dist(aim,p)/10);
+  const hint=near?(rest?'歇印 '+Math.ceil(rest)+' 秒':g.run.level<12?'十二级开启':'触印'):
+    (tracking?distance+' 步':'寻枫');
+  const key=near?'F':'G',w=c.canvas.width,h=c.canvas.height;
+  const s=Math.min(w/348,Math.max(w/1750,Math.min(h/765,1.7),.84));
+  const size=near?1.07:1,unit=s*size;
+  c.save();c.resetTransform();c.translate(w*.5,Math.max(31*unit,h*.056));c.scale(unit,unit);
+  c.textAlign='center';c.textBaseline='middle';c.font='16px KaiTi,SimSun,serif';
+  const hw=95+c.measureText(hint).width/2;
+  const fade=c.createLinearGradient(-hw-24,0,hw+24,0);
+  fade.addColorStop(0,'#14221e00');fade.addColorStop(.14,'#14221ede');fade.addColorStop(.86,'#14221ede');fade.addColorStop(1,'#14221e00');
+  c.fillStyle=fade;c.beginPath();c.moveTo(-hw-24,-15);c.lineTo(10,-19);c.lineTo(hw+22,-16);c.lineTo(hw+25,13);c.lineTo(3,18);c.lineTo(-hw-25,16);c.fill();
+  c.strokeStyle='#fad49785';c.lineWidth=.85;
+  c.beginPath();c.moveTo(-hw,17);c.quadraticCurveTo(12,20,hw,14);c.stroke();
+  c.save();c.translate(-hw+22,0);c.fillStyle='#efbb74';
+  if(!near){c.rotate(angle);c.beginPath();c.moveTo(12,0);c.lineTo(-8,-7);c.lineTo(-4,0);c.lineTo(-8,7);c.fill()}
+  else {c.rotate(Math.PI/4);c.strokeStyle='#efbe7d';c.strokeRect(-6,-6,12,12);c.fillRect(-3.5,-3.5,7,7)}
+  c.restore();
+  c.textAlign='left';c.fillStyle='#ffe5ae';c.font='20px "Maple Ink",KaiTi,serif';c.fillText(near?'古枫印':'丹枫谷',-hw+42,1);
+  c.strokeStyle='#d7caaaab';c.strokeRect(-hw+117,-9.7,19,19);c.textAlign='center';
+  c.font='bold 14px Georgia,serif';c.fillStyle='#fff9e6';c.fillText(key,-hw+126.5,.8);
+  c.textAlign='left';c.font='16px KaiTi,SimSun,serif';c.fillText(hint,-hw+145,1);c.restore();
+}

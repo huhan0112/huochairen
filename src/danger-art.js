@@ -1,5 +1,6 @@
 import {TAU,PI,cos,sin,clamp,min,max,mix,ease,DEPTH} from './math.js';
 import {glow,gleam,oval,line,poly,spear,sprite,offscreen} from './paint.js';
+import {pigment,vermilion} from './brush-pigment.js';
 import {committed} from './threats.js';
 
 // Like the rest of the terrain, the ink seal is projected once, after rotation.
@@ -31,7 +32,12 @@ function wash(c,m,r,advance){
   }
   c.save();
   contour(c,m,r,advance);c.clip();
+  if(m.line)c.globalAlpha*=.74;
   c.drawImage(plate,advance-r,-r,r*2+(m.line?m.length-advance:0),r*2);
+  if(m.line){
+    c.globalAlpha*=.41;c.fillStyle=pigment(c,'#b5230e');
+    c.fillRect(advance-r,-r,r*2+m.length-advance,r*2);
+  }
   c.restore();
 }
 function stroke(c,w,color){c.lineWidth=w;c.strokeStyle=color;c.stroke()}
@@ -53,8 +59,21 @@ function arrows(c,m,t){
   for(let i=0;i<4;i++){
     const u=(t*.66+i*.25)%1,x=m.length*u,f=ease(u,0,.08)*ease(u,1,.87);
     c.save();c.translate(x,0);c.globalAlpha*=f;
-    const pts=[[-r*.27,-r*.52],[r*.24,0],[-r*.27,r*.52]];
-    line(c,pts,'#711b16',6);line(c,pts,'#ffcf83',2.36);
+    // Two loaded strokes meet at the point; each leaves a broken dry tail.
+    c.scale(r,r);
+    for(const side of [-1,1]){
+      c.save();c.scale(1,side);
+      const tip=side>0?-.48:-.36;
+      c.beginPath();c.moveTo(.31,0);
+      c.quadraticCurveTo(.08,.16,tip,.57);
+      c.lineTo(-.23,.38);c.lineTo(tip-.14,.52);
+      c.quadraticCurveTo(-.02,.06,.13,-.055);
+      c.lineTo(.27,-.04);c.closePath();c.fillStyle='#84180e';c.fill();
+      spear(c,.24,0,tip-.07,.56,.042,'#ffdb96');
+      spear(c,.1,.011,tip-.14,.4,.018,'#a21e10');
+      spear(c,.055,.113,tip-.08,.43,.013,'#fff3d9');
+      c.restore();
+    }
     c.restore();
   }
 }
@@ -95,9 +114,14 @@ export function tell(c,e,g,front){
   if(wind||m.line){
     // Keep the exact hit edge readable over trees and dense crowds. The
     // bright advancing inner stroke reaches the end only on the release tick.
+    if(wind&&m.line&&!reduced)vermilion(c,m,r,m.length);
     contour(c,m,r,advance);
     c.fillStyle=wind?'#d52a0e13':'#f93a1829';c.fill();
-    stroke(c,6.1,'#5d150fc7');stroke(c,3.95,'#ed3118');stroke(c,1.5,'#ffc87a');
+    if(m.line){
+      stroke(c,4.5,'#86180dc7');stroke(c,2.4,'#ee3416');
+    }else{
+      stroke(c,6.1,'#5d150fc7');stroke(c,3.95,'#ed3118');stroke(c,1.5,'#ffc87a');
+    }
     if(m.line){
       if(wind)arrows(c,m,reduced?0:t);
       const x=wind?m.length*t:advance;

@@ -2,6 +2,7 @@ import alea from 'alea';
 import {Renderer} from '../../src/render.js';
 import {glow,oval,poly,sprite,gleam} from '../../src/paint.js';
 import {DEPTH,TAU,PI,clamp,ease} from '../../src/math.js';
+import {pigment,vermilion} from '../../src/brush-pigment.js';
 import {FLOATER} from '../../src/feedback.js';
 import {HOLD,RADIUS} from './试炼.js';
 import {paintFootfalls} from './步痕.js';
@@ -63,11 +64,12 @@ function warning(c,g,m,front){
   c.save();c.translate(m.x,m.y*DEPTH);
   if(!front){
     c.globalAlpha=.095+.12*hot+.026*pulse;
-    oval(c,0,0,r,r*DEPTH,'#d42a12');
+    oval(c,0,0,r,r*DEPTH,pigment(c,'#b5230e'));
+    oval(c,0,0,r,r*DEPTH,'#d42a1280');
     const inner=r*(1-u);
     c.beginPath();c.ellipse(0,0,r,r*DEPTH,0,0,TAU);
     c.ellipse(0,0,inner,inner*DEPTH,0,0,TAU);
-    c.fillStyle='#ae160f';c.fill('evenodd');
+    c.fillStyle=pigment(c,'#ae160f');c.fill('evenodd');
     if(!reduced){
       ovalPath(c,0,0,inner,'#bb2616',8+5*pulse);
       c.globalAlpha=.76;
@@ -77,9 +79,12 @@ function warning(c,g,m,front){
   }else{
     // Over the sword wash and impact flashes, under the fighter's silhouette.
     const angle=reduced?0:.66*u;
-    ovalPath(c,0,0,r,'#fff5ce',6.1);
-    ovalPath(c,0,0,r,'#91180d',4.1);
-    ovalPath(c,0,0,r,'#fa4620',2.4+hot*.7,u*TAU,0);
+    if(!reduced){
+      c.save();c.scale(1,DEPTH);vermilion(c,m,r);c.restore();
+    }
+    ovalPath(c,0,0,r,'#fff5ce9c',4.9);
+    ovalPath(c,0,0,r,'#97170c',3.4);
+    ovalPath(c,0,0,r,'#f03a15',2.05+hot*.7,u*TAU,0);
     for(let i=0;i<5;i++){
       const a=i*TAU/5+angle,dx=cos(a),dy=sin(a)*DEPTH;
       leaf(c,dx*r,dy*r,6.4,a-.3,'#9d2011');

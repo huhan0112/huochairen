@@ -3,6 +3,7 @@
 import {Game,NEUTRAL} from '../../src/game.js';
 import {DEPTH,STEP,TAU} from '../../src/math.js';
 import {Journey} from '../../src/growth.js';
+import {SWORDS} from '../../src/weapons.js';
 import {setLook} from '../../src/drape.js';
 import {advanceFootfalls} from './步痕.js';
 import {player} from '../试装.js';
@@ -92,17 +93,19 @@ class SealWaves{
   }
 }
 export class SealTrial extends Game{
-  constructor(d=0,{gear=empty(),sound=()=>{},reduced=false}={}){
+  constructor(d=0,{gear=empty(),sound=()=>{},reduced=false,travel=null}={}){
     super({seed:'red-maple',quiet:true,sound});
     this.tier=d;this.rule=trials[d];this.quiet=false;this.started=true;
     this.land=new Clearing();this.waves=new SealWaves(d);
-    this.run=example(d);this.base=this.run.stats;this.gear=gear.slice();
+    // A challenge owns a detached Journey. A defeat can only reset this copy.
+    this.run=travel?new Journey(travel.run):example(d);this.base=this.run.stats;this.gear=gear.slice();
+    if(travel)this.p.weapon=SWORDS[travel.sword];
     this.steel=player([false,false,false,false,false,true],0).weapon;
     if(gear[5]>=0)this.p.weapon=this.steel;
     this.refreshGear();this.p.hp=this.p.maxHP;
     this.fx.reduced=reduced;
     // The first five slots drive the costume. The sword has its own socket.
-    setLook(this.p,this.gear.slice(0,5).reduce((bits,q,i)=>q<0?bits:bits|(1<<i),0));
+    setLook(this.p,travel?.look??this.gear.slice(0,5).reduce((bits,q,i)=>q<0?bits:bits|(1<<i),0));
     this.status='fighting';this.reward=null;this.pulseIndex=0;this.mark=null;this.missed=0;
     this.cam.x=0;this.cam.y=0;this.cam.halfW=552;this.cam.halfH=490;
     this.p.a=.9;

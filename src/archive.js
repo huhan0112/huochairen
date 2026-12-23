@@ -1,3 +1,4 @@
+import {FieldKit} from './field-kit.js';
 import {Game} from './game.js';
 import {Journey,pressure,need,oldCost} from './growth.js';
 import {SWORDS} from './weapons.js';
@@ -81,17 +82,17 @@ function verifyWaves(w){
     Array.isArray(a)&&a.length===2&&validTile(a[0])&&finite(a[1])&&a[1]>=0));
 }
 export function snapshot(g,world=pack(g.land.edits)){
-  const p=g.p;
-  return {schema:3,updated:Date.now(),seed:g.land.seed,
+  const p=g.p,kit=g.travel?.snapshot();
+  return {schema:kit?4:3,...(kit?{kit}:{}),updated:Date.now(),seed:g.land.seed,
     forming:[...g.land.growing].filter(e=>e.hp<e.maxHp).map(e=>[e.id,Math.min(e.span,Math.max(0,g.time-e.germ))]),
     until:clocks(g.land),legacy:[...g.land.legacy],waves:g.waves.snapshot(),
-    x:p.x,y:p.y,angle:p.a,hp:p.down?100:p.hp,sword:p.weapon.id,
+    x:p.x,y:p.y,angle:p.a,hp:p.down?p.maxHP:p.hp,sword:g.travel?SWORDS[g.travel.sword].id:p.weapon.id,
     age:g.age,elapsed:g.time,run:g.run.snapshot(),world,
     kills:g.stats.killed,downs:g.stats.downs,heal:g.killsToHeal};
 }
 export function validate(data){
-  check((data?.schema===2||data?.schema===3)&&finite(data.updated,9e14)&&typeof data.seed==='string'&&data.seed.length>0&&data.seed.length<=128);
-  if(data.schema===3){
+  check((data?.schema===2||data?.schema===3||data?.schema===4)&&finite(data.updated,9e14)&&typeof data.seed==='string'&&data.seed.length>0&&data.seed.length<=128);
+  if(data.schema>=3){
     check(Array.isArray(data.until)&&data.until.length<=150000);
     check(Array.isArray(data.legacy)&&data.legacy.length<=150000&&data.legacy.every(validTile));
     if(data.forming!=null)check(Array.isArray(data.forming)&&data.forming.length<=2000&&
@@ -108,7 +109,12 @@ export function validate(data){
   check(r.choices===null||(r.history.length<99&&Array.isArray(r.choices)&&r.choices.length===3&&
     r.choices.every(validChoice)&&new Set(r.choices.map(a=>a[0])).size===3));
   const j=new Journey(r);
-  check(data.hp<=j.stats.life+.0001);
+  let life=j.stats.life;
+  if(data.schema===4){
+    check(data.kit);
+    const kit=new FieldKit(data.kit);life=kit.attributes(j).life;
+  }else check(data.kit===undefined);
+  check(data.hp<=life+.0001);
   check(j.level===100?r.xp===0:r.choices||r.xp<(data.schema===2?oldCost:need)(j.level));
   check(Array.isArray(data.world));
   return data;
@@ -134,7 +140,7 @@ export function restore(data,sound=()=>{}){
   }
   g.land.chunks.clear();g.land.key=null;
   g.land.stream(data.x,data.y);
-  if(data.schema===3&&data.forming?.length){
+  if(data.schema>=3&&data.forming?.length){
     const progress=new Map(data.forming);
     for(const [id] of progress)check(g.land.edits.get(id)>0);
     for(const e of g.land.props)if(e.solid&&progress.has(e.id)){
@@ -144,6 +150,7 @@ export function restore(data,sound=()=>{}){
   const p=g.p;
   Object.assign(p,{x:data.x,y:data.y,a:data.angle,hp:data.hp,maxHP:g.run.stats.life,
     weapon:SWORDS.find(w=>w.id===data.sword),immune:1.25,silk:null,feet:null,pose:null});
+  if(data.schema===4)new FieldKit(data.kit).attach(g);
   p.pose=poseAt(p);cloth(p,STEP);
   g.cam.x=p.x;g.cam.y=p.y-CAMERA_LIFT;
   g.time=data.elapsed;g.age=data.age;

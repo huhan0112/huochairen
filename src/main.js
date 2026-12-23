@@ -9,10 +9,13 @@ import {Paper} from './ground.js';
 import {AudioBus} from './sound.js';
 
 import {Ceremony,loadShards,progress} from './attune.js';
-import {Archive,restore} from './archive.js';
+import {Archive,restore,snapshot} from './archive.js';
+import {example} from '../设计提案/守印/试炼.js';
 import {gallery,prepare} from './gallery.js';
 import {Profile,loadProfile} from './profile.js';
 import {FULL_LOOK,setLook} from './drape.js';
+import {FieldKit,maskOf} from './field-kit.js';
+import {mapleRoad,atShrine,waymark,nearest} from './maple-road.js';
 
 async function boot(){
   const {canvas,context}=init('scroll');
@@ -27,10 +30,29 @@ async function boot(){
   let storage=null;
   try{storage=window.localStorage}catch{}
   const book=new Archive(storage);
-  // Session-only try-on. The archive and all three swords stay untouched.
+  let tracking=false;
+  const road=mapleRoad(sound,save,()=>{
+    flush();renderer.prevTime=g.time;
+    if(profile){profile=new Profile(renderer,portrait);profile.opening=null;profile.time=.35}
+    canvas.inert=false;canvas.style.cursor=profile?'default':'crosshair';
+    sound.pause(pause||!!profile||document.hidden||interrupted);draw();
+  });
+  function browse(type=null){
+    if(!g||interrupted||road.active||ceremony||g.p.down||pause&&!profile)return;
+    if(!type&&(!atShrine(g)||profile))return;
+    flush();save();canvas.inert=true;
+    road.enter(g,art,{type,auto,numbers,where:profile?'侠客':'山野',guest:book.slot===null});
+  }
+  // Cosmetic trials never give stats. The first confirmed find permanently
+  // switches that scroll to the real kit; C can still hide it in the field.
   let appearance=FULL_LOOK,previousLook=FULL_LOOK;
   function changeLook(part=-1){
     if(!g||ceremony||g.p.down||pause&&!profile)return;
+    if(g.travel.fitted){
+      if(part>=0)return browse('bag');
+      setLook(g.p,g.p.look?0:maskOf(g.travel.gear));
+      if(profile)profile.refreshLook();draw();return;
+    }
     if(part<0){
       if(appearance)previousLook=appearance;
       appearance=appearance?0:previousLook;
@@ -83,10 +105,19 @@ async function boot(){
   function play(i,file){
     if(interrupted)return false;
     flush();auto=false;pause=false;saveFailed=false;
+    // A guest runs the very same overworld and challenge, without a slot.
+    if(file.visit){
+      const guest=new Game({seed:'Jade',quiet:true}),tree=nearest(guest);
+      guest.run=example(1);guest.p.hp=guest.p.maxHP=guest.run.stats.life;
+      guest.p.x=tree.x;guest.p.y=tree.y+495;guest.p.a=-Math.PI/2;guest.age=8;
+      file={data:snapshot(guest),raw:null,visit:true};
+    }
     const seed=seedFor(file.data);
     const next=file.data?restore(file.data,playSound):
       new Game({seed,sound:playSound,quiet:manual&&q.has('quiet')});
-    setLook(next.p,appearance);
+    if(!next.travel)new FieldKit().attach(next);
+    if(!next.travel.fitted)setLook(next.p,file.visit?FULL_LOOK:appearance);
+    tracking=!!file.visit;next.openedAt=next.time;
     const view=new Renderer(context,art,next,paper);
     cancelAnimationFrame(warming);paper=freshSeed=null;
     book.open(i,file.raw);g=next;renderer=view;g.fx.reduced=reduced;
@@ -128,7 +159,7 @@ async function boot(){
       }
       interrupted=false;flush();draw();
       if(!g)menu.show();
-      sound.pause(!g||pause||!!profile||document.hidden);
+      sound.pause(!g||pause||!!profile||document.hidden||road.active&&road.screen.scene!=='fight');
       menu.toast('画面已恢复');
     }catch(error){
       if(id!==revision)return;
@@ -183,7 +214,7 @@ async function boot(){
   }
   function flush(){keys.clear();left=click=false;evade=null;sword=null;mx=my=null;heldCard=-1}
   function pointer(e){
-    if(interrupted)return;
+    if(interrupted||road.active)return;
     if(profile){profile.pointer(e.clientX,e.clientY);return}
     mx=e.clientX;my=e.clientY;
     if(ceremony){
@@ -195,7 +226,7 @@ async function boot(){
   canvas.addEventListener('pointermove',pointer);
   canvas.addEventListener('pointerleave',()=>{if(profile){profile.hot=-1;profile.pressed=-1}});
   canvas.addEventListener('mousedown',e=>{
-    if(interrupted)return;
+    if(interrupted||road.active)return;
     if(profile){
       e.preventDefault();pointer(e);profile.pressed=e.button===0?profile.hot:-1;return;
     }
@@ -209,7 +240,7 @@ async function boot(){
     if(e.button===2)evade='dash';
   });
   window.addEventListener('mouseup',e=>{
-    if(interrupted)return;
+    if(interrupted||road.active)return;
     if(e.button!==0)return;
     left=false;
     if(profile){
@@ -220,6 +251,7 @@ async function boot(){
         else if(pressed<5)changeLook(pressed);
         else if(pressed===12)changeLook();
         else if(pressed===13){profile.trySword();draw()}
+        else if(pressed===14)browse('bag');
       }
       return;
     }
@@ -228,11 +260,12 @@ async function boot(){
   });
   window.addEventListener('pointercancel',flush);
   window.addEventListener('blur',()=>{flush();if(profile)profile.pressed=-1;save();sound.pause(true)});
-  window.addEventListener('focus',()=>sound.pause(interrupted||pause||!!profile));
+  window.addEventListener('focus',()=>sound.pause(interrupted||pause||!!profile||road.active&&road.screen.scene!=='fight'));
   window.addEventListener('pagehide',()=>save());
   document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();save()}});
   window.addEventListener('keydown',e=>{
     if(interrupted||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(road.active){road.key(e);return}
     const k=e.code;
     if(g&&k==='Tab')e.preventDefault();
     if(e.repeat)return;
@@ -242,6 +275,7 @@ async function boot(){
     }
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
     if(k==='Tab'||(profile&&k==='Escape')){e.preventDefault();showProfile();return}
+    if(k==='KeyB'){e.preventDefault();browse('bag');return}
     if(k==='KeyC'){changeLook();return}
     if(profile&&k==='KeyR'){profile.trySword();draw();return}
     if(profile&&k!=='KeyM'&&k!=='KeyF')return;
@@ -252,6 +286,7 @@ async function boot(){
     }
     if(k==='KeyM'){sound.mute();return}
     if(k==='KeyF'){
+      if(!profile&&!pause&&!ceremony&&!g.p.down&&atShrine(g)){e.preventDefault();browse();return}
       if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
       else if(document.documentElement.requestFullscreen){
         document.documentElement.requestFullscreen().catch(()=>menu.toast('浏览器未允许全屏，可按 F11 切换'));
@@ -269,6 +304,8 @@ async function boot(){
     if(k==='ShiftLeft'||k==='ShiftRight'||k==='KeyL')evade='dash';
     if(k==='KeyJ')click=true;
     if(k==='KeyE')auto=!auto;
+    if(k==='KeyG'){tracking=!tracking;draw()}
+    if(k==='Digit4'&&g.travel.quickSword())sword=3;
     if(k==='KeyV')g.fx.reduced=reduced=!reduced;
     if(k==='KeyN'){
       g.feedback.visible=numbers=!numbers;
@@ -277,7 +314,7 @@ async function boot(){
     if(/^Digit[1-9]$/.test(k)&&SWORDS[+k[5]-1])sword=+k[5]-1;
   });
   canvas.addEventListener('wheel',e=>{
-    if(interrupted||e.ctrlKey||e.metaKey||!g||pause||ceremony||profile)return;
+    if(interrupted||road.active||e.ctrlKey||e.metaKey||!g||pause||ceremony||profile)return;
     e.preventDefault();renderer.setZoom(e.deltaY*(e.deltaMode===1?26:1));
   },{passive:false});
   window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -286,7 +323,7 @@ async function boot(){
     renderer.resize();if(ceremony)ceremony.capture();if(profile)profile.resize();draw();
   });
   function step(dt,controls=null){
-    if(!g||interrupted||document.hidden)return;
+    if(!g||road.active||interrupted||document.hidden)return;
     if(profile){profile.update(dt);return}
     if(pause)return;
     if(ceremony){
@@ -299,15 +336,17 @@ async function boot(){
       return;
     }
     const before=g.stats.downs;
-    g.tick(dt,controls||input());
+    const action=controls||input();
+    g.tick(dt,action);
+    if(!g.p.down&&g.travel.rest.size&&(action.mx||action.my||g.p.action||g.time-g.lastCombat<1.5))g.travel.advance(dt);
     if(g.run.choices)beginChoice();
     else if(before!==g.stats.downs||g.time-lastSave>=5)save();
   }
   function draw(){
-    if(!g||interrupted)return;
+    if(!g||road.active||interrupted)return;
     if(profile)profile.draw();
     else if(ceremony)ceremony.draw();
-    else {renderer.draw();progress(context,g,pause)}
+    else {renderer.draw();progress(context,g,pause);if(!pause)waymark(context,g,tracking)}
   }
   // High-refresh monitors can request several renders per 120 Hz tick.
   // A repeated frame contains no new animation, contacts or input.
@@ -319,7 +358,7 @@ async function boot(){
     }
   });
   if(manual||q.has('inspect')){
-    window.ink={forms:FORMS,get g(){return g},get renderer(){return renderer},get ceremony(){return ceremony},get profile(){return profile},sound,input,loop,draw,
+    window.ink={get shrine(){return g&&nearest(g)},get valley(){return road.screen},get tracking(){return tracking},forms:FORMS,get g(){return g},get renderer(){return renderer},get ceremony(){return ceremony},get profile(){return profile},sound,input,loop,draw,
       step(n,controls=null,render=true){
         for(let i=0;i<n;i++)step(STEP,controls===null?null:{...NEUTRAL,...controls,evade:i===0?controls.evade:null,click:i===0?controls.click:false});
         if(render)draw();

@@ -1,5 +1,6 @@
 import {PI,TAU,cos,sin,proj,blend,DEPTH,HEIGHT,HERO_SCALE,clamp,mix,abs,hypot,atan2,ease,smooth,max,min} from './math.js';
-import {line,oval,poly,ink,glow,gleam,spear,sprite} from './paint.js';
+import {line,oval,poly,glow,gleam,spear,sprite} from './paint.js';
+import {pigment} from './brush-pigment.js';
 
 export function groundFx(c,g,art){
   for(const e of g.fx.stains){
@@ -106,63 +107,65 @@ export function slash(c,t,g,wash=1){
         ease(q.t,t.window[1]+.10,t.window[1]-.025);
       const band=width*Math.pow(tail,.75)*gate*ease(u,0,.28);
       const p=proj(q.guard),o=proj(q.outer);
-      return {p,o,band,u,d:[o[0]-p[0],o[1]-p[1]]};
+      // Use blade time, not the changing row index, to anchor the torn nib
+      // when old samples drop out of the trail or a hit freezes the blade.
+      return {x:p[0],y:p[1],dx:o[0]-p[0],dy:o[1]-p[1],band,u,
+        tooth:.64*sin(q.t*179)+.36*cos(q.t*397),split:sin(q.t*81+2.7)};
     });
-    const strip=(a,b,col,rough=0,phase=0)=>{
-      const select=k=>rows.map(({p,d,band,u},i)=>{
-        const wobble=rough*(.65*sin(i*2.8+phase)+.35*cos(i*4.33+phase))*band;
-        const ratio=.89+(k-.89)*band+.086*(1-u)+wobble;
-        return [p[0]+d[0]*ratio,p[1]+d[1]*ratio];
-      });
-      const inner=select(a),outer=select(b).reverse();
-      c.beginPath();c.moveTo(...inner[0]);
-      for(const edge of [inner,outer]){
-        c.lineTo(...edge[0]);
-        for(let i=1;i<edge.length-1;i++){
-          const [x,y]=edge[i],next=edge[i+1];
-          c.quadraticCurveTo(x,y,(x+next[0])/2,(y+next[1])/2);
+    // Separate bristles start and run out of ink at different points. Both
+    // sides converge at the ends of a short stroke rather than being capped.
+    const strip=(a,b,col,rough=0,phase=0,from=0,to=1)=>{
+      const first=Math.floor(from*(rows.length-1)),last=Math.ceil(to*(rows.length-1));
+      const center=(a+b)*.5,half=(b-a)*.5,ca=cos(phase),sa=sin(phase);
+      c.beginPath();
+      for(let side=-1;side<=1;side+=2){
+        let px,py;
+        for(let j=0;j<=last-first;j++){
+          const {x,y,dx,dy,band,u,tooth,split}=rows[side<0?first+j:last-j];
+          const fade=(from?clamp((u-from)*8):1)*(to<1?clamp((to-u)*8):1);
+          const drift=rough*(ca*tooth+sa*split);
+          const ratio=.89+(center-.89+drift+side*half*fade*(1+drift*3))*band+.086*(1-u);
+          const bx=x+dx*ratio,by=y+dy*ratio;
+          if(!j)c.lineTo(bx,by);
+          else if(j>1)c.quadraticCurveTo(px,py,(px+bx)*.5,(py+by)*.5);
+          px=bx;py=by;
         }
-        c.lineTo(...edge[edge.length-1]);
+        c.lineTo(px,py);
       }
       c.closePath();c.fillStyle=col;c.fill();
     };
-    // Thin cool silhouette, deep ink wash, illuminated inner arc and dry-brush ribs.
-    // On pale or busy ground, ease the wash without fading the cutting edge
-    // or altering the path and timing of the shutter samples.
-    const strength=c.globalAlpha;
-    c.globalAlpha*=wash;
-    strip(.06,1.16,w.edge+'25');
-    strip(.15,1.05,w.color+'59',.067);
-    strip(.27,.98,w.color+'56',.053);
-    strip(.51,1.018,w.color+'88',.028);
-    strip(.63,1.033,w.edge+'c5',.016);
+    const strength=c.globalAlpha,sun=w.id==='sun',moon=w.id==='moon',plain=w.id==='plain';
+    const tooth=moon?.064:sun?.095:.134;
+    // Keep the ground visible through the belly. The amber blade burns
+    // darker, the willow lays a thin glaze, the straight blades run dry.
+    c.globalAlpha=strength*wash*(moon?.68:sun?.97:plain?.71:.82);
+    strip(.13,1.03,pigment(c,w.color),tooth);
+    strip(.59,1.01,w.color+(sun?'87':'54'),tooth*.41,1,.21);
+    strip(.73,1.048,w.edge+'9b',.026,2,.09);
     c.globalAlpha=strength;
-    strip(.81+.09*(1-wash),.986,'#fffef4',.009);
-    strip(.69,.716,'#dffff8b2',.016);
-    strip(.39,.422,w.edge+'88',.052,3);
-    strip(.18,.202,w.color+'99',.047);
-    strip(1.035,1.051,w.color+'dd',.006,1);
-    strip(1.073,1.086,'#fffde7ed',.007);
+    strip(.795,.947,w.edge+(moon?'93':'89'),.029,2,.23);
+    strip(.91,1.012,'#fffef4',.012,2,.11);
+    strip(1.019,1.047,w.color+'e2',.013,1);
+    strip(.56,.595,w.color+'9b',tooth*.65,4,.07,.84);
+    strip(.712,.739,'#fffde6ce',.044,1,.32,.97);
     if(!g.fx.reduced){
       if(cut.twin)crossing(c,t);
       if(cut.low||cut.lift){
-        strip(-.065,-.018,w.color+'b6',.034,1);
-        strip(.005,.032,'#fffeeabe',.017,4);
+        strip(-.065,-.018,w.color+'b6',.034,1,.14,.91);
+        strip(.005,.032,'#fffeeabe',.017,4,.03,.79);
       }else if(cut.brace){
-        strip(.096,.26,'#1d292b66',.106,1);
-        strip(.29,.34,'#ffeab5dd',.074,5);
-        strip(.37,.44,'#472e2177',.125,8);
+        strip(.096,.26,'#1d292b66',.106,1,.13,.82);
+        strip(.29,.34,'#ffeab5dd',.074,5,.23,.87);
+        strip(.37,.44,'#472e2177',.125,8,.42,.98);
       }
-      for(let k=0;k<(cut.twin?2:5);k++){
-        const v=1.12+k*.031;
-        strip(v,v+.005+(k%2)*.005,k%2?w.color+'71':'#fffde7b4',.017,k);
-      }
+      strip(.34,.377,w.color+'84',tooth,2,.27,.94);
+      strip(.38,.407,w.edge+'c4',tooth*.73,2,.08,.67);
+      strip(.197,.218,w.color+'9b',tooth*.8,4,.03,.54);
+      strip(.835,.866,'#fffdefdb',.021,4,.08,.72);
+      strip(1.068,1.081,'#fffde7da',.017,0,.03,.76);
+      strip(1.09,1.108,w.color+'85',.025,3,.48,.95);
+      strip(1.125,1.139,w.color+'7b',.032,3,.07,.51);
     }
-    const spine=rows.map(({p,d,band},i)=>{
-      const k=.89-.17*band;
-      return [p[0]+d[0]*k,p[1]+d[1]*k];
-    });
-    if(spine.length>=4)ink(c,spine,'#fbfffaa6',2.46,10);
   }
   // Multiple shutter samples, not a uniform full-screen blur.
   if(!g.fx.reduced)for(let j=path.length-2;j>=Math.max(0,path.length-8);j-=2){

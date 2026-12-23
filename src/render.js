@@ -1,6 +1,7 @@
 import {DEPTH,WIDE_ZOOM,HERO_SCALE,clamp,max,min,cos,sin,abs,PI,TAU,ease} from './math.js';
 import {glow,oval,offscreen} from './paint.js';
 import {Paper} from './ground.js';
+import {nearbyShrines,drawShrine} from './maple-shrine.js';
 import {floaters,inkPortrait,inkEdge} from './ink-impact.js';
 import {motes} from './attune.js';
 import {drawHero,heroShadow,costumeSurfaces} from './swordsman.js';
@@ -113,9 +114,11 @@ export class Renderer{
     }
     if(!p.down)heroShadow(c,p);
     this.ground.airPass(c,g,this.w,this.h,false);
+    if(g.travel)for(const shrine of nearbyShrines(g.land,p.x,p.y))queue.push({shrine,y:shrine.y});
     queue.sort((a,b)=>a.y-b.y);
     for(const e of queue){
-      if(e.animal)animal(c,e,g,art);
+      if(e.shrine)drawShrine(c,g,art,e.shrine,g.travel.remaining(e.shrine.id));
+      else if(e.animal)animal(c,e,g,art);
       else if(e.mat==='shade')spirit(c,e,g,art,impacts);
       else prop(c,e,g,art);
     }

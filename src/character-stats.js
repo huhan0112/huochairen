@@ -2,24 +2,31 @@ import {fmt} from './growth.js';
 import {SLOTS,equipped} from './outfit.js';
 import {TRAVEL} from './drape.js';
 import {min,max,clamp} from './math.js';
+import {qualities} from '../设计提案/守印/掉落.js';
 
 export function characterData(g){
   const s=g.run.stats,p=g.p,w=p.weapon;
+  const kit=g.travel?.fitted?g.travel:null;
   const converted=s.overflow*11.5/3,points=s.crit+s.overflow;
   return {
     level:g.run.level,sword:w.name,fraction:clamp(p.hp/p.maxHP),
     gear:SLOTS.map((slot,i)=>{
       const item=equipped(p,slot);
+      if(kit&&i<5){
+        const q=kit.gear[i];
+        return {key:slot.key,title:slot.label,value:q>=0?TRAVEL[i]:'空位',
+          lines:[q>=0?qualities[q].name+' · '+(p.look?'已穿戴':'外观已隐藏'):'尚未穿戴','点击打开行囊']};
+      }
       return {key:slot.key,title:slot.label,value:item?.name||'空位',lines:slot.key==='weapon'?
-        ['长度　'+w.length,'攻击倍率　×'+fmt(w.power),'出招速度　×'+fmt(w.speed),'战斗中按 1、2、3 换剑']:
+        ['长度　'+w.length,'攻击倍率　×'+fmt(w.power),'出招速度　×'+fmt(w.speed),g.travel?.quickSword()?'1–3 换剑 · 4 素铁剑':'战斗中按 1、2、3 换剑']:
         p.look!==undefined?[item?'点击卸下':'点击穿上　'+TRAVEL[i],'仅改变外观，属性不变']:[item?.name||'已预留装备位置']};
     }),
     stats:[
-      {title:'生命',value:fmt(p.hp)+' / '+fmt(p.maxHP),lines:['初始上限　100','赤血碎片　+'+fmt(s.life-100),'已损失　'+fmt(p.maxHP-p.hp)]},
-      {title:'物理攻击',value:fmt(s.power),lines:['初始攻击　100','破军碎片　+'+fmt(s.power-100-converted),'暴击转化　+'+fmt(converted),w.name+'攻击倍率　×'+fmt(w.power)]},
-      {title:'攻击速度',value:fmt(s.speed)+'%',lines:['初始速度　100%','流光加成　+'+fmt(s.speed-100)+'%','超过 200% 后增益减半','最高 250%']},
+      {title:'生命',value:fmt(p.hp)+' / '+fmt(p.maxHP),lines:['初始上限　100',(kit?'赤血与行装　+':'赤血碎片　+')+fmt(s.life-100),'已损失　'+fmt(p.maxHP-p.hp)]},
+      {title:'物理攻击',value:fmt(s.power),lines:['初始攻击　100',(kit?'破军与行装　+':'破军碎片　+')+fmt(s.power-100-converted),'暴击转化　+'+fmt(converted),w.name+'攻击倍率　×'+fmt(w.power)]},
+      {title:'攻击速度',value:fmt(s.speed)+'%',lines:['初始速度　100%',(kit?'流光与行装　+':'流光加成　+')+fmt(s.speed-100)+'%','超过 200% 后增益减半','最高 250%']},
       {title:'暴击率',value:fmt(s.crit)+'%',lines:['累计暴击率　'+fmt(points)+'%','溢出暴击率　'+fmt(s.overflow)+'%','转化物攻　+'+fmt(converted),'暴击伤害　×1.75']},
-      {title:'防御力',value:fmt(s.armor),lines:['玄武碎片　+'+fmt(s.armor),'伤害减免　'+fmt(100*s.armor/(100+s.armor))+'%','实际承伤　'+fmt(10000/(100+s.armor))+'%']}
+      {title:'防御力',value:fmt(s.armor),lines:[(kit?'玄武与行装　+':'玄武碎片　+')+fmt(s.armor),'伤害减免　'+fmt(100*s.armor/(100+s.armor))+'%','实际承伤　'+fmt(10000/(100+s.armor))+'%']}
     ]
   };
 }
