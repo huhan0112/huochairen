@@ -34,6 +34,7 @@ function resetInput(){
   keys.clear();move=[0,0];$('stick').firstElementChild.style.transform='';
 }
 function setScene(s){
+  if(scene==='bag')paperBook.room.close();
   scene=s;$('page').dataset.scene=s;
   $('gate').hidden=s!=='home';$('returnArt').hidden=s!=='art';
   $('arena').hidden=!['fight','paused','won','lost','settling'].includes(s);
@@ -57,9 +58,9 @@ function refresh(){
 function home(){
   setScene('home');g=view=null;stage=-1;refresh();
 }
-function sheet(type){
+function sheet(type,reward){
   if(!['home','loot','bag','won','lost'].includes(scene))return;
-  setScene(type);paperBook.show(type);g=view=null;
+  setScene(type);paperBook.show(type,reward);g=view=null;
 }
 function select(d){
   if(!trials[d])return;
@@ -73,18 +74,19 @@ function autoLabel(){
   $('auto').setAttribute('aria-pressed',auto);
 }
 function toggleSound(){
-  sound.mute();$('sound').textContent=sound.muted?'声音关':'声音开';
+  sound.mute();$('sound').textContent=sound.muted?'静音':'声音开';
+  $('sound').setAttribute('aria-pressed',!sound.muted);
 }
 function hud(){
   const p=g.p,w=g.waves,k=beatAt(g.time),boss=w.boss;
   const overtime=g.time+1e-7>=HOLD&&!w.defeated;
   if(stage!==k||guard!==overtime){
     stage=k;guard=overtime;
-    $('stage').textContent=g.rule.name+' · '+beats[k].name;
+    $('stage').innerHTML='<span>'+g.rule.name+' · </span>'+beats[k].name;
     $('waveText').textContent=overtime?'守印已满，击败山魈即可过关':beats[k].hint;
   }
   $('clock').textContent=String(Math.max(0,Math.ceil(HOLD-g.time-1e-7))).padStart(2,'0');
-  $('clockLine').textContent=overtime?'斩 退 山 魈':'守 印 余 秒';
+  $('clockLine').textContent=overtime?'斩退山魈':'守印余秒';
   $('sword').textContent=p.weapon.name;
   $('hp').textContent=Math.ceil(p.hp)+' / '+p.maxHP;
   $('blood').style.width=Math.max(0,100*p.hp/p.maxHP)+'%';
@@ -104,7 +106,7 @@ function renderSummary(won){
   const t=g.time.toFixed(1);
   setScene(won?'won':'lost');
   const title=won?'枫印已成':'此印未成';
-  const note=won?'本次奖励已收入行囊。':'失守不消耗首胜和保底。';
+  const note=won?'已入行囊，点选装备试穿。':'失守不消耗首胜和保底。';
   $('result').innerHTML='<span class="serial">丹 枫 谷　/　'+g.rule.name+'</span><h2>'+title+'</h2>'+
     '<p class="summary">'+t+' 秒　·　斩敌 '+g.stats.killed+'　·　受击 '+g.stats.hurt+'　·　闪避 '+(g.stats.rolls+g.stats.dashes)+'</p>'+
     (won?'<div class="treasure">'+items.map(rewardTile).join('')+'</div>':
@@ -189,6 +191,7 @@ function bind(){
     if('tier' in k)select(+k.tier);
     else if('home' in k)home();
     else if('resume' in k)resume();
+    else if('tryItem' in k)sheet('bag',g?.reward?.[+k.tryItem]);
     else if('show' in k)sheet(k.show);
     else if('run' in k)start();
     if(b.id==='stone'||b.id==='start')start();
@@ -219,8 +222,9 @@ function bind(){
       else if(k==='KeyV')g.fx.reduced=!g.fx.reduced;
       return;
     }
-    if(e.repeat)return;
+    if(e.repeat){if(k==='Enter'||k==='Space')e.preventDefault();return}
     if(scene==='paused'){if(k==='Escape'||k==='KeyP'||k==='Tab'){e.preventDefault();resume()}return}
+    if(scene==='bag'&&paperBook.room.key(k)){e.preventDefault();return}
     if(k==='Escape'){home();return}
     if(k==='KeyF'&&['home','won','lost'].includes(scene)){e.preventDefault();start();return}
     if(k==='KeyH'&&['home','art'].includes(scene)){if(scene==='art')home();else setScene('art');return}

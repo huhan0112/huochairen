@@ -3,16 +3,16 @@ import {FLOATER} from './feedback.js';
 import {sprite,spear,line,gleam,glow,oval,poly,offscreen} from './paint.js';
 
 const brush='"Scroll Brush", KaiTi, serif';
-function drawNumber(c,label,x,y,size,color,edge,angle,crit){
+function drawNumber(c,label,x,y,size,color,edge,angle,crit,ink){
   c.save();c.translate(x,y);c.rotate(angle);c.transform(1,0,-.095,1,0,0);
-  c.font=size+'px '+brush;c.lineJoin='round';c.lineCap='round';c.textAlign='center';c.textBaseline='middle';
+  c.font=size+'px '+(ink?.font??brush);c.lineJoin='round';c.lineCap='round';c.textAlign='center';c.textBaseline='middle';
   if(crit){
     const w=c.measureText(label).width*.55;
     spear(c,-w-size*.33,size*.35,w+size*.45,size*.12,size*.105,'#b4431dce');
     spear(c,-w-size*.18,size*.45,w+size*.25,size*.21,size*.04,'#ffbc35');
     gleam(c,w+size*.08,-size*.29,size*.32,.37,'#ffa637');
   }
-  c.strokeStyle=edge;c.lineWidth=size*.173;c.strokeText(label,0,size*.041);
+  c.strokeStyle=edge;c.lineWidth=size*(ink?.outline??.173);c.strokeText(label,0,size*.041);
   c.fillStyle=color;c.fillText(label,0,0);
   c.lineWidth=.034*size;c.strokeStyle=color;c.strokeText(label,0,0);
   c.restore();
@@ -20,14 +20,14 @@ function drawNumber(c,label,x,y,size,color,edge,angle,crit){
 // Text outlines, brush weight and a crit glint are independent of the
 // moving lane. Rasterize a label once at 2x and animate the finished ink.
 const numberCache=new Map();
-function numberInk(c,b){
-  const key=b.style.tint+b.label;
+function numberInk(c,b,ink){
+  const key=(ink?.font??brush)+b.style.tint+b.label;
   let plate=numberCache.get(key);
   if(!plate){
     const size=b.style.size*2;
     plate=offscreen(size*(b.label.length*.78+1.7),size*1.85);
     const ctx=plate.getContext('2d',{willReadFrequently:true});
-    drawNumber(ctx,b.label,plate.width*.5,plate.height*.5,size,b.style.tint,b.style.edge,b.angle,b.crit);
+    drawNumber(ctx,b.label,plate.width*.5,plate.height*.5,size,b.style.tint,b.style.edge,b.angle,b.crit,ink);
     if(numberCache.size>=128)numberCache.delete(numberCache.keys().next().value);
     numberCache.set(key,plate);
   }
@@ -39,16 +39,17 @@ function inBox(x,y,w,h,occupied){
 }
 // Reserve the head and chest, then lay the highest-priority impacts first.
 // Keep an assigned lane while possible; most movement is the ballistic arc.
-export function floaters(c,g,view){
+export function floaters(c,g,view,ink){
   const fb=g.feedback,p=g.p;
   if(!fb.visible||!fb.numbers.length)return;
   const f=fb.focus,portrait=f?.big&&view.u<.87;
   const [hx,hy]=proj(p.pose.head);
   const occupied=[{x:p.x+hx*HERO_SCALE,y:p.y*DEPTH+hy*HERO_SCALE+12,w:23,h:33}];
-  const scale=clamp(1.1/c.getTransform().a,.79,1.21);
+  const matrix=c.getTransform();
+  const scale=clamp(1.1*(ink?.ratio??1)/matrix.a,.79,ink?.scaleCap??1.21);
   const crowd=fb.numbers.length,draw=[];
   for(const b of [...fb.numbers].sort((a,b)=>b.rank-a.rank||a.id-b.id)){
-    const style=FLOATER[b.kind],dt=g.time-b.at,t=dt/style.duration;
+    const style=ink?.numbers?.[b.kind]??FLOATER[b.kind],dt=g.time-b.at,t=dt/style.duration;
     const crit=b.kind==='crit',hero=b.target==='player';
     if(portrait&&!hero)continue;
     const q=clamp((g.time-b.born)/style.duration);
@@ -61,6 +62,12 @@ export function floaters(c,g,view){
     for(let i=-1;i<8;i++){
       const k=i<0?b.lane||0:i;
       x=x0+(k%3===0?0:(k%3===1?1:-1)*b.bias*(w+7));y=y0-h*2.25*Math.floor(k/3);
+      if(ink){
+        // A full-room view leaves less margin beyond the circle on a phone.
+        // Clamp before lane testing so two labels at the rim can still split.
+        const pad=w*1.15+3;
+        x=clamp(x,pad-matrix.e/matrix.a,(c.canvas.width-matrix.e)/matrix.a-pad);
+      }
       if(!inBox(x,y,w,h,occupied)){b.lane=k;placed=true;break}
     }
     if(!placed&&!hero)continue;
@@ -70,7 +77,7 @@ export function floaters(c,g,view){
   }
   for(let i=draw.length-1;i>=0;i--){
     const b=draw[i];c.globalAlpha=b.fade;
-    numberInk(c,b);
+    numberInk(c,b,ink);
   }
   c.globalAlpha=1;
 }
@@ -94,12 +101,12 @@ function wash(c,W,H,art,dry){
   c.globalAlpha=dry*.18;c.fillStyle='#fff9df';c.fillRect(0,0,W,H);
   c.restore();
 }
-function stamp(c,x,y,value,size,alpha,visible){
+function stamp(c,x,y,value,size,alpha,visible,ink){
   c.save();c.translate(x,y);c.rotate(-.108);c.scale(size,size);
   const label=String(value);
   c.globalAlpha=alpha;
   if(visible){
-    c.font='79px '+brush;
+    c.font='79px '+(ink?.font??brush);
     const half=c.measureText(label).width*.5;
     c.save();c.rotate(-.024);
     dryStroke(c,-half-56,half+94,44,.14,'#151b1d');
@@ -107,12 +114,12 @@ function stamp(c,x,y,value,size,alpha,visible){
     c.restore();
     const fill=c.createLinearGradient(0,-35,0,37);
     fill.addColorStop(0,'#fffce7');fill.addColorStop(.45,'#ffe793');fill.addColorStop(1,'#ee831c');
-    drawNumber(c,label,0,-3,79,fill,'#211919',0,false);
+    drawNumber(c,label,0,-3,79,fill,'#211919',0,false,ink);
     c.translate(-half-32,-9);c.rotate(.126);
   }
   c.rotate(-.04);c.fillStyle='#ba291b';c.fillRect(-13,-24,26,48);
   c.strokeStyle='#f7dab4';c.lineWidth=1;c.strokeRect(-11,-22,22,44);
-  c.fillStyle='#fff2d3';c.font='19px '+brush;c.textAlign='center';c.textBaseline='middle';
+  c.fillStyle='#fff2d3';c.font='19px '+(ink?.font??brush);c.textAlign='center';c.textBaseline='middle';
   c.fillText('暴',0,-10);c.fillText('击',0,10);c.restore();
 }
 // Cache the bristles, embossed type and vignette as neutral-sized plates.
@@ -131,7 +138,7 @@ function signature(c,x,y,value,size,alpha,visible,r){
   const key=visible?value:0;
   if(r.seal?.key!==key){
     const plate=offscreen(920,380),b=plate.getContext('2d',{willReadFrequently:true});
-    stamp(b,460,190,value,2,1,visible);
+    stamp(b,460,190,value,2,1,visible,r.battleInk);
     r.seal={key,plate};
   }
   c.save();c.globalAlpha=alpha;

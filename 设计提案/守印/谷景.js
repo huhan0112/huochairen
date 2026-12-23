@@ -1,9 +1,21 @@
 import alea from 'alea';
 import {Renderer} from '../../src/render.js';
-import {glow,line,oval,poly,sprite,gleam} from '../../src/paint.js';
+import {glow,oval,poly,sprite,gleam} from '../../src/paint.js';
 import {DEPTH,TAU,PI,clamp,ease} from '../../src/math.js';
-import {RADIUS} from './试炼.js';
+import {FLOATER} from '../../src/feedback.js';
+import {HOLD,RADIUS} from './试炼.js';
+import {paintFootfalls} from './步痕.js';
 const {sin,cos,min,max}=Math;
+// Keep the archive's combat timings and trigger ranks. Only this clearing
+// uses the heavier ink keyline against the bright, speckled valley floor.
+const valleyInk={
+  font:'"Maple Ink",KaiTi,serif',outline:.185,wash:.44,
+  numbers:{
+    hit:{...FLOATER.hit,size:22,tint:'#fffaf0',edge:'#101f22'},
+    heavy:{...FLOATER.heavy,size:25,tint:'#fff0c4',edge:'#33231c'},
+    crit:{...FLOATER.crit,size:35,tint:'#ffcf3b',edge:'#52190e'}
+  }
+};
 function leaf(c,x,y,size,a,col){
   c.save();c.translate(x,y);c.rotate(a);c.scale(size,size);
   poly(c,[[-.03,.72],[-.8,.53],[-.55,.25],[-1,-.26],[-.36,-.1],[-.25,-.68],
@@ -15,22 +27,27 @@ function ovalPath(c,x,y,r,col,w,end=TAU,j=.03){
   c.strokeStyle=col;c.lineWidth=w;c.stroke();
 }
 function runes(c,g){
-  const k=g.fx.reduced?0:g.time;
+  const k=g.fx.reduced?0:g.time,progress=clamp(g.time/HOLD);
   c.save();c.lineCap='round';
-  ovalPath(c,0,0,RADIUS+3,'#f8e9b9aa',8);
-  ovalPath(c,0,0,RADIUS+2,'#9a421d7a',1.38);
-  ovalPath(c,0,0,RADIUS-4,'#8c452e40',1.32);
-  ovalPath(c,0,0,RADIUS+2,'#bb3c1c',2.5,TAU*clamp(g.time/30),0);
+  // A muted gilt thread and broken inner line identify the ward even in
+  // grayscale. The bright, continuous cinnabar lip belongs to hazards.
+  ovalPath(c,0,0,RADIUS,'#fff1c578',5.3);
+  ovalPath(c,0,0,RADIUS,'#74603894',1.42);
+  c.setLineDash([6,8]);
+  ovalPath(c,0,0,RADIUS-5,'#76613987',1.13);
+  c.setLineDash([]);
+  ovalPath(c,0,0,RADIUS,'#8a6c36',2.2,TAU*progress,0);
+  ovalPath(c,0,0,RADIUS+1.6,'#ffe2a2c7',1.1,TAU*progress,0);
   for(let i=0;i<24;i++){
     const a=i*TAU/24-PI/2,x=cos(a)*RADIUS,y=sin(a)*RADIUS*DEPTH;
-    const on=i<=24*g.time/30,major=i%3===0;
-    if(major)glow(c,x,y,23,'#ffcf65',on?.95:.38);
+    const on=i<=24*progress,major=i%3===0;
+    if(major)glow(c,x,y,20,'#ffe4a4',on?.74:.27);
     c.save();c.translate(x,y);c.scale(1,DEPTH);c.rotate(a);
-    const z=major?8:3.6;
-    poly(c,[[z*1.33,0],[0,z],[-z*1.33,0],[0,-z]],on?'#9b2212':'#975c37');
-    if(major)poly(c,[[7,0],[0,5],[-7,0],[0,-5]],on?'#ffb744':'#fff3c4');
+    const z=major?7.6:3.1;
+    poly(c,[[z*1.33,0],[0,z],[-z*1.33,0],[0,-z]],on?'#6e5529':'#88734e');
+    if(major)poly(c,[[7,0],[0,5],[-7,0],[0,-5]],on?'#f6c665':'#fff3ce');
     c.restore();
-    if(major&&on)gleam(c,x,y,7+2*sin(k*3+i),k*.45+i,'#f9b258');
+    if(major&&on)gleam(c,x,y,6+sin(k*3+i),k*.45+i,'#ffe6ab');
   }
   if(g.time<1.8){
     c.globalAlpha=.45*ease(g.time,1.8,.2);
@@ -38,18 +55,35 @@ function runes(c,g){
   }
   c.restore();
 }
-function warning(c,g,m){
-  const u=clamp((g.time-m.at)/(m.hit-m.at)),z=g.fx.reduced?0:g.time;
+// The outer edge stays locked to the hit radius. A band of ink breathes
+// inwards only, starting at the boundary and closing exactly on release.
+function warning(c,g,m,front){
+  const u=clamp((g.time-m.at)/(m.hit-m.at)),hot=ease(u,.62,1);
+  const reduced=g.fx.reduced,r=m.r,pulse=reduced?0:sin(PI*u)**2;
   c.save();c.translate(m.x,m.y*DEPTH);
-  oval(c,0,0,m.r,m.r*DEPTH,'#a32b191f');
-  oval(c,0,0,m.r*u,m.r*u*DEPTH,'#db331838');
-  ovalPath(c,0,0,m.r,'#fff2b6',5.5);
-  ovalPath(c,0,0,m.r,'#9c2413',2.5);
-  ovalPath(c,0,0,m.r,'#f95b27',3.5,u*TAU,0);
-  ovalPath(c,0,0,m.r*(1-u)+.1,'#be321abd',1.6);
-  for(let i=0;i<5;i++){
-    const a=i*TAU/5+z*.96;
-    leaf(c,cos(a)*m.r,sin(a)*m.r*DEPTH,6,a-.3,'#9e301a');
+  if(!front){
+    c.globalAlpha=.095+.12*hot+.026*pulse;
+    oval(c,0,0,r,r*DEPTH,'#d42a12');
+    const inner=r*(1-u);
+    c.beginPath();c.ellipse(0,0,r,r*DEPTH,0,0,TAU);
+    c.ellipse(0,0,inner,inner*DEPTH,0,0,TAU);
+    c.fillStyle='#ae160f';c.fill('evenodd');
+    if(!reduced){
+      ovalPath(c,0,0,inner,'#bb2616',8+5*pulse);
+      c.globalAlpha=.76;
+      ovalPath(c,0,0,inner,'#b82510',2.15);
+      ovalPath(c,0,0,inner+1.7,'#ffe3a5',1.2);
+    }
+  }else{
+    // Over the sword wash and impact flashes, under the fighter's silhouette.
+    const angle=reduced?0:.66*u;
+    ovalPath(c,0,0,r,'#fff5ce',6.1);
+    ovalPath(c,0,0,r,'#91180d',4.1);
+    ovalPath(c,0,0,r,'#fa4620',2.4+hot*.7,u*TAU,0);
+    for(let i=0;i<5;i++){
+      const a=i*TAU/5+angle,dx=cos(a),dy=sin(a)*DEPTH;
+      leaf(c,dx*r,dy*r,6.4,a-.3,'#9d2011');
+    }
   }
   c.restore();
 }
@@ -76,11 +110,12 @@ class ValleyPaper{
     decor(c,this.art,'rocks',bladeX-2*k,bladeY+16*k,125*k,91*k);
     decor(c,this.art,'plume',bladeX+48*k,bladeY+23*k,57*k,45*k);
     decor(c,this.art,'fern',bladeX-68*k,bladeY+30*k,55*k,44*k);
-    c.translate(0,-1);
+    paintFootfalls(c,g,leaf);
     runes(c,g);
-    if(g.mark)warning(c,g,g.mark);
+    if(g.mark)warning(c,g,g.mark,false);
     c.restore();
   }
+  telegraph(c,g){if(g.mark)warning(c,g,g.mark,true)}
   scatter(){}
   airPass(c,g,w,h,front){
     if(g.fx.reduced)return;
@@ -103,6 +138,7 @@ export class SealView extends Renderer{
   }
   resize(){
     super.resize();
+    this.battleInk={...valleyInk,ratio:this.ratio,scaleCap:1.64};
     // Keep the complete ink circle on screen in wide and narrow windows.
     const s=min(innerWidth/864,innerHeight/790);
     this.zoom=this.goalZoom=s/this.baseScale;

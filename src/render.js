@@ -138,12 +138,13 @@ export class Renderer{
     c.globalAlpha=1;
     const portrait=g.feedback.focus?.big&&!g.fx.reduced;
     if(portrait)c.globalAlpha=1-.75*view.strength;
-    for(const trail of g.fx.trails)slash(c,trail,g);
+    for(const trail of g.fx.trails)slash(c,trail,g,this.battleInk?.wash);
     c.globalAlpha=1;
     flashLayer(c,g);
     if(impacts.length&&!portrait)contactMasks(c,g,art,impacts);
     motes(c,g);
     inkPortrait(this,matrix,view);
+    this.ground.telegraph?.(c,g);
     for(const e of g.foes)if(e.move)tell(c,e,g,true);
     drawHero(c,p,null,this.costumes);
     vitality(c,g);
@@ -161,6 +162,6 @@ export class Renderer{
     if(g.fx.light>.025&&!g.fx.reduced){
       c.globalAlpha=.047*g.fx.light;c.fillStyle='#fff4bc';c.fillRect(0,0,W,H);c.globalAlpha=1;
     }
-    c.setTransform(matrix);floaters(c,g,view);c.resetTransform();
+    c.setTransform(matrix);floaters(c,g,view,this.battleInk);c.resetTransform();
   }
 }

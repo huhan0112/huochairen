@@ -57,6 +57,10 @@ export function advanceDrape(p,dt){
   const wx=(-fx*drag+wind)*free,wy=(-fy*drag+sin(3*t+.15)*.91)*free;
   const co=cos(c.hip),si=sin(c.hip);
   const fan=Math.min(1,speed/390)+Math.abs(turn)*.023;
+  // Only the valley supplies stepFlow. Ease the outer folds through a
+  // brake or dodge, then damp the rebound as the stance settles.
+  const loose=(p.stepFlow?.loose||0)*(1-tuck),brake=(p.stepFlow?.brake||0)*(1-tuck);
+  const response=1-.21*loose-.12*brake;
   for(let j=0;j<3;j++){
     const a=j-1,eddy=sin(t*(3.3+fan*3.4)-a*1.6);
     // A change of heading pushes the two corners in opposite tangential
@@ -67,7 +71,7 @@ export function advanceDrape(p,dt){
     follow(s.panels[j],wx*span+co*tangential-si*lateral,
       wy*span+si*tangential+co*lateral,
       free*(Math.min(13,speed*.012)*span+Math.abs(turn)*.19+lift*.022+eddy*(.57+fan*1.32)),
-      crossWind[j]+tuck*16,.7,dt);
+      crossWind[j]*response+tuck*16,.7-.22*brake,dt);
   }
   for(let j=0;j<2;j++){
     const w=(j?q.right:q.left)[2],prev=s.wrists[j];
@@ -78,7 +82,7 @@ export function advanceDrape(p,dt){
     s.wrists[j]=w;
   }
   follow(s.sash,wx*1.12+co*turn*.47,wy*1.12+si*turn*.47,
-    free*(Math.min(18,speed*.017)+Math.abs(turn)*.24+1.2*sin(t*6.7)),17.2,.59,dt);
+    free*(Math.min(18,speed*.017)+Math.abs(turn)*.24+1.2*sin(t*6.7)),17.2*response,.59-.08*brake,dt);
   follow(s.jade,wx*.32-co*turn*.17,wy*.32-si*turn*.17,free*lift*.012,21.4,.54,dt);
   follow(s.tassel,s.jade.x+wx*.51,s.jade.y+wy*.51,free*fan*4.2,14.5,.56,dt);
   // Each after-image retains just these small offsets, not mutable integrators.

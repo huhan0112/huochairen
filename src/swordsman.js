@@ -32,8 +32,8 @@ function limb(c,points,thick,near,ghost,leg,boot=false){
   }
 }
 function scarf(c,p,q){
-  const pts=p.silk.map(pt=>[pt[0]-p.x,(pt[1]-p.y)*DEPTH-pt[2]*HEIGHT]);
-  const segs=pts.length;
+  const pts=(p.stepFlow?.silk||p.silk).map(pt=>[pt[0]-p.x,(pt[1]-p.y)*DEPTH-pt[2]*HEIGHT]);
+  const segs=pts.length,continuous=p.look||p.stepFlow;
   const strip=(lo,hi,col,tip=1)=>{
     const side=s=>pts.map(([x,y],i)=>{
       const prev=pts[Math.max(0,i-1)],next=pts[Math.min(segs-1,i+1)];
@@ -43,7 +43,7 @@ function scarf(c,p,q){
       const flare=tip!==1?sin(t*7-p.clock*8)*t*8+t*9:0;
       return [mix(pts[0][0],x,tip)-dy*s*w/length,mix(pts[0][1],y,tip)+dx*s*w/length+flare];
     });
-    if(!p.look){poly(c,[...side(lo),...side(hi).reverse()],col);return}
+    if(!continuous){poly(c,[...side(lo),...side(hi).reverse()],col);return}
     // Draw continuous silk around the original simulation points. Keep
     // the end joined when the scarf changes direction during a fast roll.
     const low=side(lo),high=side(hi).reverse();
@@ -62,7 +62,7 @@ function scarf(c,p,q){
   strip(-2.25,2.7,'#972016',.78);
   strip(-5.32,5.32,'#9c2816');
   const [tx,ty]=pts[pts.length-1],[px,py]=pts[pts.length-3];
-  if(!p.look)spear(c,tx,ty,tx+(tx-px)*1.47,ty+(ty-py)*1.26,2.32,'#d82815');
+  if(!continuous)spear(c,tx,ty,tx+(tx-px)*1.47,ty+(ty-py)*1.26,2.32,'#d82815');
   const hp=p.hp/p.maxHP;
   strip(-5.32,2.76,hp<=.2?'#6f2a2b':hp<=.4?'#ad3223':hp<=.6?'#c6301a':'#e33519');
   strip(-5.2,-3.69,hp<=.2?'#d44534':'#ff6441');

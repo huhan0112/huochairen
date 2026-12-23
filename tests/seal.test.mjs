@@ -67,3 +67,25 @@ test('the advanced ring cannot be cleared by attacking continuously in place',()
     assert.equal(g.status,'lost');assert.ok(g.missed>=3);
   }
 }));
+
+test('the five costume joints and the blade match each confirmed loadout on entry',()=>{
+  for(let bits=0;bits<64;bits++){
+    const gear=empty().map((_,i)=>bits&(1<<i)?(bits+i)%4:-1);
+    const g=new SealTrial(0,{gear});
+    assert.equal(g.p.look,bits&31);
+    assert.equal(g.p.weapon.id,bits&32?'plain':'stream');
+    assert.deepEqual(g.run.stats,dressed(g.base,gear));
+    gear.fill(-1);assert.equal(g.gear.filter(x=>x>=0).length,bits.toString(2).split('1').length-1);
+  }
+});
+test('dodge accents respect reduced motion, hit stop and the actor clock',()=>fixed(472,()=>{
+  const g=new SealTrial(1,{gear:Array(6).fill(0)});
+  g.step({...NEUTRAL,my:1,evade:'dash'});
+  for(let i=0;i<42;i++)g.step();
+  const flow=g.p.stepFlow;
+  assert.ok(flow.marks.some(x=>x.landed));
+  assert.equal(flow.clock,g.p.clock);
+  const t=g.p.clock;g.p.freeze=.05;g.step();
+  assert.equal(g.p.clock,t);assert.equal(flow.clock,t);
+  g.fx.reduced=true;g.step();assert.equal(g.p.stepFlow,null);
+}));

@@ -97,13 +97,49 @@ with sync_playwright() as p:
     shot('cleared')
     assert ev("document.querySelectorAll('.treasure>div').length") == 2
     assert ev('sealTest.state.book.total===1 && sealTest.state.book.gifts===1 && sealTest.state.book.best.filter(x=>x>=0).length===2')
-    click('#result [data-show=bag]')
+    first=ev('sealTest.game.reward[0]')
+    counts=ev('JSON.stringify(sealTest.state.book)')
+    click('[data-try-item="0"]')
+    assert scene()=='bag' and ev('sealTest.state.gear.every(q=>q===-1)')
+    assert ev('Number(document.querySelector("[data-slot][aria-pressed=true]").dataset.slot)')==first['i']
+    assert ev('Number(document.querySelector("[data-gear][aria-pressed=true]").dataset.gear)')==first['q']
+    assert ev('document.querySelectorAll(".statsGrid .gain").length')>=1
+    click('[data-compare]')
+    expect(page.locator('#modelTag')).to_have_text('当前穿戴')
+    click('[data-compare]')
+    key('r')
+    shot('try')
+    click('[data-cancel]')
+    assert ev('sealTest.state.gear.every(q=>q===-1)')
+    click('[data-full]')
+    assert ev('document.querySelector("#figure").ariaLabel.includes("素铁剑")')
+    assert ev('sealTest.state.gear.every(q=>q===-1)')
+    click('[data-full]')
+    click('[data-gear="'+str(first['q'])+'"]')
+    click('[data-apply]')
+    assert ev('sealTest.state.gear.filter(x=>x>=0).length')==1
+    click('[data-remove]')
+    assert ev('document.querySelectorAll(".statsGrid .loss").length')>=1
+    click('[data-apply]')
+    assert ev('sealTest.state.gear.every(q=>q===-1)')
     click('[data-best]')
     assert ev('sealTest.state.gear.filter(x=>x>=0).length')==2
+    assert ev('JSON.stringify(sealTest.state.book)')==counts
+    assert ev('document.querySelector("[data-best]").disabled')
+    ev('document.querySelector("#figure").dispatchEvent(new Event("contextlost"))')
+    ev('document.querySelector("#figure").dispatchEvent(new Event("contextrestored"))')
+    assert ev('document.querySelector("#figure").width>0')
     shot('pouch')
+    checks.append('reward → isolated fitting, cancellation, comparison, sword pose, actual equip/remove, unchanged inventory')
     key('Escape')
     key('f')
     assert ev('sealTest.game.gear.filter(x=>x>=0).length')==2
+    assert ev('sealTest.game.p.look===sealTest.state.gear.slice(0,5).reduce((a,q,i)=>q<0?a:a|(1<<i),0)')
+    assert ev('(sealTest.game.p.weapon.id==="plain")===(sealTest.state.gear[5]>=0)')
+    key('m')
+    expect(page.locator('#sound')).to_have_attribute('aria-pressed','false')
+    key('m')
+    expect(page.locator('#sound')).to_have_attribute('aria-pressed','true')
     ev('sealTest.step(5300)')
     assert scene()=='settling'
     key('Enter')
@@ -120,7 +156,15 @@ with sync_playwright() as p:
         key('b')
         assert ev("document.querySelector('.paper').scrollWidth<=document.querySelector('.paper').clientWidth+1")
         key('Escape')
-    checks.append('desktop, tablet, mobile, ultrawide')
+    page.set_viewport_size({'width':390,'height':844})
+    key('b')
+    click('[data-slot="'+str(first['i'])+'"]')
+    expect(page.locator('[data-list]')).to_be_visible()
+    expect(page.locator('.fitting')).to_be_visible()
+    click('[data-list]')
+    expect(page.locator('.wardrobe')).to_be_visible()
+    key('Escape')
+    checks.append('desktop, tablet, mobile detail/back, ultrawide')
     assert ev('localStorage.length===0 && sessionStorage.length===0')
     page.close()
     if '--live' in sys.argv:

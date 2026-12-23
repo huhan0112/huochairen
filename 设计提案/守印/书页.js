@@ -1,8 +1,7 @@
 import alea from 'alea';
-import {qualities,trials,field,collection,slots,settle,filled,pct,empty,dressed,LIMIT,goldMean,COOLDOWN,DROUGHT,MAX_CLEARS} from './掉落.js';
-import {example} from './试炼.js';
-import {bonus,amount,labels} from '../试装.js';
-import {fmt} from '../../src/growth.js';
+import {qualities,trials,field,collection,slots,settle,filled,pct,LIMIT,goldMean,COOLDOWN,DROUGHT,MAX_CLEARS} from './掉落.js';
+import {FittingRoom} from './试衣.js';
+import {amount,labels} from '../试装.js';
 const $=id=>document.getElementById(id);
 const qs=qualities;
 const cssRank=q=>'style="color:'+qs[q].ink+'"';
@@ -16,20 +15,22 @@ const choose=(k,d)=>trials.map((t,j)=>'<button data-'+k+'="'+j+'"'+on(j===d)+'>'
 function oddsRow(t){
   return t.odds.map((r,i)=>'<td '+cssRank(i)+'>'+pct(r)+'</td>').join('');
 }
-export function rewardTile(item){
+export function rewardTile(item,index){
   const {i,q,pity,force,source,before,upgrade}=item;
   const reason=pity?'传说保底':force?'补齐缺位':source==='首胜'?'首胜加赠':before<0?'新部位':upgrade?'品质提升':'同款入囊';
-  return '<div>'+icon(i,q)+'<h3>'+slots[i].name+'</h3><p '+cssRank(q)+'>'+qs[q].name+' · '+stat(i,q)+'</p><em>'+reason+'</em></div>';
+  return `<div><button data-try-item="${index}" aria-label="试穿${qs[q].name}${slots[i].name}">${icon(i,q)}<b>${slots[i].name}</b><span ${cssRank(q)}>${qs[q].name} · ${stat(i,q)}</span><em>${reason}</em></button></div>`;
 }
 export class Book{
   constructor(state,refresh,notify){
     this.state=state;this.refresh=refresh;this.notify=notify;
-    this.rng=alea('maple-ledger',Date.now());this.sim=collection();this.sampleTier=0;this.slot=0;
+    this.rng=alea('maple-ledger',Date.now());this.sim=collection();this.sampleTier=0;
+    this.room=new FittingRoom(state,refresh,notify,icon);
     $('folio').onclick=e=>this.command(e.target.closest('button'));
   }
   command(b){
     if(!b||b.disabled)return;
-    const k=b.dataset,s=this.state;
+    const k=b.dataset;
+    if(this.room.opened)return this.room.command(b);
     if('roll' in k){
       const log=[];
       for(let i=0;i<+k.roll;i++){
@@ -42,26 +43,11 @@ export class Book{
     }
     if('sample' in k){this.sampleTier=+k.sample;this.updateSim()}
     if('resetSim' in k){this.sim=collection();this.recent=null;this.resultNote='';this.updateSim()}
-    if('slot' in k){this.slot=+k.slot;this.show('bag',false)}
-    if('gear' in k){
-      const i=this.slot,q=+k.gear;if(!s.book.piles[i][q])return;
-      const remove=s.gear[i]===q;s.gear[i]=remove?-1:q;
-      this.notify((remove?'已卸下':'已穿戴')+' · '+slots[i].name);
-      this.show('bag',false);this.refresh();
-    }
-    if('best' in k){
-      const any=s.gear.some(q=>q>=0),all=s.book.best.every((q,i)=>s.gear[i]===q);
-      s.gear=any&&all?empty():s.book.best.slice();
-      this.show('bag',false);this.refresh();
-    }
   }
-  show(type,initial=true){
+  show(type,reward){
     const s=this.state;
-    if(initial){
-      this.sampleTier=s.d;
-      if(type==='bag')this.slot=Math.max(0,s.book.best.findIndex(i=>i>=0));
-      $('pages').querySelector('.paper').scrollTop=0;
-    }
+    this.sampleTier=s.d;
+    $('pages').querySelector('.paper').scrollTop=0;
     $('pageName').textContent=type==='loot'?'掉落簿':'行囊';
     $('pageKicker').textContent='丹 枫 谷　 /　'+(type==='loot'?'枫 印 拾 遗':'行 旅 六 件');
     document.querySelectorAll('.tabs [data-show]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.show===type));
@@ -79,22 +65,7 @@ export class Book{
         '</section><section id="sim"></section></div>';
       this.updateSim();return;
     }
-    const b=s.book,g=s.gear,slot=this.slot,item=slots[slot],count=filled(g),all=g.every((q,i)=>b.best[i]===q);
-    const stats=dressed(example(s.d).stats,g),none=!filled(b.best);
-    const pile=b.piles[slot];
-    paper.innerHTML='<div class="bookCols"><section><div class="sub"><h3>行旅六件</h3><span>已拾得 '+filled(b.best)+' / 6　·　已穿戴 '+count+' / 6</span></div>'+
-      '<div class="bagGrid">'+slots.map((piece,i)=>{
-        const q=g[i]>=0?g[i]:b.best[i],amt=b.piles[i].reduce((x,y)=>x+y,0);
-        return '<button data-slot="'+i+'"'+on(i===slot)+'>'+icon(i,q).replace('</span>',(g[i]>=0?'<span class="mark">已穿</span>':'')+'</span>')+
-          '<b>'+piece.name+'</b><small>'+(q<0?'尚未拾得':qs[q].name+' · 共 '+amt+' 件')+'</small></button>';
-      }).join('')+'</div><div class="sub"><button class="red" data-best '+(none?'disabled':'')+'>'+(all&&count?'全部卸下':'穿戴最优')+'</button><span>守印成功 '+b.total+' 次　·　烬印计数 '+b.dry+' / '+LIMIT+'</span></div>'+
-      '<hr><p>同部位按品质叠放。沿用行旅外观，数值下场生效。关闭或刷新试玩页后重置。</p></section>'+
-      '<section><div class="sub"><h3>'+item.name+'</h3><span>'+item.label+'</span></div><p style="margin-top:.35em">'+item.flavor+'</p>'+
-      '<div class="gearRows">'+qs.map((q,j)=>'<div><span class="legend" '+cssRank(j)+'><i></i>'+q.name+'</span><span>'+stat(slot,j)+'</span><small>×'+pile[j]+'</small><button data-gear="'+j+'" '+(pile[j]?'':'disabled')+'>'+(g[slot]===j?'卸下':pile[j]?'穿戴':'未得')+'</button></div>').join('')+
-      '</div><h3>行旅 · '+count+' / 6</h3><div class="sets">'+bonus.map(([num,k,v])=>'<div class="'+(count>=num?'on':'')+'">'+(count>=num?'◆':'◇')+' '+num+'件　'+labels[k]+amount(k,v)+'</div>').join('')+
-      '</div><hr><div class="sub"><h3>入谷属性</h3><span>'+trials[s.d].level+' 级 · '+trials[s.d].name+'试客</span></div>'+
-      '<div class="statsGrid">'+[['life','生命'],['power','物攻'],['speed','攻速'],['crit','暴击'],['armor','防御']].map(([k,title])=>'<div><small>'+title+'</small><b>'+fmt(stats[k])+(['speed','crit'].includes(k)?'%':'')+'</b></div>').join('')+
-      '</div><p style="margin-top:.8em">素铁剑沿用青溪招式。战斗时换回原剑，素铁剑的物攻和对应套装加成随之卸下。</p></section></div>';
+    this.room.open(paper,reward);
   }
   updateSim(){
     const b=this.sim,d=this.sampleTier,last=this.recent;

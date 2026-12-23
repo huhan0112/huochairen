@@ -3,7 +3,8 @@
 import {Game,NEUTRAL} from '../../src/game.js';
 import {DEPTH,STEP,TAU} from '../../src/math.js';
 import {Journey} from '../../src/growth.js';
-import {setLook,FULL_LOOK} from '../../src/drape.js';
+import {setLook} from '../../src/drape.js';
+import {advanceFootfalls} from './步痕.js';
 import {player} from '../试装.js';
 import {dressed,empty,trials,settle} from './掉落.js';
 
@@ -99,7 +100,9 @@ export class SealTrial extends Game{
     this.steel=player([false,false,false,false,false,true],0).weapon;
     if(gear[5]>=0)this.p.weapon=this.steel;
     this.refreshGear();this.p.hp=this.p.maxHP;
-    this.fx.reduced=reduced;setLook(this.p,FULL_LOOK);
+    this.fx.reduced=reduced;
+    // The first five slots drive the costume. The sword has its own socket.
+    setLook(this.p,this.gear.slice(0,5).reduce((bits,q,i)=>q<0?bits:bits|(1<<i),0));
     this.status='fighting';this.reward=null;this.pulseIndex=0;this.mark=null;this.missed=0;
     this.cam.x=0;this.cam.y=0;this.cam.halfW=552;this.cam.halfH=490;
     this.p.a=.9;
@@ -146,6 +149,7 @@ export class SealTrial extends Game{
     // auto-targeter swinging at empty air during the last few seconds.
     if(this.waves.defeated&&input.auto)input={...input,auto:false};
     super.tick(STEP,input);
+    advanceFootfalls(this);
     if(!this.p.down){
       if(this.equipped!==(this.p.weapon===this.steel))this.refreshGear();
       if(this.waves.defeated)this.mark=null;

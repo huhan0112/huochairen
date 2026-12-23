@@ -87,7 +87,7 @@ function crossing(c,t){
 }
 // Every strip samples the historical weapon segment, including its projected
 // pitch, travelled distance, and any delay from local hit-stop.
-export function slash(c,t,g){
+export function slash(c,t,g,wash=1){
   const path=t.path,w=t.w;
   if(path.length<2)return;
   const last=path[path.length-1],opacity=ease((t.age-last.time)/t.life,1,.12);
@@ -127,12 +127,17 @@ export function slash(c,t,g){
       c.closePath();c.fillStyle=col;c.fill();
     };
     // Thin cool silhouette, deep ink wash, illuminated inner arc and dry-brush ribs.
+    // On pale or busy ground, ease the wash without fading the cutting edge
+    // or altering the path and timing of the shutter samples.
+    const strength=c.globalAlpha;
+    c.globalAlpha*=wash;
     strip(.06,1.16,w.edge+'25');
     strip(.15,1.05,w.color+'59',.067);
     strip(.27,.98,w.color+'56',.053);
     strip(.51,1.018,w.color+'88',.028);
     strip(.63,1.033,w.edge+'c5',.016);
-    strip(.81,.986,'#fffef4',.009);
+    c.globalAlpha=strength;
+    strip(.81+.09*(1-wash),.986,'#fffef4',.009);
     strip(.69,.716,'#dffff8b2',.016);
     strip(.39,.422,w.edge+'88',.052,3);
     strip(.18,.202,w.color+'99',.047);
