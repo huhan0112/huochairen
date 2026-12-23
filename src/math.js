@@ -2,6 +2,9 @@
 // projects the 3D pose, so turning through vertical never mirrors a limb.
 import {vec3} from 'gl-matrix';
 export const PI = Math.PI, TAU = 2*PI, RAD = PI/180;
+// The scroll camera and the battle rig have independent scales. Menu portraits
+// retain their own authored proportions. The far stop shows 10% more per axis.
+export const WIDE_ZOOM=.73/1.10, HERO_SCALE=.75, CAMERA_LIFT=39*HERO_SCALE;
 export const DEPTH = .74, HEIGHT = .86, STEP = 1/120;
 export const {cos, sin, hypot, sqrt, atan2, abs, max, min, exp} = Math;
 export const clamp = (v, a=0, b=1) => max(a,min(b,v));

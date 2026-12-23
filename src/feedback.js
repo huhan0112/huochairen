@@ -1,4 +1,4 @@
-import {max,min,clamp,cos,sin,DEPTH,HEIGHT,ease,frac} from './math.js';
+import {max,min,clamp,cos,sin,DEPTH,HEIGHT,HERO_SCALE,ease,frac} from './math.js';
 
 // Numbers live in projected world space. The renderer only lays them out,
 // so frame rate cannot change damage, combining or the impact choreography.
@@ -53,7 +53,7 @@ export class Feedback{
     }
     const bias=hero?(kind==='heal'?1:-1):(Math.abs(cos(direction))>.17?Math.sign(cos(direction)):id%2?1:-1);
     const jitter=frac(id*.618034);
-    const item={id,kind,target,value,x:x+bias*(hero?42:5+jitter*11),y:y-(hero?96:22+jitter*14),
+    const item={id,kind,target,value,x:x+bias*(hero?42:5+jitter*11),y:y-(hero?96*HERO_SCALE:22+jitter*14),
       rank,at,born:at,bias,count:1,drift:bias*(11+23*jitter),lift:32+21*frac(id*.33)};
     list.push(item);return item;
   }

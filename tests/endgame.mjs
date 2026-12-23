@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import alea from 'alea';
 import {restore} from '../src/archive.js';
-import {STEP} from '../src/math.js';
+import {STEP,WIDE_ZOOM} from '../src/math.js';
 import {NEUTRAL} from '../src/game.js';
 import {reader} from './footing.mjs';
 import {SWORDS} from '../src/weapons.js';
@@ -15,7 +15,7 @@ for(const sword of [0,1,2])for(const mode of ['stand','periodic','react']){
   Math.random=alea('Trial 100');
   const g=restore(file),before=g.stats.killed;
   const follow={},p=g.p,initial=p.maxHP;
-  g.cam.halfW=577;g.cam.halfH=438;
+  g.cam.halfW=577/WIDE_ZOOM;g.cam.halfH=438/WIDE_ZOOM;
   let frames=0,low=1,first=null;
   const n=120*120;
   const base=()=>({auto:true,mx:0,my:0});

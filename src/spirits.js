@@ -1,4 +1,4 @@
-import {PI,TAU,cos,sin,clamp,dist,angleMix,atan2,hypot,rand,exp,min,max,mix,ease,decay} from './math.js';
+import {PI,TAU,HERO_SCALE,cos,sin,clamp,dist,angleMix,atan2,hypot,rand,exp,min,max,mix,ease,decay} from './math.js';
 
 import {advanceThreat,committed,tryThreat} from './threats.js';
 const DEF=[
@@ -19,9 +19,8 @@ export function spawn(g,x,y,kind,instant=false){
 }
 // Steer around the near side of a blocker. Keep the chosen side per enemy so
 // head-on approaches do not oscillate when two masks separate.
-function steer(g,e,a){
+function steer(e,a,near){
   const dx=cos(a),dy=sin(a);
-  const near=g.land.near(e.x,e.y,e.r+51);
   let turn=0;
   for(const o of near){
     if(!o.solid||o.dead)continue;
@@ -47,6 +46,14 @@ export function swarm(g,dt){
     if(e.dead&&e.fall<=0 || passed || d>max(1420,hypot(g.cam.halfW,g.cam.halfH)+378)){
       foes.splice(j,1);continue;
     }
+    // A wider camera used to keep a moving tail of dozens of distant
+    // pursuers forever. Drop pursuit after sustained separation, even if
+    // the player is zoomed far out. Brief rolls and reversals do not count.
+    if(e.state==='chase'&&!e.dead&&!e.withdraw){
+      const far=behind&&d>(e.elite?595:445)&&dx*cos(p.moveA)+dy*sin(p.moveA)>d*.61;
+      e.lag=far?(e.lag||0)+dt:max(0,(e.lag||0)-dt*3);
+      if(e.lag>(e.elite?1.95:1.12))e.withdraw=dt;
+    }
     if(e.stun>0)continue;
     e.hurt=max(0,e.hurt-dt);e.smear-=dt;
     e.timer-=dt;
@@ -55,27 +62,42 @@ export function swarm(g,dt){
       if(p.down)return;
       continue;
     }
-    let speed=0;
+    let speed=0,obstacles=null;
     if(e.dead){e.vx=e.vy=0}
+    else if((e.withdraw||g.waves.phase===4&&g.waves.resting>(d<245?2.3:.65)+.13*e.phase)
+        &&e.state!=='wind'&&e.state!=='rush'){
+      // A departing shade remains strikeable until the ink fades. No kill,
+      // XP or on-kill healing is awarded for simply waiting it out.
+      e.withdraw=(e.withdraw||0)+dt;
+      if(e.withdraw>=1.22){foes.splice(j,1);continue}
+      e.a=angleMix(e.a,atan2(-dy,-dx),decay(12,dt));
+      speed=e.speed*1.45;
+    }
     else if(e.state==='born'){if(e.timer<0)e.state='chase'}
     else if(e.state==='chase'){
       const direct=atan2(dy,dx);
-      if(e.kind>0&&tryThreat(g,e,d))continue;
-      if(d<e.reach && !p.down && d>1&&(e.hurt<=0||e.elite&&e.resolve>.18)){
+      if(g.waves.phase!==4&&e.kind>0&&tryThreat(g,e,d))continue;
+      if(g.waves.phase!==4&&d<e.reach && !p.down && d>1&&(e.hurt<=0||e.elite&&e.resolve>.18)){
         e.state='wind';e.timer=e.windup;
         e.a=direct;e.vx=e.vy=0;e.fired=false;
         if(e.kind>0)g.sound('warn',e.elite?.73:1);
       }else{
         // Running enemies cut toward the path ahead. Their wind-up always
         // remains visible and locks the heading before the actual rush.
-        const lead=g.flow*ease(d,140,510)*(e.elite?.67:.39);
+        const lead=g.flow*ease(d,140,510)*((e.elite?.67:.39)+.33*ease(d,310,845));
         const path=lead>.015?atan2(dy+p.vy*lead,dx+p.vx*lead):direct;
         // Split only on approach. Within sword reach commit to either flank.
         const flank=e.kind===1?e.side*ease(g.run.level,16,58)*ease(d,158,327)*.64:0;
-        const angle=steer(g,e,path+flank+sin(g.time*2+e.phase)*.12);
+        // One broad phase covers steering and the small movement of this
+        // tick. Do not retain scenery references across streaming or regrowth.
+        obstacles=land.near(e.x,e.y,e.r+51);
+        const angle=steer(e,path+flank+sin(g.time*2+e.phase)*.12,obstacles);
         e.a=angleMix(e.a,angle,decay(11,dt));
         speed=e.speed*(1+e.resolve*.28+e.resolve*(e.elite?.48:.13))*(e.hurt>0?.15:1);
         speed*=1.05+(.46+(e.elite?.91:.26)*g.flow)*ease(d,270,650);
+        // Crossing the new, wider outskirts should not consume the whole
+        // skirmish. Decelerate to the old run speed before reaching the player.
+        speed*=1+.53*ease(d,315,770);
       }
     }else if(e.state==='wind'){
       if(e.timer>.22)e.a=angleMix(e.a,atan2(dy,dx),decay(7,dt));
@@ -83,7 +105,7 @@ export function swarm(g,dt){
       if(e.timer<=0){e.state='rush';e.timer=e.dur}
     }else if(e.state==='rush'){
       speed=e.power;
-      if(!e.fired&&d<e.r+(e.elite?43:20)){
+      if(!e.fired&&d<e.r+(e.elite?39:16)){
         e.fired=true;
         g.wound(e);
         if(p.down)return;
@@ -114,10 +136,10 @@ export function swarm(g,dt){
       if(committed(b)){e.x+=rx*h*2;e.y+=ry*h*2}
       else {e.x+=rx*h;e.y+=ry*h;b.x-=rx*h;b.y-=ry*h}
     }
-    if(d<e.r+14&&!p.down&&d>0&&!(p.action?.kind==='dash'||p.action?.kind==='roll')){
-      const push=(e.r+14-d)*.4;
+    if(d<e.r+14*HERO_SCALE&&!p.down&&d>0&&!(p.action?.kind==='dash'||p.action?.kind==='roll')){
+      const push=(e.r+14*HERO_SCALE-d)*.4;
       e.x-=push*dx/d;e.y-=push*dy/d;
     }
-    land.separate(e,e.r*.89);
+    land.separate(e,e.r*.89,1,obstacles);
   }
 }

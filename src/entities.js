@@ -1,6 +1,6 @@
 import {loadHeight,raisedClaws} from './danger-art.js';
 import {abs,PI,TAU,cos,sin,atan2,hypot,mix,clamp,norm,frac,ease,DEPTH,min,max,dist} from './math.js';
-import {oval,poly,line,ink,glow,sprite,spear,gleam,INK,CREAM} from './paint.js';
+import {oval,poly,line,ink,glow,sprite,spear,gleam,INK,CREAM,offscreen} from './paint.js';
 import {compression} from './feedback.js';
 
 const maturity=(e,g)=>e.germ==null?1:ease(g.time-e.germ,0,e.span);
@@ -121,7 +121,37 @@ function maskPieces(c,mask,w,h,e,fade){
     c.restore();
   }
 }
+// Distant or crowded, unengaged minor shades use sampled ink poses. Every
+// elite, telegraph, recoil and finishing stroke keeps its articulated path.
+function approach(c,e,g,art){
+  const phase=Math.floor(frac(e.anim/TAU)*16),side=e.side;
+  const heading=cos(e.a)*side>0?1:-1;
+  const id=e.kind*32+(heading<0?16:0)+phase;
+  const cache=art.approach??(art.approach=[]);
+  let stamp=cache[id];
+  if(!stamp){
+    const r=e.kind?19:16;
+    stamp=cache[id]=offscreen(200,204);
+    const b=stamp.getContext('2d',{willReadFrequently:true});
+    b.translate(100,138);b.scale(1.6,1.6);
+    // Keep the image independent of the first enemy's size and injury data.
+    paintSpirit(b,{x:0,y:0,r,kind:e.kind,a:heading>0?.68:PI-.68,anim:TAU*(phase+.5)/16,
+      state:'chase',side:1,hitA:0,tilt:0,dead:false,flash:0},g,art,null);
+  }
+  const scale=e.r/(e.kind?19:16)/1.6;
+  c.save();c.translate(e.x,e.y*DEPTH);c.scale(side*scale,scale);
+  const bob=(sin(e.anim)-sin(TAU*(phase+.5)/16))*4.5;
+  c.drawImage(stamp,-100,-138-bob);c.restore();
+}
 export function spirit(c,e,g,art,impacts){
+  if(!e.elite&&!e.dead&&!e.withdraw&&e.state==='chase'&&!e.move&&!e.flash&&!e.hurt&&
+     !c.inkWash&&!(g.time-e.hitAt<.3)&&
+     (e.x-g.p.x)**2+(e.y-g.p.y)**2>(g.foes.length>45?82**2:258**2)){
+    approach(c,e,g,art);return;
+  }
+  paintSpirit(c,e,g,art,impacts);
+}
+function paintSpirit(c,e,g,art,impacts){
   const life=e.dead?clamp(e.fall/e.deathTime):1;
   const appear=e.state==='born'?ease(e.timer,.32,.05):1;
   const wind=e.state==='wind'?clamp(1-e.timer/(e.move?.wind||e.windup)):0;
@@ -131,7 +161,7 @@ export function spirit(c,e,g,art,impacts){
   const lean=cos(e.a)*(rush?8:2.3)-e.tilt*cos(e.hitA)*7;
   const col=e.elite?'#291721':'#14262e';
   c.save();c.translate(e.x,e.y*DEPTH);
-  c.globalAlpha*=ease(life,0,.55)*appear;
+  c.globalAlpha*=ease(life,0,.55)*appear*(e.withdraw?ease(e.withdraw,1.22,.23):1);
   glow(c,4,0,r*1.53,'#193735',.55,.34);
   if(wind>0)glow(c,0,-h,r*2.37,'#ff4a21',.46+wind*.4);
   const crush=compression(e,g.time,g.fx.reduced);

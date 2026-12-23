@@ -1,7 +1,7 @@
 import {init,GameLoop} from 'kontra';
 import {Game,NEUTRAL} from './game.js';
 import {SWORDS,FORMS} from './weapons.js';
-import {DEPTH,STEP,atan2,hypot,clamp} from './math.js';
+import {DEPTH,STEP,HERO_SCALE,CAMERA_LIFT,WIDE_ZOOM,atan2,hypot,clamp} from './math.js';
 import {loadArt} from './paint.js';
 import {Renderer,viewport} from './render.js';
 import {Land} from './world.js';
@@ -12,19 +12,36 @@ import {Ceremony,loadShards,progress} from './attune.js';
 import {Archive,restore} from './archive.js';
 import {gallery,prepare} from './gallery.js';
 import {Profile,loadProfile} from './profile.js';
+import {FULL_LOOK,setLook} from './drape.js';
 
 async function boot(){
   const {canvas,context}=init('scroll');
   const q=new URLSearchParams(location.search),manual=q.has('probe');
   const sound=new AudioBus();
-  const [art,shards,portrait]=await Promise.all([loadArt(),loadShards(),loadProfile(),prepare()]);
+  let [art,shards,portrait]=await Promise.all([loadArt(),loadShards(),loadProfile(),prepare()]);
   let g=null,renderer=null,ceremony=null,profile=null;
+  let interrupted=false,revision=0,retry=0;
   let keys=new Set(),mx=null,my=null,left=false,auto=false,pause=false;
   let click=false,evade=null,sword=null,heldCard=-1,lastSave=0,numbers=true;
   let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let storage=null;
   try{storage=window.localStorage}catch{}
   const book=new Archive(storage);
+  // Session-only try-on. The archive and all three swords stay untouched.
+  let appearance=FULL_LOOK,previousLook=FULL_LOOK;
+  function changeLook(part=-1){
+    if(!g||ceremony||g.p.down||pause&&!profile)return;
+    if(part<0){
+      if(appearance)previousLook=appearance;
+      appearance=appearance?0:previousLook;
+    }else if(part<5){
+      appearance^=1<<part;
+      if(!appearance)previousLook=FULL_LOOK;
+    }
+    setLook(g.p,appearance);
+    if(profile)profile.refreshLook();
+    draw();
+  }
   const menu=gallery(book,play,sound,preview);
   // Only deterministic pigments are prepared. No game, RNG state, archive
   // write, live world or player clock is touched before a slot is chosen.
@@ -35,14 +52,14 @@ async function boot(){
     return freshSeed;
   }
   function preview(data){
-    if(g)return;
+    if(g||interrupted)return;
     const seed=seedFor(data);
     cancelAnimationFrame(warming);
     const fill=()=>{
       if(g)return;
       if(paper?.land.seed!==seed)paper=new Paper(art,context,new Land(seed));
       const {W,H,baseScale}=viewport();
-      if(!paper.warm(data?.x||0,((data?.y||0)-39)*DEPTH,W/baseScale,H/baseScale,null)){
+      if(!paper.warm(data?.x||0,((data?.y||0)-CAMERA_LIFT)*DEPTH,W/baseScale/WIDE_ZOOM,H/baseScale/WIDE_ZOOM,null)){
         warming=requestAnimationFrame(fill);
       }
     };
@@ -64,10 +81,12 @@ async function boot(){
     }
   }
   function play(i,file){
+    if(interrupted)return false;
     flush();auto=false;pause=false;saveFailed=false;
     const seed=seedFor(file.data);
     const next=file.data?restore(file.data,playSound):
       new Game({seed,sound:playSound,quiet:manual&&q.has('quiet')});
+    setLook(next.p,appearance);
     const view=new Renderer(context,art,next,paper);
     cancelAnimationFrame(warming);paper=freshSeed=null;
     book.open(i,file.raw);g=next;renderer=view;g.fx.reduced=reduced;
@@ -78,6 +97,48 @@ async function boot(){
     if(!file.data)save();
     lastSave=g.time;draw();
   }
+  // Rebuild resource objects and captured frames only. Restarting the Game
+  // here would lose queued choices, the current combo and unsaved world edits.
+  function suspend(){
+    if(!interrupted){
+      flush();sound.pause(true);cancelAnimationFrame(warming);
+      if(g)save();
+    }
+    interrupted=true;revision++;clearTimeout(retry);
+    menu.toast('正在恢复画面，战斗已暂停',true);
+  }
+  async function recover(){
+    if(!interrupted||context.isContextLost?.())return;
+    const id=++revision;
+    try{
+      const fresh=await Promise.all([loadArt(),loadShards(),loadProfile()]);
+      if(id!==revision||context.isContextLost?.())return;
+      [art,shards,portrait]=fresh;paper=null;
+      if(g){
+        const {zoom,goalZoom}=renderer;
+        renderer=new Renderer(context,art,g,null,zoom);
+        renderer.goalZoom=goalZoom;renderer.prevTime=g.time;
+        if(ceremony){
+          ceremony.r=renderer;ceremony.shards=shards;ceremony.hover=-1;ceremony.capture();
+        }
+        if(profile){
+          renderer.draw(); // Refill the camera tiles before the first unpaused attack.
+          profile.renderer=renderer;profile.art=portrait;profile.resize();
+        }
+      }
+      interrupted=false;flush();draw();
+      if(!g)menu.show();
+      sound.pause(!g||pause||!!profile||document.hidden);
+      menu.toast('画面已恢复');
+    }catch(error){
+      if(id!==revision)return;
+      interrupted=true;console.warn('恢复画面失败',error);
+      menu.toast('画面恢复中，战斗仍在暂停',true);
+      retry=setTimeout(recover,1600);
+    }
+  }
+  canvas.addEventListener('contextlost',suspend);
+  canvas.addEventListener('contextrestored',recover);
   function back(force){
     if(!force&&!save())return;
     book.close();flush();g=renderer=ceremony=profile=null;auto=pause=false;
@@ -114,7 +175,7 @@ async function boot(){
     const l=hypot(x,y)||1;
     const focus=g.feedback.focusView(g);
     const ax=((mx-innerWidth*.5)/renderer.scale+focus.dx)/focus.zoom+g.cam.x-g.p.x;
-    const ay=(((my-innerHeight*.5)/renderer.scale+focus.dy)/focus.zoom+37)/DEPTH+g.cam.y-g.p.y;
+    const ay=(((my-innerHeight*.5)/renderer.scale+focus.dy)/focus.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
     const aim=mx===null||hypot(ax,ay)<10?null:atan2(ay,ax);
     const result={mx:x/l,my:y/l,aim,fire:left,auto:!left&&(keys.has('KeyJ')||auto),evade,sword,click};
     click=false;evade=null;sword=null;
@@ -122,6 +183,7 @@ async function boot(){
   }
   function flush(){keys.clear();left=click=false;evade=null;sword=null;mx=my=null;heldCard=-1}
   function pointer(e){
+    if(interrupted)return;
     if(profile){profile.pointer(e.clientX,e.clientY);return}
     mx=e.clientX;my=e.clientY;
     if(ceremony){
@@ -133,6 +195,7 @@ async function boot(){
   canvas.addEventListener('pointermove',pointer);
   canvas.addEventListener('pointerleave',()=>{if(profile){profile.hot=-1;profile.pressed=-1}});
   canvas.addEventListener('mousedown',e=>{
+    if(interrupted)return;
     if(profile){
       e.preventDefault();pointer(e);profile.pressed=e.button===0?profile.hot:-1;return;
     }
@@ -146,11 +209,18 @@ async function boot(){
     if(e.button===2)evade='dash';
   });
   window.addEventListener('mouseup',e=>{
+    if(interrupted)return;
     if(e.button!==0)return;
     left=false;
     if(profile){
-      if(profile.pressed===11&&profile.at(e.clientX,e.clientY)===11)showProfile();
-      else profile.pressed=-1;
+      const pressed=profile.pressed;
+      profile.pressed=-1;
+      if(pressed>=0&&profile.at(e.clientX,e.clientY)===pressed){
+        if(pressed===11)showProfile();
+        else if(pressed<5)changeLook(pressed);
+        else if(pressed===12)changeLook();
+        else if(pressed===13){profile.trySword();draw()}
+      }
       return;
     }
     if(ceremony&&heldCard>=0&&ceremony.at(e.clientX,e.clientY)===heldCard)choose(heldCard);
@@ -158,11 +228,11 @@ async function boot(){
   });
   window.addEventListener('pointercancel',flush);
   window.addEventListener('blur',()=>{flush();if(profile)profile.pressed=-1;save();sound.pause(true)});
-  window.addEventListener('focus',()=>sound.pause(pause||!!profile));
+  window.addEventListener('focus',()=>sound.pause(interrupted||pause||!!profile));
   window.addEventListener('pagehide',()=>save());
   document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();save()}});
   window.addEventListener('keydown',e=>{
-    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(interrupted||e.ctrlKey||e.altKey||e.metaKey)return;
     const k=e.code;
     if(g&&k==='Tab')e.preventDefault();
     if(e.repeat)return;
@@ -172,6 +242,8 @@ async function boot(){
     }
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
     if(k==='Tab'||(profile&&k==='Escape')){e.preventDefault();showProfile();return}
+    if(k==='KeyC'){changeLook();return}
+    if(profile&&k==='KeyR'){profile.trySword();draw();return}
     if(profile&&k!=='KeyM'&&k!=='KeyF')return;
     if(!profile)sound.unlock();
     if(k==='Escape'){
@@ -205,16 +277,16 @@ async function boot(){
     if(/^Digit[1-9]$/.test(k)&&SWORDS[+k[5]-1])sword=+k[5]-1;
   });
   canvas.addEventListener('wheel',e=>{
-    if(e.ctrlKey||e.metaKey||!g||pause||ceremony||profile)return;
+    if(interrupted||e.ctrlKey||e.metaKey||!g||pause||ceremony||profile)return;
     e.preventDefault();renderer.setZoom(e.deltaY*(e.deltaMode===1?26:1));
   },{passive:false});
   window.addEventListener('keyup',e=>keys.delete(e.code));
   window.addEventListener('resize',()=>{
-    if(!g)return;
+    if(!g||interrupted)return;
     renderer.resize();if(ceremony)ceremony.capture();if(profile)profile.resize();draw();
   });
   function step(dt,controls=null){
-    if(!g||document.hidden)return;
+    if(!g||interrupted||document.hidden)return;
     if(profile){profile.update(dt);return}
     if(pause)return;
     if(ceremony){
@@ -232,13 +304,19 @@ async function boot(){
     else if(before!==g.stats.downs||g.time-lastSave>=5)save();
   }
   function draw(){
-    if(!g)return;
+    if(!g||interrupted)return;
     if(profile)profile.draw();
     else if(ceremony)ceremony.draw();
     else {renderer.draw();progress(context,g,pause)}
   }
+  // High-refresh monitors can request several renders per 120 Hz tick.
+  // A repeated frame contains no new animation, contacts or input.
+  let changed=false;
   const loop=GameLoop({fps:120,clearCanvas:false,context,
-    update:dt=>step(dt),render:()=>{if(profile||!pause)draw()}
+    update:dt=>{step(dt);changed=true},render:()=>{
+      if(changed&&(profile||!pause))draw();
+      changed=false;
+    }
   });
   if(manual||q.has('inspect')){
     window.ink={forms:FORMS,get g(){return g},get renderer(){return renderer},get ceremony(){return ceremony},get profile(){return profile},sound,input,loop,draw,

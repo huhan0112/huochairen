@@ -103,6 +103,7 @@ export class Effects {
   ghost(p,life) {
     if(this.reduced)return;
     this.push(this.ghosts,{x:p.x,y:p.y,pose:p.pose,weapon:p.weapon,life,max:life,
+        look:p.look,outfit:p.outfit,fabric:p.fabric,
         dir:p.action?.dir,dash:p.action?.kind==='dash'},10);
   }
   kick(x,y,a,dash,wet){

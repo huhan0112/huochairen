@@ -50,7 +50,7 @@ with sync_playwright() as pw:
     p.evaluate("ink.step(578,{mx:1,auto:true,sword:2,evade:'roll'})")
     second=p.evaluate("""()=>({same:sig()===before,foot:ink.profile.actor.pose.R[2],tip:ink.profile.actor.pose.blade.tip,
       seconds:ink.profile.time,lift:ink.profile.actor.pose.lift,zoom:ink.renderer.goalZoom,auto:ink.status().auto})""")
-    assert second['same'] and second['auto'] and second['zoom']==1 and second['lift']>.92
+    assert second['same'] and second['auto'] and abs(second['zoom']-.73/1.1)<1e-8 and second['lift']>.92
     assert second['foot']==first['foot'] and second['tip']!=first['tip']
     result['frozen']={'before':first,'whileOpen':second}
     for i in range(12):

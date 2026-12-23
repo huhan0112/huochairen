@@ -47,7 +47,7 @@ export function gallery(book,onPlay,sound,onPreview){
     sound.unlock();
     try{
       notice.hidden=true;
-      onPlay(i,item);
+      if(onPlay(i,item)===false){toast('正在恢复画面，请稍候再打开',true);return}
       root.hidden=true;
     }catch(e){toast('打开失败，请在管理档案中备份这份画卷');console.warn(e)}
   }

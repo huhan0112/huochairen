@@ -16,7 +16,7 @@ export function offscreen(w,h){
 // This keeps the cinematic hot path to plain GPU-accelerated image draws.
 export function monochrome(source,factor=1){
   const plate=offscreen(source.width*factor,source.height*factor);
-  const c=plate.getContext('2d');
+  const c=plate.getContext('2d',{willReadFrequently:true});
   c.filter='grayscale(1) contrast(1.06) sepia(.09)';
   c.drawImage(source,0,0,plate.width,plate.height);
   return plate;
@@ -94,11 +94,11 @@ export async function loadArt(){
       const limit=key.startsWith('mask')||name==='fauna'?172:name==='garden'?248:name==='marks'?303:512;
       const s=Math.min(limit/Math.max(w,h),1);
       const base=offscreen(w*s,h*s);
-      const bc=base.getContext('2d');
+      const bc=base.getContext('2d',{willReadFrequently:true});
       bc.imageSmoothingQuality='high';
       bc.drawImage(img,x,y,w,h,0,0,base.width,base.height);
       function tint(col){
-        const t=offscreen(base.width,base.height),ctx=t.getContext('2d');
+        const t=offscreen(base.width,base.height),ctx=t.getContext('2d',{willReadFrequently:true});
         ctx.drawImage(base,0,0);ctx.globalCompositeOperation='source-in';
         ctx.fillStyle=col;ctx.fillRect(0,0,t.width,t.height);
         return t;

@@ -10,6 +10,29 @@ function brush(c,color,x,y,...curves){
   for(const a of curves)c.bezierCurveTo(...a);
   c.fillStyle=color;c.fill();
 }
+// Two small brush cuts use the same warm paper colour as the battle eyes.
+// Portrait space is mirrored. Positive gaze follows the raised sword hand.
+function gaze(c,q,t,reduced,covered){
+  const peek=Math.max(0,Math.min(1,q.tip));
+  const dt=Math.abs((t+1.91)%5.23-4.06);
+  const open=reduced?1:1-.91*(1-ease(dt,.012,.087));
+  c.save();
+  c.translate(1.5+6.7*peek,covered?12.3-3.7*peek:4-4*peek);
+  c.rotate(-.102*peek+.019*q.breath);
+  for(const side of [-1,1]){
+    c.save();
+    c.translate(side*12.65,side*(-.65*peek));
+    c.scale(side*(1-(side>0?.165:.05)*peek),open);
+    brush(c,'#080f10',-8.8,2.9,[-4.5,-2.1,5.8,-5.8,10.7,-4.7],
+      [8.1,2.9,1.6,6.2,-8.8,2.9]);
+    brush(c,'#fff1c4',-7.85,1.85,[-5.5,-.9,3.8,-3.61,9.24,-3.67],
+      [7.23,1.4,1.1,5.04,-7.85,1.85]);
+    brush(c,'#fffcdf',-7.54,1.76,[-4.85,.18,2.4,-2.28,7.78,-3.21],
+      [3.05,-1.35,1.45,1.45,-7.54,1.76]);
+    c.restore();
+  }
+  c.restore();
+}
 function tuft(c,head,q,t,strength){
   c.save();c.translate(...head);c.rotate(.101*q.tip);
   const a=sin(2.69*t)*strength,b=sin(2.27*t+1.9)*strength;
@@ -32,6 +55,7 @@ function tuft(c,head,q,t,strength){
   light.addColorStop(0,'#161616');light.addColorStop(.59,'#0d0d0e');light.addColorStop(1,'#161616');
   oval(c,0,0,40.3,42.45,light);
   c.beginPath();c.arc(1,.9,40.1,3.55,5.42);c.strokeStyle='#2d2c2a';c.lineWidth=1.26;c.stroke();
+  gaze(c,q,t,strength<.5,false);
   c.restore();
 }
 
@@ -88,12 +112,12 @@ function wrapNeck(c,n,t){
   brush(c,'#f44325',-16,-5,[5,-16,27,0,26,5],[16,-5,4,-5,-16,-5]);
   c.restore();
 }
-function limb(c,chain,leg=false){
+function limb(c,chain,leg=false,bareFoot=true){
   const [a,b,d]=chain.map(xy);
   line(c,[a,b,d],INK,leg?11.6:8.4);
   line(c,[a,b],INK,leg?12.4:8.6);
   oval(c,...b,leg?9.35:8.55,leg?10.61:8.63,'#0c0c0c',.28);
-  if(leg){
+  if(leg&&bareFoot){
     c.save();c.translate(...d);
     const w=d[0]<820?31:44;
     brush(c,'#101011',-6,-12,[-11,-2,-19,12,-9,13],[5,14,w,17,w,11],
@@ -111,14 +135,14 @@ function fist(c,pos,right,q){
 function figure(c,p,q,t,span,reduced){
   const n=xy(q.neck),head=xy(q.head),hip=xy(q.hip),flutter=reduced?.26:1;
   c.save();c.lineCap=c.lineJoin='round';
+  pennant(c,n,t,false,flutter,span);
+  pennant(c,n,t,true,flutter,span);
   limb(c,q.R,true);limb(c,q.L,true);
   limb(c,q.left);fist(c,q.left[2],false,q);
   line(c,[[hip[0],hip[1]-1],n,head],INK,19.3);
   line(c,[[hip[0],hip[1]-4],[n[0],n[1]+6]],INK,20.5);
   limb(c,q.right);
   tuft(c,head,q,t,flutter);
-  pennant(c,n,t,false,flutter,span);
-  pennant(c,n,t,true,flutter,span);
   wrapNeck(c,n,t);
   drawOutfit(c,p,q,xy,t);
   drawSword(c,q,p.weapon,t,null,false,{project:xy,scale:q.scale,sway:q.sway});
@@ -126,8 +150,12 @@ function figure(c,p,q,t,span,reduced){
   c.restore();
 }
 
+// The illustration preview can supply a different figure painter while
+// reusing the living pose, ink strokes and the exact water reflection.
+export const portraitInk={tuft,gaze,pennant,wrapNeck,limb,fist};
 export class Portrait{
-  constructor(scale){
+  constructor(scale,paintFigure=figure){
+    this.basePainter=figure;this.paintFigure=paintFigure;
     this.s=Math.max(.68,Math.min(1.85,scale*1.13));
     this.canvas=offscreen(842*this.s,698*this.s);
     this.c=this.canvas.getContext('2d');
@@ -136,8 +164,11 @@ export class Portrait{
     const a=this.c,s=this.s,t=time;
     const q=this.pose=portraitPose(time,p.weapon,reduced,compact);
     a.resetTransform();a.clearRect(0,0,this.canvas.width,this.canvas.height);
-    a.setTransform(s,0,0,s,-420*s,0);
-    figure(a,p,q,t,span,reduced);
+    // Solver x increases towards the actor's right. In a frontal view the
+    // sword hand appears on the viewer's left. Mirror the actor only, never
+    // the painted scene, the labels or the crossed lapels.
+    a.setTransform(-s,0,0,s,(1672-420)*s,0);
+    this.paintFigure(a,p,q,t,span,reduced);
     // The same drawing supplies the reflection. Compress the vertical axis
     // and refract horizontal strips independently, anchored to both ankles.
     c.save();
@@ -154,8 +185,8 @@ export class Portrait{
     c.restore();
     c.globalAlpha=1;
     for(const leg of [q.L,q.R]){
-      const [x,y]=xy(leg);
-      glow(c,x+10,y+12,84,'#130f0c',.66,.088);
+      const [u,y]=xy(leg[2]),x=1672-u;
+      glow(c,x-10,y+12,84,'#130f0c',.66,.088);
       for(let i=0;i<16;i++){
         const u=sin(77.357*i),v=cos(1.6*i);
         const drift=delta*3*sin(t*1.73+i*7.3);

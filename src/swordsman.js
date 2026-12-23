@@ -1,7 +1,8 @@
-import {mix,cos,sin,PI,TAU,abs,proj,hypot,atan2,clamp,DEPTH,HEIGHT,blend,sub} from './math.js';
+import {mix,cos,sin,PI,TAU,abs,proj,hypot,atan2,clamp,DEPTH,HEIGHT,HERO_SCALE,blend,sub} from './math.js';
 import {INK,DARK,RED,CREAM,line,oval,ink,poly,spear,glow,gleam} from './paint.js';
 
 import {drawOutfit} from './outfit.js';
+import {travelBody,fieldHat,hatUnder,hatTies} from './travel-draw.js';
 
 function tapered(c,a,b,widthA,widthB,color){
   const dx=b[0]-a[0],dy=b[1]-a[1],r=hypot(dx,dy)||1;
@@ -10,13 +11,14 @@ function tapered(c,a,b,widthA,widthB,color){
     [b[0]-x*widthB,b[1]-y*widthB],[a[0]-x*widthA,a[1]-y*widthA]],color);
   oval(c,a[0],a[1],widthA,widthA,color);oval(c,b[0],b[1],widthB,widthB,color);
 }
-function limb(c,points,thick,near,ghost,leg){
+function limb(c,points,thick,near,ghost,leg,boot=false){
   const pts=points.map(proj);
   const col=ghost||(near?'#10171e':'#25343b');
   if(!ghost)line(c,pts,'#fff4d89e',thick+2.35);
   tapered(c,pts[0],pts[1],thick*.57,thick*.42,col);
   tapered(c,pts[1],pts[2],thick*.47,thick*.35,col);
   if(leg){
+    if(boot)return;
     tapered(c,pts[2],pts[3],thick*.45,thick*.303,col);
     if(!ghost){
       line(c,[proj(blend(points[1],points[2],.64)),proj(blend(points[1],points[2],.72))],
@@ -41,12 +43,26 @@ function scarf(c,p,q){
       const flare=tip!==1?sin(t*7-p.clock*8)*t*8+t*9:0;
       return [mix(pts[0][0],x,tip)-dy*s*w/length,mix(pts[0][1],y,tip)+dx*s*w/length+flare];
     });
-    poly(c,[...side(lo),...side(hi).reverse()],col);
+    if(!p.look){poly(c,[...side(lo),...side(hi).reverse()],col);return}
+    // Draw continuous silk around the original simulation points. Keep
+    // the end joined when the scarf changes direction during a fast roll.
+    const low=side(lo),high=side(hi).reverse();
+    const run=a=>{
+      for(let i=1;i<a.length-1;i++){
+        const [x,y]=a[i],n=a[i+1];
+        c.quadraticCurveTo(x,y,(x+n[0])*.5,(y+n[1])*.5);
+      }
+      c.lineTo(...a[a.length-1]);
+    };
+    const u=low[segs-1],v=low[segs-3];
+    c.beginPath();c.moveTo(...low[0]);run(low);
+    c.lineTo(u[0]+(u[0]-v[0])*1.36,u[1]+(u[1]-v[1])*1.24);
+    c.lineTo(...high[0]);run(high);c.closePath();c.fillStyle=col;c.fill();
   };
   strip(-2.25,2.7,'#972016',.78);
   strip(-5.32,5.32,'#9c2816');
   const [tx,ty]=pts[pts.length-1],[px,py]=pts[pts.length-3];
-  spear(c,tx,ty,tx+(tx-px)*1.47,ty+(ty-py)*1.26,2.32,'#d82815');
+  if(!p.look)spear(c,tx,ty,tx+(tx-px)*1.47,ty+(ty-py)*1.26,2.32,'#d82815');
   const hp=p.hp/p.maxHP;
   strip(-5.32,2.76,hp<=.2?'#6f2a2b':hp<=.4?'#ad3223':hp<=.6?'#c6301a':'#e33519');
   strip(-5.2,-3.69,hp<=.2?'#d44534':'#ff6441');
@@ -58,14 +74,17 @@ function face(c,q,ghost,p){
   const cx=cos(f),cy=sin(f),up=cos(rol),side=sin(rol);
   const dx=side*cx,dy=side*cy*DEPTH-up*HEIGHT;
   if(!ghost){
-    oval(c,x,y,r+1.5,r+1.85,'#fff8dfd5');
-    const bx=x-cx*6+dx*13.9,by=y-cy*4+dy*13.9;
-    oval(c,bx,by,5.45,5.6,'#141d21');
-    const ux=x-cx*4+dx*11.5,uy=y-cy*2.8+dy*11.5;
-    line(c,[[ux-3.7,uy+.6],[ux+3.4,uy-1]],'#d78134',2.4);
-    spear(c,bx,by,bx-16,by-2.7*sin(p.clock*7)-4,1.4,'#1e2829');
+    if(p.outfit?.head?.travel)oval(c,x,y,r+.74,r+.89,'#efe0b7ad');
+    else{
+      oval(c,x,y,r+1.5,r+1.85,'#fff8dfd5');
+      const bx=x-cx*6+dx*13.9,by=y-cy*4+dy*13.9;
+      oval(c,bx,by,5.45,5.6,'#141d21');
+      const ux=x-cx*4+dx*11.5,uy=y-cy*2.8+dy*11.5;
+      line(c,[[ux-3.7,uy+.6],[ux+3.4,uy-1]],'#d78134',2.4);
+      spear(c,bx,by,bx-16,by-2.7*sin(p.clock*7)-4,1.4,'#1e2829');
+    }
   }
-  oval(c,x,y,r,r+.25,ghost||'#0f181e');
+  oval(c,x,y,r,r+.25,ghost||(p.look?'#1b211f':'#0f181e'));
   if(ghost)return;
   c.save();
   c.beginPath();c.arc(x,y,r,0,TAU);c.clip();
@@ -150,65 +169,128 @@ export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
 export function heroShadow(c,p){
   const q=p.pose;
   const cast=pt=>[pt[0]+pt[2]*.51,pt[1]*DEPTH+pt[2]*.29];
-  c.save();c.translate(p.x,p.y*DEPTH);
+  c.save();c.translate(p.x,p.y*DEPTH);c.scale(HERO_SCALE,HERO_SCALE);
   c.globalAlpha=.34;
   glow(c,0,2,39,'#1e403b',.74,.36);
   c.globalAlpha=.115;
   const col='#092f36';
-  for(const list of [q.L,q.R,q.left,q.right])line(c,list.map(cast),col,8);
+  for(const list of [q.L,q.R,q.left,q.right])line(c,list.map(cast),col,p.outfit?.body?.travel?10.6:8);
   line(c,[cast(q.hip),cast(q.head)],col,12);
-  oval(c,...cast(q.head),14,8,col,.23);
+  oval(c,...cast(q.head),p.outfit?.head?.travel?21:14,8,col,.23);
   line(c,[cast(q.blade.guard),cast(q.blade.tip)],col,4);
   c.globalAlpha=.54;
   for(const leg of [q.L,q.R])if(leg[2][2]<13)glow(c,...proj([leg[2][0],leg[2][1],0]),11,'#263b31',.69,.4);
   c.restore();
 }
-export function drawHero(c,p,ghost=null){
+function collar(c,neck){
+  const [x,y]=neck;
+  oval(c,x,y,10.45,5.1,'#9f2318',-.19);
+  oval(c,x-1,y-1.9,10.35,4.3,'#eb3418',.115);
+  line(c,[[x-8,y-2],[x-3,y-2.1],[x+5,y-.7]],'#ff6b2b',1.27);
+}
+function paintTravellingFigure(c,p,ghost){
+  const q=p.pose,hat=p.outfit.head,behind=hat&&hatUnder(q);
+  c.lineCap=c.lineJoin='round';
+  travelBody(c,p,ghost,limb);
+  if(!ghost)collar(c,proj(q.neck));
+  if(behind)fieldHat(c,p,ghost);
+  face(c,q,ghost,p);
+  if(hat){
+    if(!ghost)hatTies(c,q);
+    if(!behind)fieldHat(c,p,ghost);
+  }
+}
+// Only the figure uses this small ink surface. The blade, its ribbons,
+// the scarf and lighting still composite into the main scene.
+// Draw once per distinct pose; a stopped frame and its after-images reuse it.
+// Owned by the renderer, rebuilt with it after context restoration.
+// Bound storage to three resolutions and the ten most recent silhouettes.
+export function costumeSurfaces(){return {actor:new Map(),ghosts:[],next:0}}
+function surface(d){
+  const canvas=document.createElement('canvas');
+  canvas.width=240*d;canvas.height=216*d;
+  const pen=canvas.getContext('2d',{willReadFrequently:true});
+  pen.setTransform(d,0,0,d,120*d,156*d);
+  return {canvas,pen};
+}
+function costume(c,p,ghost,cache,flash){
+  let cell;
+  if(ghost){
+    cell=cache.ghosts.find(v=>v.pose===p.pose);
+    if(!cell){
+      const i=cache.next;cache.next=(i+1)%10;
+      cell=cache.ghosts[i]??=surface(1);
+    }
+  }else{
+    const scale=Math.abs(c.getTransform().a);
+    const d=scale<1.5?1.5:scale<2.4?2.5:3.5;
+    cell=cache.actor.get(d);
+    if(!cell){cell=surface(d);cache.actor.set(d,cell)}
+  }
+  if(cell.pose!==p.pose||cell.outfit!==p.outfit||cell.frame!==p.fabric||cell.flash!==flash){
+    cell.pen.clearRect(-120,-156,240,216);
+    paintTravellingFigure(cell.pen,p,ghost);
+    if(flash){
+      // Flash the clothed contour without exposing the stick rig underneath.
+      const pen=cell.pen;
+      pen.save();pen.globalCompositeOperation='source-atop';
+      pen.fillStyle=CREAM;pen.globalAlpha=.76;pen.fillRect(-120,-156,240,216);
+      pen.restore();
+    }
+    cell.pose=p.pose;cell.outfit=p.outfit;cell.frame=p.fabric;cell.flash=flash;
+  }
+  c.drawImage(cell.canvas,-120,-156,240,216);
+}
+export function drawHero(c,p,ghost=null,cache=null){
   const q=p.pose;
-  c.save();c.translate(p.x,p.y*DEPTH);
+  c.save();c.translate(p.x,p.y*DEPTH);c.scale(HERO_SCALE,HERO_SCALE);
   if(!ghost&&p.down>0)c.globalAlpha=clamp((p.down-.93)*4.5);
   if(!ghost&&p.wound>0){
     glow(c,0,-43,63,'#ff4824',.64);
   }
-  const legs=[q.L,q.R].sort((u,v)=>u[2][1]-v[2][1]);
-  const rightNear=q.right[0][1]>q.left[0][1];
-  const armNear=rightNear?q.right:q.left,armFar=rightNear?q.left:q.right;
   const bladeBack=q.blade.tip[1]<-20&&q.blade.hand[1]<9;
+  const flash=!ghost&&p.wound>.109;
   const hot=!ghost&&p.action?.kind==='attack'&&p.action.swung&&p.action.t/p.action.dur<p.action.cut.active[1]+.082;
   const sword=()=>drawSword(c,q,p.weapon,p.clock,ghost,hot);
   if(bladeBack)sword();
   if(!ghost)scarf(c,p,q);
-  limb(c,armFar,7,false,ghost,false);
-  limb(c,legs[0],8.5,false,ghost,true);
-  limb(c,legs[1],8.8,true,ghost,true);
   const hip=proj(q.hip),neck=proj(q.neck),head=proj(q.head);
-  line(c,[hip,neck,head],ghost||INK,9);
-  tapered(c,hip,neck,5.4,7,ghost||'#101920');
-  if(!ghost){
-    const belt=proj(blend(q.hip,q.neck,.16));
-    c.save();c.translate(...belt);
-    c.rotate(atan2(neck[1]-hip[1],neck[0]-hip[0])+PI/2);
-    poly(c,[[-6.5,-2],[6.5,-1.62],[6.2,2.4],[-6.5,1.8]],'#782b22');
-    line(c,[[-5.6,-1.75],[5.9,-1.3]],'#e84a21',1.82);
-    c.restore();
+  if(p.look){
+    if(cache)costume(c,p,ghost,cache,flash);else paintTravellingFigure(c,p,ghost);
+  }else{
+    const legs=[q.L,q.R].sort((u,v)=>u[2][1]-v[2][1]);
+    const rightNear=q.right[0][1]>q.left[0][1];
+    const armNear=rightNear?q.right:q.left,armFar=rightNear?q.left:q.right;
+    limb(c,armFar,7,false,ghost,false);
+    limb(c,legs[0],8.5,false,ghost,true);
+    limb(c,legs[1],8.8,true,ghost,true);
+    line(c,[hip,neck,head],ghost||INK,9);
+    tapered(c,hip,neck,5.4,7,ghost||'#101920');
+    if(!ghost){
+      const belt=proj(blend(q.hip,q.neck,.16));
+      c.save();c.translate(...belt);
+      c.rotate(atan2(neck[1]-hip[1],neck[0]-hip[0])+PI/2);
+      poly(c,[[-6.5,-2],[6.5,-1.62],[6.2,2.4],[-6.5,1.8]],'#782b22');
+      line(c,[[-5.6,-1.75],[5.9,-1.3]],'#e84a21',1.82);
+      c.restore();
+    }
+    limb(c,armNear,7.4,true,ghost,false);
+    if(!ghost)collar(c,neck);
+    face(c,q,ghost,p);
+    if(!ghost)drawOutfit(c,p,q,proj,p.clock);
   }
-  limb(c,armNear,7.4,true,ghost,false);
-  if(!ghost){
-    const x=neck[0],y=neck[1];
-    oval(c,x,y,10.45,5.1,'#9f2318',-.19);
-    oval(c,x-1,y-1.9,10.35,4.3,'#eb3418',.115);
-    line(c,[[x-8,y-2],[x-3,y-2.1],[x+5,y-.7]],'#ff6b2b',1.27);
-  }
-  face(c,q,ghost,p);
-  if(!ghost)drawOutfit(c,p,q,proj,p.clock);
   if(!bladeBack)sword();
   if(!ghost){
     const hand=proj(q.right[2]);
-    oval(c,...hand,4.3,4.48,INK);
-    if(p.wound>.109){
+    if(!p.look||!bladeBack)oval(c,...hand,4.3,4.48,INK);
+    if(flash){
       c.globalAlpha=.76;
-      for(const group of [q.L,q.R,q.left,q.right,[q.hip,q.neck]])line(c,group.map(proj),CREAM,6.8);
-      oval(c,...head,13,13,CREAM);
+      if(p.look&&cache){
+        if(!bladeBack)oval(c,...hand,4.3,4.48,CREAM);
+      }else{
+        for(const group of [q.L,q.R,q.left,q.right,[q.hip,q.neck]])line(c,group.map(proj),CREAM,6.8);
+        oval(c,...head,13,13,CREAM);
+      }
     }else if(p.immune>.1&&!p.action){
       glow(c,...neck,29,'#ff8e51',.21+.16*cos(p.clock*31));
     }

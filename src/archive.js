@@ -2,7 +2,7 @@ import {Game} from './game.js';
 import {Journey,pressure,need,oldCost} from './growth.js';
 import {SWORDS} from './weapons.js';
 import {poseAt,cloth} from './rig.js';
-import {STEP} from './math.js';
+import {STEP,CAMERA_LIFT} from './math.js';
 
 const prefix='inkbound.scroll.hero.';
 const validTile=k=>typeof k==='string'&&/^-?\d{1,8},-?\d{1,8}$/.test(k);
@@ -74,6 +74,8 @@ function unpackClocks(rows,edits){
 }
 function verifyWaves(w){
   check(w&&Number.isInteger(w.phase)&&w.phase>=-1&&w.phase<5&&finite(w.left,61)&&w.left>=0);
+  for(const n of [w.lull,w.resting])if(n!==undefined)check(finite(n,61)&&n>=0);
+  if(w.volley!==undefined)check(Number.isInteger(w.volley)&&w.volley>=0&&w.volley<=5);
   for(const n of [w.sequence,w.cycle])check(Number.isInteger(n)&&n>=0&&n<1e10);
   for(const map of [w.rest,w.visited])check(Array.isArray(map)&&map.length<=5000&&map.every(a=>
     Array.isArray(a)&&a.length===2&&validTile(a[0])&&finite(a[1])&&a[1]>=0));
@@ -143,7 +145,7 @@ export function restore(data,sound=()=>{}){
   Object.assign(p,{x:data.x,y:data.y,a:data.angle,hp:data.hp,maxHP:g.run.stats.life,
     weapon:SWORDS.find(w=>w.id===data.sword),immune:1.25,silk:null,feet:null,pose:null});
   p.pose=poseAt(p);cloth(p,STEP);
-  g.cam.x=p.x;g.cam.y=p.y-39;
+  g.cam.x=p.x;g.cam.y=p.y-CAMERA_LIFT;
   g.time=data.elapsed;g.age=data.age;
   g.difficulty=pressure(g.age,g.run.level);
   g.stats.killed=data.kills;g.stats.downs=data.downs;g.killsToHeal=data.heal;

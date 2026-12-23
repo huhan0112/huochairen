@@ -1,4 +1,4 @@
-import {sin,cos,frac,clamp,ease,mix,max,min,DEPTH,TAU,PI,abs,proj} from './math.js';
+import {sin,cos,frac,clamp,ease,mix,max,min,DEPTH,HERO_SCALE,TAU,PI,abs,proj} from './math.js';
 import {FLOATER} from './feedback.js';
 import {sprite,spear,line,gleam,glow,oval,poly,offscreen} from './paint.js';
 
@@ -17,6 +17,23 @@ function drawNumber(c,label,x,y,size,color,edge,angle,crit){
   c.lineWidth=.034*size;c.strokeStyle=color;c.strokeText(label,0,0);
   c.restore();
 }
+// Text outlines, brush weight and a crit glint are independent of the
+// moving lane. Rasterize a label once at 2x and animate the finished ink.
+const numberCache=new Map();
+function numberInk(c,b){
+  const key=b.style.tint+b.label;
+  let plate=numberCache.get(key);
+  if(!plate){
+    const size=b.style.size*2;
+    plate=offscreen(size*(b.label.length*.78+1.7),size*1.85);
+    const ctx=plate.getContext('2d',{willReadFrequently:true});
+    drawNumber(ctx,b.label,plate.width*.5,plate.height*.5,size,b.style.tint,b.style.edge,b.angle,b.crit);
+    if(numberCache.size>=128)numberCache.delete(numberCache.keys().next().value);
+    numberCache.set(key,plate);
+  }
+  const s=b.font/(b.style.size*2),w=plate.width*s,h=plate.height*s;
+  c.drawImage(plate,b.x-w/2,b.y-h/2,w,h);
+}
 function inBox(x,y,w,h,occupied){
   return occupied.some(b=>abs(x-b.x)<w+b.w&&abs(y-b.y)<h+b.h);
 }
@@ -27,7 +44,7 @@ export function floaters(c,g,view){
   if(!fb.visible||!fb.numbers.length)return;
   const f=fb.focus,portrait=f?.big&&view.u<.87;
   const [hx,hy]=proj(p.pose.head);
-  const occupied=[{x:p.x+hx,y:p.y*DEPTH+hy+15,w:28,h:42}];
+  const occupied=[{x:p.x+hx*HERO_SCALE,y:p.y*DEPTH+hy*HERO_SCALE+12,w:23,h:33}];
   const scale=clamp(1.1/c.getTransform().a,.79,1.21);
   const crowd=fb.numbers.length,draw=[];
   for(const b of [...fb.numbers].sort((a,b)=>b.rank-a.rank||a.id-b.id)){
@@ -53,7 +70,7 @@ export function floaters(c,g,view){
   }
   for(let i=draw.length-1;i>=0;i--){
     const b=draw[i];c.globalAlpha=b.fade;
-    drawNumber(c,b.label,b.x,b.y,b.font,b.style.tint,b.style.edge,b.angle,b.crit);
+    numberInk(c,b);
   }
   c.globalAlpha=1;
 }

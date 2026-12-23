@@ -7,15 +7,22 @@ export class Paper{
   constructor(art,ctx,land){
     this.art=art;this.land=land;
     this.cache=new Map();this.jobs=new Map();
-    this.pattern=ctx.createPattern(art.silk,'repeat');
-    this.pattern.setTransform(new DOMMatrix().scale(.94,.86));
+    this.leaves=new WeakMap();
+    // Avoid a synchronous GPU flush on every new tile. A CanvasPattern
+    // created on the live canvas can stall for 25–40 ms when copied across
+    // contexts. The same seamless paper is scaled once, then blitted locally.
+    if(!art.weave){
+      const sheet=art.weave=offscreen(art.silk.width*.94,art.silk.height*.86);
+      sheet.getContext('2d',{willReadFrequently:true,alpha:false})
+        .drawImage(art.silk,0,0,sheet.width,sheet.height);
+    }
     const rng=alea(land.seed,'air');
     this.air=Array.from({length:123},()=>({x:rng(),y:rng(),a:rng()*TAU,z:rng(),s:rng()}));
   }
   // One-sample gutters keep the pigment / river continuous across chunk edges.
   *buildTile(i,j){
     const r=alea(this.land.seed,i,j,'stone'),sample=(a,b)=>mix(a,b,r());
-    const tint=offscreen(N+2,N+2),tc=tint.getContext('2d');
+    const tint=offscreen(N+2,N+2),tc=tint.getContext('2d',{willReadFrequently:true});
     const img=tc.createImageData(N+2,N+2),data=img.data;
     const ox=i*S,oy=j*S,n=this.land.noise;
     const river=this.land.river.bind(this.land);
@@ -84,11 +91,12 @@ export class Paper{
       }
     }
     tc.putImageData(img,0,0);
-    const floor=offscreen(S,Math.ceil(H)),b=floor.getContext('2d');
+    const floor=offscreen(S,Math.ceil(H));
+    const b=floor.getContext('2d',{willReadFrequently:true,alpha:false});
+    const sheet=this.art.weave,sw=sheet.width,sh=sheet.height;
+    const sx=((ox%sw)+sw)%sw,sy=((j*floor.height%sh)+sh)%sh;
+    for(let y=-sy;y<floor.height;y+=sh)for(let x=-sx;x<S;x+=sw)b.drawImage(sheet,x,y);
     b.scale(1,floor.height/H);b.lineCap='round';
-    b.save();b.translate(-ox,-oy*DEPTH);
-    b.fillStyle=this.pattern;b.fillRect(ox-1,oy*DEPTH-1,S+2,H+2);
-    b.restore();
     b.drawImage(tint,1,1,N,N,0,0,S,H);
     // Dry-brush flecks, hair-thin grasses and drift on the river. These are
     // pigment in the ground wash; standing plants are separate cuttable objects.
@@ -171,6 +179,7 @@ export class Paper{
         c.globalAlpha=c.inkWash;c.drawImage(patch.mono,l,t,width,height);c.globalAlpha=1;
       }
       for(const [rx,ry,phase,s] of patch.ripples){
+        if(abs(rx-x)>w*.5+30||abs(ry-y)>h*.5+9)continue;
         const f=sin(g.time*2.6+phase);
         oval(c,rx+f*5,ry+cos(phase+g.time*2)*1.6,(8+6*f)*s,.85*s,'#e5fff1bc');
         oval(c,rx-8,ry+3,(4+3*f)*s,.53*s,'#ffffff90');
@@ -181,11 +190,23 @@ export class Paper{
   }
   scatter(c,e){
     if(e.mat!=='tree'&&e.kind!=='peak'&&e.kind!=='ridge')return;
+    // A tree's scatter is seeded once and never moves. Cache just this
+    // transparent layer, leaving each tree's sway and destruction live.
+    let patch=this.leaves.get(e);
+    const w=Math.ceil(e.w*.64+6),h=Math.ceil(e.w*.30+5);
+    if(!patch){
+      patch=offscreen(2*w,2*h);
+      const b=patch.getContext('2d',{willReadFrequently:true});
+      this.flecks(b,e,w,h);this.leaves.set(e,patch);
+    }
+    c.drawImage(patch,e.x-7-w,e.y*DEPTH-h);
+  }
+  flecks(c,e,w,h){
     const colored=e.kind==='maple'||e.kind==='gold';
     const palette=e.kind==='maple'?['#981d0b97','#f6772cd7','#ca321cc4']:e.kind==='gold'?['#b97822ab','#dc8814d6','#ffca29e0']:['#35625089','#60753963','#5f77618c'];
     for(let j=0;j<(colored?43:26);j++){
       const a=j*2.399+e.phase,r=e.w*(.17+.47*frac(e.phase+j*.721));
-      const x=e.x+cos(a)*r-7,y=e.y*DEPTH+sin(a)*r*.46;
+      const x=w+cos(a)*r,y=h+sin(a)*r*.46;
       const size=1.3+2.8*frac(j*.167+e.phase);
       oval(c,x,y,size,size*.40,palette[j%3],a+cos(j));
     }

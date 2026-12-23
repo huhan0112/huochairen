@@ -1,0 +1,150 @@
+{
+  "seed": "red-maple-v2",
+  "players": 50000,
+  "qualities": [
+    "普通",
+    "稀有",
+    "史诗",
+    "传说"
+  ],
+  "runs": [
+    {
+      "tier": "初印",
+      "rawMillion": [
+        819897,
+        170418,
+        9685,
+        0
+      ],
+      "firstThree": {
+        "mean": 2.45,
+        "median": 2,
+        "p90": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "firstSix": {
+        "mean": 8.83,
+        "median": 9,
+        "p90": 11,
+        "p99": 12,
+        "max": 13
+      }
+    },
+    {
+      "tier": "深印",
+      "rawMillion": [
+        580034,
+        340110,
+        74792,
+        5064
+      ],
+      "firstThree": {
+        "mean": 2.44,
+        "median": 2,
+        "p90": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "firstSix": {
+        "mean": 8.83,
+        "median": 9,
+        "p90": 11,
+        "p99": 12,
+        "max": 13
+      }
+    },
+    {
+      "tier": "烬印",
+      "rawMillion": [
+        299169,
+        480250,
+        200669,
+        19912
+      ],
+      "firstThree": {
+        "mean": 2.45,
+        "median": 2,
+        "p90": 4,
+        "p99": 4,
+        "max": 4
+      },
+      "firstSix": {
+        "mean": 8.84,
+        "median": 9,
+        "p90": 11,
+        "p99": 12,
+        "max": 13
+      }
+    }
+  ],
+  "wild": [
+    {
+      "minutes": 720,
+      "normal": 36,
+      "elite": 2,
+      "drops": 225,
+      "guarantees": 179,
+      "waitSeconds": {
+        "mean": 191.2,
+        "median": 210,
+        "p90": 210,
+        "p99": 210,
+        "max": 210
+      }
+    },
+    {
+      "minutes": 720,
+      "normal": 90,
+      "elite": 4,
+      "drops": 273,
+      "guarantees": 154,
+      "waitSeconds": {
+        "mean": 158.02,
+        "median": 186.383,
+        "p90": 195.319,
+        "p99": 195.319,
+        "max": 195.319
+      }
+    },
+    {
+      "minutes": 720,
+      "normal": 180,
+      "elite": 8,
+      "drops": 331,
+      "guarantees": 127,
+      "waitSeconds": {
+        "mean": 130.51,
+        "median": 143.617,
+        "p90": 182.234,
+        "p99": 186.383,
+        "max": 187.021
+      }
+    }
+  ],
+  "gold": {
+    "cap": 60,
+    "expectedFirst": 35.1223,
+    "firstPurpleOrBetter": {
+      "mean": 4.59,
+      "median": 3,
+      "p90": 10,
+      "p99": 19,
+      "max": 52
+    },
+    "first": {
+      "mean": 35.09,
+      "median": 35,
+      "p90": 60,
+      "p99": 60,
+      "max": 60
+    },
+    "all": {
+      "mean": 210.79,
+      "median": 211,
+      "p90": 279,
+      "p99": 327,
+      "max": 360
+    }
+  }
+}

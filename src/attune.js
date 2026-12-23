@@ -1,5 +1,5 @@
 import {RANKS,GIFTS,preview,need} from './growth.js';
-import {PI,TAU,cos,sin,max,min,clamp,frac,ease,mix,hypot,DEPTH} from './math.js';
+import {PI,TAU,cos,sin,max,min,clamp,frac,ease,mix,hypot,DEPTH,HERO_SCALE} from './math.js';
 import {glow,gleam,oval,line,poly,offscreen,spear} from './paint.js';
 import crystal from '../art/shards.png';
 
@@ -24,7 +24,7 @@ export async function loadShards(){
   const img=new Image();img.src=crystal;await img.decode();
   return GIFTS.map((_,i)=>{
     const x=[300,763,1234,296,765][i],y=i<3?0:512;
-    const part=offscreen(348,512),p=part.getContext('2d');
+    const part=offscreen(348,512),p=part.getContext('2d',{willReadFrequently:true});
     p.drawImage(img,x-174,y,348,512,0,0,348,512);
     return part;
   });
@@ -45,7 +45,7 @@ export class Ceremony{
     const w=this.w=c.canvas.width,h=this.h=c.canvas.height;
     this.scale=min(w/1110,h/704);
     this.col=clamp(w/this.scale*.25,295,346);
-    this.origin=[(g.p.x-g.cam.x)*r.scale*r.ratio/this.scale,((g.p.y-g.cam.y)*DEPTH-43)*r.scale*r.ratio/this.scale];
+    this.origin=[(g.p.x-g.cam.x)*r.scale*r.ratio/this.scale,((g.p.y-g.cam.y)*DEPTH-43*HERO_SCALE)*r.scale*r.ratio/this.scale];
     this.frame=offscreen(w,h);
     this.frame.getContext('2d').drawImage(c.canvas,0,0);
     this.shade=offscreen(w,h);
@@ -210,7 +210,7 @@ export function motes(c,g){
     const t=clamp((g.time-e.at)/.42),f=ease(t,.2,1);
     const sway=sin(t*PI),k=e.size;
     const x=mix(e.x,p.x,f)+cos(e.angle)*sway*36;
-    const y=mix(e.y*DEPTH-24,p.y*DEPTH-42,f)+sin(e.angle)*sway*28-sway*28;
+    const y=mix(e.y*DEPTH-24,p.y*DEPTH-42*HERO_SCALE,f)+sin(e.angle)*sway*28-sway*28;
     const col=k>2?'#ffc255':'#78fff1';
     c.globalAlpha=g.fx.reduced?.55:.95;
     glow(c,x,y,11*k,col,.82);
@@ -225,22 +225,33 @@ export function progress(c,g,pause=false){
   const level=g.run.level,ceiling=need(level),amount=ceiling?g.run.xp/ceiling:1;
   const a=clamp(1-(g.time-g.lastEarn)/.56);
   c.save();c.resetTransform();c.translate(w/2,h-24*s);c.scale(s,s);
-  glow(c,0,0,extent+138,'#152f2d',.54,.115);
-  const start=-extent+54,end=extent-67;
-  const total=ceiling?g.run.xp+' / '+ceiling:'满级';
-  const lx=-extent+14,rx=extent-9;
-  glow(c,lx,0,59,'#0e2827',.68,.38);glow(c,rx,0,80,'#0e2827',.69,.29);
-  c.shadowColor='#102320';c.shadowBlur=3*s;
-  text(c,level+' 级',lx,0,16,pearl,numbers,700);
-  text(c,total,rx,0,14,pearl,numbers,600);
-  line(c,[[start,0],[end,0]],'#17342fe3',6);
-  c.shadowBlur=0;
-  line(c,[[start,0],[end,0]],'#5e8477',2.8);
-  const fill=mix(start,end,clamp(amount));
-  if(fill>start)line(c,[[start,0],[fill,0]],'#ffdb87',3.5);
-  diamond(c,start-4,0,4,gold);diamond(c,end+4,0,4,gold);
-  if(a>0&&!g.fx.reduced)glow(c,fill,0,25,'#ffe793',a,.6);
-  diamond(c,fill,0,5,pearl);
+  if(!ceiling){
+    glow(c,0,0,104,'#102e2a',.75,.21);
+    text(c,'满级  ·  100',0,0,15,pearl,numbers,600);
+  }else{
+    glow(c,0,0,extent+138,'#152f2d',.54,.115);
+    const start=-extent+54,end=extent-67;
+    const total=g.run.xp+' / '+ceiling;
+    const lx=-extent+14,rx=extent-9;
+    glow(c,lx,0,59,'#0e2827',.68,.38);glow(c,rx,0,80,'#0e2827',.69,.29);
+    c.shadowColor='#102320';c.shadowBlur=3*s;
+    text(c,level+' 级',lx,0,16,pearl,numbers,700);
+    text(c,total,rx,0,14,pearl,numbers,600);
+    line(c,[[start,0],[end,0]],'#17342fe3',6);
+    c.shadowBlur=0;
+    line(c,[[start,0],[end,0]],'#5e8477',2.8);
+    const fill=mix(start,end,clamp(amount));
+    if(fill>start)line(c,[[start,0],[fill,0]],'#ffdb87',3.5);
+    diamond(c,start-4,0,4,gold);diamond(c,end+4,0,4,gold);
+    if(a>0&&!g.fx.reduced)glow(c,fill,0,25,'#ffe793',a,.6);
+    diamond(c,fill,0,5,pearl);
+  }
+  if(!pause&&g.age<5.5&&!g.deathNotice&&!g.stats.downs){
+    c.globalAlpha=ease(g.age,5.5,3.8);
+    glow(c,0,-36,302,'#102827',.82,.083);
+    text(c,'左键挥剑  ·  1 / 2 / 3 换剑  ·  阵亡清空等级、经验和碎片',0,-36,14.5,pearl,numbers);
+    c.globalAlpha=1;
+  }
   if(g.deathNotice>0){
     c.globalAlpha=clamp(g.deathNotice/.48);
     c.shadowBlur=5*s;

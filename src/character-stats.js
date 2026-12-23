@@ -1,5 +1,6 @@
 import {fmt} from './growth.js';
 import {SLOTS,equipped} from './outfit.js';
+import {TRAVEL} from './drape.js';
 import {min,max,clamp} from './math.js';
 
 export function characterData(g){
@@ -7,11 +8,11 @@ export function characterData(g){
   const converted=s.overflow*11.5/3,points=s.crit+s.overflow;
   return {
     level:g.run.level,sword:w.name,fraction:clamp(p.hp/p.maxHP),
-    gear:SLOTS.map(slot=>{
+    gear:SLOTS.map((slot,i)=>{
       const item=equipped(p,slot);
       return {key:slot.key,title:slot.label,value:item?.name||'空位',lines:slot.key==='weapon'?
         ['长度　'+w.length,'攻击倍率　×'+fmt(w.power),'出招速度　×'+fmt(w.speed),'战斗中按 1、2、3 换剑']:
-        [item?.name||'已预留装备位置']};
+        p.look!==undefined?[item?'点击卸下':'点击穿上　'+TRAVEL[i],'仅改变外观，属性不变']:[item?.name||'已预留装备位置']};
     }),
     stats:[
       {title:'生命',value:fmt(p.hp)+' / '+fmt(p.maxHP),lines:['初始上限　100','赤血碎片　+'+fmt(s.life-100),'已损失　'+fmt(p.maxHP-p.hp)]},

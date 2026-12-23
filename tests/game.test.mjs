@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import alea from 'alea';
 import {Game,NEUTRAL} from '../src/game.js';
 import {Land,TYPES} from '../src/world.js';
-import {STEP,PI,TAU,hypot,abs,cos,sin,dist,toward,sub,frac} from '../src/math.js';
+import {STEP,PI,TAU,HERO_SCALE,hypot,abs,cos,sin,dist,toward,sub,frac} from '../src/math.js';
 import {CUTS,SWORDS} from '../src/weapons.js';
 import {spawn} from '../src/spirits.js';
 Math.random=alea('Inkbound-regression');
@@ -46,7 +46,7 @@ test('footprints block the character, including pits, then clear on destruction'
   for(const [k,s] of Object.entries(TYPES))if(s.solid){
     const g=bare(),e=object(g,k,122,0);
     advance(g,84,{mx:1});
-    assert.ok(g.p.x<=122-e.r-15.99&&g.p.x>0,k+' overlap');
+    assert.ok(g.p.x<=122-e.r-16*HERO_SCALE+.01&&g.p.x>0,k+' overlap');
     advance(g,500,{mx:1,fire:true,aim:0});assert.ok(e.dead&&g.p.x>e.x+e.r,k);
   }
 });

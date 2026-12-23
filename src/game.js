@@ -1,15 +1,16 @@
 import {Land} from './world.js';
 import {Waves} from './waves.js';
 import {poseAt,changePose,cloth} from './rig.js';
+import {advanceDrape} from './drape.js';
 import {Effects} from './effects.js';
 import {Feedback} from './feedback.js';
 import {SWORDS} from './weapons.js';
 import {chooseCut,passBounds} from './technique.js';
-import {PI,TAU,STEP,DEPTH,wrap,mix,clamp,cos,sin,hypot,angleMix,decay,exp,atan2,dist,toward,segmentT,max,min,abs,ease,add,blend,rand} from './math.js';
+import {PI,TAU,STEP,DEPTH,HERO_SCALE,CAMERA_LIFT,wrap,mix,clamp,cos,sin,hypot,angleMix,decay,exp,atan2,dist,toward,segmentT,max,min,abs,ease,blend,rand} from './math.js';
 import {spawn,swarm} from './spirits.js';
 import {healInterval,primed} from './threats.js';
 
-import {Journey,XP,pressure,MAX_LEVEL} from './growth.js';
+import {Journey,killXP,pressure,MAX_LEVEL} from './growth.js';
 
 // Speed changes warp recovery most and the active span least. Time is always
 // absolute within a stroke, so a level-up cannot retime a blade in flight.
@@ -41,14 +42,14 @@ export class Game{
     this.lights=[];this.lastChime=-1;this.lastEarn=-1;
     this.chime=0;this.deathNotice=0;this.editRev=0;
     this.land=new Land(seed);this.land.stream(0,0);
-    this.cam={x:0,y:-39,halfW:710,halfH:562};
+    this.cam={x:0,y:-CAMERA_LIFT,halfW:710,halfH:562};
     this.fx=new Effects();this.feedback=new Feedback();this.sound=sound;
     this.time=0;this.age=0;this.started=false;this.quiet=quiet;
     this.foes=[];this.changed=new Set();
     this.hurtFlash=0;this.spawnIn=1.2;this.seq=0;this.killsToHeal=0;
     this.stats={killed:0,broken:0,cut:0,strikes:0,hits:0,dashes:0,rolls:0,downs:0,hurt:0,blocked:0};
     if(!quiet){
-      for(const [x,y,k] of [[187,2,0],[-190,39,0],[290,59,1],[-316,168,0],[99,-224,0],[-46,343,1],[504,141,0],[-516,-28,0]]) spawn(this,x,y,k,true);
+      for(const [x,y,k] of [[316,47,0],[415,-96,1],[-404,216,0],[-506,124,0]]) spawn(this,x,y,k,true);
     }
   }
   take(index){
@@ -62,7 +63,7 @@ export class Game{
   }
   grant(e){
     if(this.run.level>=MAX_LEVEL)return;
-    const value=XP[e.kind];
+    const value=killXP(this.run.level,e.kind);
     this.run.earn(value);
     this.lastEarn=this.time;
     // Light trails are purely visual. Save/reload and merging particles
@@ -103,13 +104,13 @@ export class Game{
     const follow=decay(speed>410?14:9,dt);
     const look=p.action?.kind==='attack'?0.6:1;
     const tx=p.x+clamp(p.vx*.099,-38,38)*look+cos(p.a)*9;
-    const ty=p.y-39+clamp(p.vy*.082,-33,33)*look+sin(p.a)*7;
+    const ty=p.y-CAMERA_LIFT+clamp(p.vy*.082,-33,33)*look+sin(p.a)*7;
     cam.x=mix(cam.x,tx,follow);cam.y=mix(cam.y,ty,follow);
   }
   heal(amount){
     const p=this.p,change=min(amount,p.maxHP-p.hp);
     if(p.down||change<=0)return;
-    p.hp+=change;this.feedback.hero(this,'heal',change);
+    p.hp+=change;p.healthAt=this.time;this.feedback.hero(this,'heal',change);
     this.fx.ring(p.x,p.y,4,55,'#9eeab7',.42);
   }
   timers(dt){
@@ -132,7 +133,7 @@ export class Game{
     if(input.auto){
       let target=null,best=665;
       for(const e of this.foes){
-        if(e.dead)continue;
+        if(e.dead||e.withdraw)continue;
         const score=dist(p,e)-e.r+8*(1-cos(toward(p,e)-p.a));
         if(score<best){best=score;target=e}
       }
@@ -207,7 +208,7 @@ export class Game{
       if(p.swap){
         if(p.swap!==p.weapon){
           p.weapon=p.swap; this.sound('swap');
-          this.fx.flash(p.x+p.pose.blade.guard[0],p.y+p.pose.blade.guard[1],p.pose.blade.guard[2],45,p.a,p.weapon.edge,.18);
+          this.fx.flash(p.x+p.pose.blade.guard[0]*HERO_SCALE,p.y+p.pose.blade.guard[1]*HERO_SCALE,p.pose.blade.guard[2]*HERO_SCALE,45,p.a,p.weapon.edge,.18);
         }
         p.swap=null;
       }
@@ -265,7 +266,7 @@ export class Game{
     const px=p.x,py=p.y;
     p.x+=(p.vx+forward*cos(p.a)+p.kx)*dt;p.y+=(p.vy+forward*sin(p.a)+p.ky)*dt;
     p.kx*=exp(-13*dt);p.ky*=exp(-13*dt);
-    this.land.separate(p,16);
+    this.land.separate(p,16*HERO_SCALE);
     if(ac?.kind==='attack')ac.travel=(ac.travel||0)+forward*dt;
     const vx=(p.x-px)/dt,vy=(p.y-py)/dt;
     const distance=hypot(vx,vy),stride=min(hypot(p.vx,p.vy),distance);
@@ -301,10 +302,11 @@ export class Game{
       p.pose=poseAt(p);
     }
     cloth(p,dt);
+    if(p.look)advanceDrape(p,dt);
     if(Math.floor(p.phase*2)!==p.stepIndex){
       p.stepIndex=Math.floor(p.phase*2);
       const foot=(p.stepIndex%2?p.pose.L:p.pose.R)[2];
-      const x=p.x+foot[0],y=p.y+foot[1],wet=this.land.river(x,y)>0;
+      const x=p.x+foot[0]*HERO_SCALE,y=p.y+foot[1]*HERO_SCALE,wet=this.land.river(x,y)>0;
       this.fx.kick(x,y,p.moveA,false,wet);
       if(!ac||wet)this.sound(wet?'water':'step');
     }
@@ -312,8 +314,11 @@ export class Game{
   }
   sweep(ac,t,offset=0){
     const p=this.p,blade=p.pose.blade,cut=ac.cut;
-    const root=[p.x,p.y,0],tip=add(root,blade.tip),outer=add(root,blade.tipWind);
-    const guard=add(root,blade.guard),from=add(root,[0,0,blade.hand[2]]);
+    // The smaller hand, hilt and steel share the exact transform used for drawing.
+    // The wind carries the stroke to its old footprint, preserving combo reach.
+    const at=v=>[p.x+v[0]*HERO_SCALE,p.y+v[1]*HERO_SCALE,v[2]*HERO_SCALE];
+    const tip=at(blade.tip),guard=at(blade.guard),from=[p.x,p.y,blade.hand[2]*HERO_SCALE];
+    const outer=[p.x+blade.tipWind[0],p.y+blade.tipWind[1],blade.tipWind[2]*HERO_SCALE];
     if(cut.twin&&!ac.pass&&t>=(cut.twin[0]+cut.twin[1])*.5){
       ac.pass=1;ac.window=passBounds(cut,1);
       ac.hit.clear();ac.trail=null;ac.prev=null;ac.confirmed=false;ac.contact=null;
@@ -455,7 +460,7 @@ export class Game{
         this.stats.blocked++;
         if(!p.action.parried){
           p.action.parried=true;
-          this.fx.flash(p.x,p.y,36,43,p.a,'#ffc561',.14);
+          this.fx.flash(p.x,p.y,36*HERO_SCALE,43,p.a,'#ffc561',.14);
           this.fx.ring(p.x,p.y,2,72,'#fffad9',.27);
           this.sound('swap',1.18);
         }
@@ -466,10 +471,10 @@ export class Game{
     p.kx=cos(a)*243;p.ky=sin(a)*243;
     p.recoilA=a;p.recoil=1;p.immune=1.06;p.wound=.215;p.heal=0;
     const damage=min(p.hp,20*(e.strength||1)*multiple*100/(100+this.run.stats.armor),p.maxHP*.48);
-    p.hp=max(0,p.hp-damage);this.feedback.hero(this,'pain',damage);
+    p.hp=max(0,p.hp-damage);p.healthAt=this.time;this.feedback.hero(this,'pain',damage);
     this.stats.hurt++;this.lastCombat=this.time;
     this.fx.shakeAt(a,4.9);
-    this.fx.flash(p.x,p.y,48,61,a,'#ff4230',.15);
+    this.fx.flash(p.x,p.y,48*HERO_SCALE,61,a,'#ff4230',.15);
     this.hurtFlash=.33;this.sound('hurt');
     if(p.hp<=0){
       p.down=1.18;p.action=null;p.formHistory.length=0;p.formIndex=0;p.freeze=0;p.vx=p.vy=0;
@@ -492,6 +497,7 @@ export class Game{
     if(!p.down){
       p.hp=p.maxHP;p.immune=2.4;p.kx=p.ky=0;p.silk=null;p.run=0;
       p.pose=poseAt(p);cloth(p,STEP);
+      if(p.look)advanceDrape(p,0);
       this.fx.ring(p.x,p.y,2,292,'#fffbe6',.48);this.sound('gong');
       this.started=false;this.spawnIn=.25;
     }

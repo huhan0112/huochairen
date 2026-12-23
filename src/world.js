@@ -209,8 +209,8 @@ export class Land {
   near(x,y,r) {
     return this.tree.search({minX:x-r,minY:y-r,maxX:x+r,maxY:y+r});
   }
-  separate(obj,r,amount=1) {
-    const list=this.near(obj.x,obj.y,r+1);
+  separate(obj,r,amount=1,list=null) {
+    list??=this.near(obj.x,obj.y,r+1);
     for(const e of list)if(e.solid&&!e.dead&&e.germ==null){
       const dx=obj.x-e.x,dy=obj.y-e.y,rr=r+e.r;
       if(dx*dx+dy*dy>=rr*rr)continue;

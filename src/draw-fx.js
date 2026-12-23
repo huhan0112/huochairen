@@ -1,4 +1,4 @@
-import {PI,TAU,cos,sin,proj,blend,DEPTH,HEIGHT,clamp,mix,abs,hypot,atan2,ease,smooth,max,min} from './math.js';
+import {PI,TAU,cos,sin,proj,blend,DEPTH,HEIGHT,HERO_SCALE,clamp,mix,abs,hypot,atan2,ease,smooth,max,min} from './math.js';
 import {line,oval,poly,ink,glow,gleam,spear,sprite} from './paint.js';
 
 export function groundFx(c,g,art){
@@ -197,7 +197,7 @@ export function frontFx(c,g){
   for(const e of g.fx.particles){
     const u=e.life/e.max,s=e.size*(.5+.5*u);
     const x=e.x,y=e.y*DEPTH-e.z*HEIGHT;
-    const dx=x-g.p.x,dy=y-g.p.y*DEPTH+43;
+    const dx=x-g.p.x,dy=y-g.p.y*DEPTH+43*HERO_SCALE;
     c.globalAlpha=clamp(u*3)*(.29+.71*ease(dx*dx+dy*dy*.24,268,1757));
     // Keep dark drops from forming an opaque spot over the mask on the
     // very first frames. Fast splashes fade in as they leave the impact.

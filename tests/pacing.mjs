@@ -2,7 +2,7 @@
 import alea from 'alea';
 import {Game,NEUTRAL} from '../src/game.js';
 import {RANKS} from '../src/growth.js';
-import {STEP} from '../src/math.js';
+import {STEP,WIDE_ZOOM} from '../src/math.js';
 import {reader} from './footing.mjs';
 import assert from 'node:assert/strict';
 // Being able to inspect the running checkpoints is useful for a full
@@ -19,7 +19,7 @@ const saves=process.argv[6];
 if(saves)mkdirSync(saves,{recursive:true});
 Math.random=alea('journey-'+scenario+seed);
 const g=new Game({seed});
-g.cam.halfW=577;g.cam.halfH=438;
+g.cam.halfW=577/WIDE_ZOOM;g.cam.halfH=438/WIDE_ZOOM;
 const levels={},peak={enemies:0,lights:0,particles:0,blocks:0,numbers:0,edits:0,saveBytes:0};
 const report=()=>({scenario,seed,simulatedSeconds:g.time,best,reached,levels,stats:g.stats,peak,edits:g.land.edits.size,
   critical:g.feedback.criticalHits,enhanced:g.feedback.enhanced,portraits:g.feedback.portraits});

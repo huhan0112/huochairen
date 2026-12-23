@@ -1,25 +1,43 @@
-import {DEPTH,clamp,max,min,cos,sin,abs,PI,TAU,ease} from './math.js';
+import {DEPTH,WIDE_ZOOM,HERO_SCALE,clamp,max,min,cos,sin,abs,PI,TAU,ease} from './math.js';
 import {glow,oval,offscreen} from './paint.js';
 import {Paper} from './ground.js';
 import {floaters,inkPortrait,inkEdge} from './ink-impact.js';
 import {motes} from './attune.js';
-import {drawHero,heroShadow} from './swordsman.js';
+import {drawHero,heroShadow,costumeSurfaces} from './swordsman.js';
 import {culled,propShadow,warning,prop,spirit,animal,contactMasks} from './entities.js';
 import {tell} from './danger-art.js';
 import {groundFx,frontFx,slash,flashLayer} from './draw-fx.js';
 
+// A brush-thin crescent under the feet. It appears on a change, remains
+// visible below 40%, and never pushes a permanent combat panel into the view.
+function vitality(c,g){
+  const p=g.p,k=clamp(p.hp/p.maxHP);
+  if(p.down||k>=1)return;
+  const alpha=k<=.4?1:ease(g.time-(p.healthAt??-10),3.4,2.55);
+  if(!alpha)return;
+  const x=p.x,y=p.y*DEPTH+4;
+  const size=clamp(1.05/c.getTransform().a,.88,1.48);
+  c.save();c.globalAlpha=alpha;c.lineCap='round';
+  const stroke=(a,col,width)=>{
+    c.beginPath();c.ellipse(x,y,29*size,13*size,0,.22,.22+2.70*a);
+    c.lineWidth=width*size;c.strokeStyle=col;c.stroke();
+  };
+  stroke(1,'#fff3d5bf',5.8);stroke(1,'#192e31eb',4.45);
+  stroke(k,k<=.4?'#ff5432':'#e8c077',2.65);
+  c.restore();
+}
 export function viewport(){
   const W=innerWidth||1280,H=innerHeight||720;
   const factor=min(W/1120,H/649);
   return {W,H,baseScale:max(factor,min(W/784,H/649),W/2080,H/1390)};
 }
 export class Renderer{
-  constructor(c,art,g,paper){
+  constructor(c,art,g,paper,zoom=WIDE_ZOOM){
     this.c=c;this.art=art;this.game=g;
     this.ground=paper?.land.seed===g.land.seed?paper:new Paper(art,c,g.land);
     this.ground.land=g.land;
-    this.inkEdge=inkEdge();
-    this.zoom=this.goalZoom=1;this.prevTime=0;
+    this.inkEdge=inkEdge();this.costumes=costumeSurfaces();
+    this.zoom=this.goalZoom=zoom;this.prevTime=0;
     this.resize();
   }
   resize(){
@@ -54,7 +72,7 @@ export class Renderer{
     b.fillStyle=corners;b.fillRect(0,0,w,h);
   }
   setZoom(delta){
-    this.goalZoom=clamp(this.goalZoom*Math.exp(-clamp(delta,-215,215)*.00114),.73,1.53);
+    this.goalZoom=clamp(this.goalZoom*Math.exp(-clamp(delta,-215,215)*.00114),WIDE_ZOOM,1.53);
   }
   draw(){
     const c=this.c,g=this.game,art=this.art,p=g.p,cam=g.cam;
@@ -109,13 +127,13 @@ export class Renderer{
     }
     if(crowd>.02&&!p.down){
       const a=clamp(crowd*.31);
-      glow(c,p.x,p.y*DEPTH-36,53,'#ffedbc',a*.53,1.32);
-      glow(c,p.x+2,p.y*DEPTH-63,35,'#fff8da',a*.41);
+      glow(c,p.x,p.y*DEPTH-36*HERO_SCALE,49,'#ffedbc',a*.53,1.32);
+      glow(c,p.x+2,p.y*DEPTH-63*HERO_SCALE,31,'#fff8da',a*.41);
     }
     c.inkWash=0;
     for(const ghost of g.fx.ghosts){
       c.globalAlpha=(ghost.life/ghost.max)**1.44*.33;
-      drawHero(c,ghost,ghost.weapon.color);
+      drawHero(c,ghost,ghost.weapon.color,this.costumes);
     }
     c.globalAlpha=1;
     const portrait=g.feedback.focus?.big&&!g.fx.reduced;
@@ -127,7 +145,8 @@ export class Renderer{
     motes(c,g);
     inkPortrait(this,matrix,view);
     for(const e of g.foes)if(e.move)tell(c,e,g,true);
-    drawHero(c,p);
+    drawHero(c,p,null,this.costumes);
+    vitality(c,g);
     frontFx(c,g);
     this.ground.airPass(c,g,this.w,this.h,true);
     c.resetTransform();
