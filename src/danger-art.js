@@ -1,0 +1,182 @@
+import {TAU,PI,cos,sin,clamp,min,max,mix,ease,DEPTH} from './math.js';
+import {glow,gleam,oval,line,poly,spear,sprite,offscreen} from './paint.js';
+import {committed} from './threats.js';
+
+// Like the rest of the terrain, the ink seal is projected once, after rotation.
+function contour(c,m,r,x=0,to=m.length){
+  c.beginPath();
+  if(m.line){
+    c.moveTo(x,-r);c.lineTo(to,-r);c.arc(to,0,r,-PI/2,PI/2);
+    c.lineTo(x,r);c.arc(x,0,r,PI/2,PI*1.5);
+  }else{
+    if(m.kind==='sweep')c.moveTo(0,0);
+    c.arc(0,0,r,-m.half,m.half);
+  }
+  c.closePath();
+}
+// The color wash is fixed in local coordinates. Paint it once on two small
+// plates to keep the first GPU gradient compilation off the first dodge.
+// Clip the exact moving footprint on every frame, including both lane ends.
+let band,disc;
+function wash(c,m,r,advance){
+  let plate=m.line?band:disc;
+  if(!plate){
+    plate=offscreen(m.line?4:512,512);
+    const b=plate.getContext('2d',{willReadFrequently:true});
+    const fill=m.line?b.createLinearGradient(0,0,0,512):b.createRadialGradient(256,256,256*.03,256,256,256);
+    fill.addColorStop(0,m.line?'#b32216b8':'#7b19138c');
+    fill.addColorStop(.52,'#ee311535');fill.addColorStop(1,'#cd241799');
+    b.fillStyle=fill;b.fillRect(0,0,plate.width,plate.height);
+    if(m.line)band=plate;else disc=plate;
+  }
+  c.save();
+  contour(c,m,r,advance);c.clip();
+  c.drawImage(plate,advance-r,-r,r*2+(m.line?m.length-advance:0),r*2);
+  c.restore();
+}
+function stroke(c,w,color){c.lineWidth=w;c.strokeStyle=color;c.stroke()}
+function split(c,m,r,t){
+  const n=m.kind==='quake'?13:8;
+  for(let i=0;i<n;i++){
+    const a=m.half*((i+.45)*2/n-1)+.059*sin(i*5.2);
+    const h=r*ease(t,.011,.83)*(.74+.17*sin(i*4.15+1.74));
+    c.save();c.rotate(a);
+    const points=[[7,0],[h*.31,-4],[h*.42,6],[h*.62,-6],[h*.68,4],[h,0]];
+    line(c,points,'#5b1f1ab6',3.6);
+    line(c,points,'#ffae63',1.1);
+    spear(c,h*.62,-6,h*.83,-h*.12,1.28,'#671d17');
+    c.restore();
+  }
+}
+function arrows(c,m,t){
+  const r=m.radius;
+  for(let i=0;i<4;i++){
+    const u=(t*.66+i*.25)%1,x=m.length*u,f=ease(u,0,.08)*ease(u,1,.87);
+    c.save();c.translate(x,0);c.globalAlpha*=f;
+    const pts=[[-r*.27,-r*.52],[r*.24,0],[-r*.27,r*.52]];
+    line(c,pts,'#711b16',6);line(c,pts,'#ffcf83',2.36);
+    c.restore();
+  }
+}
+function arc(c,r,a,b,w,col){
+  c.beginPath();c.arc(0,0,r,a,b);stroke(c,w,col);
+}
+export function tell(c,e,g,front){
+  if(!committed(e))return;
+  const m=e.move,r=m.radius,wind=e.state==='wind';
+  const t=1-clamp(e.timer/(wind?m.wind:m.active));
+  const reduced=g.fx.reduced,hot=wind?ease(t,.58,1):1;
+  const advance=m.line&&!wind?m.length*t:0;
+  c.save();c.translate(m.x,m.y*DEPTH);c.scale(1,DEPTH);c.rotate(m.a);
+  c.lineCap=c.lineJoin='round';
+  if(!front){
+    c.globalAlpha=wind?.68+.32*t:1-t;
+    wash(c,m,r,advance);
+    if(wind&&m.kind==='quake')split(c,m,r,t);
+    if(wind&&m.kind==='sweep'){
+      c.save();c.scale(1,m.side);
+      for(let i=0;i<3;i++){
+        const u=(t+i*.28)%1,h=m.half*(2*u-1),d=r*(.47+i*.18);
+        arc(c,d,max(-m.half,h-.7),h,3.7,'#821e16ab');
+        arc(c,d,max(-m.half,h-.58),h,1.7,'#ffdc85');
+        c.save();c.rotate(h);
+        poly(c,[[d-6,-4],[d+6,-4],[d,8]],'#ffe1a7');c.restore();
+      }
+      c.restore();
+    }
+    if(wind){
+      contour(c,m,m.line?r-3:max(.01,r*t),0,m.line?m.length*t:m.length);
+      c.fillStyle='#ff4a1c38';c.fill();
+      if(!m.line)arc(c,r*t,-m.half,m.half,1.6,'#ffdca6c7');
+    }
+    c.restore();return;
+  }
+  c.globalAlpha=wind?.74+.23*t:1-t*t;
+  if(wind||m.line){
+    // Keep the exact hit edge readable over trees and dense crowds. The
+    // bright advancing inner stroke reaches the end only on the release tick.
+    contour(c,m,r,advance);
+    c.fillStyle=wind?'#d52a0e13':'#f93a1829';c.fill();
+    stroke(c,6.1,'#5d150fc7');stroke(c,3.95,'#ed3118');stroke(c,1.5,'#ffc87a');
+    if(m.line){
+      if(wind)arrows(c,m,reduced?0:t);
+      const x=wind?m.length*t:advance;
+      for(const s of [-1,1]){
+        line(c,[[advance,s*(r-6)],[x,s*(r-6)]],'#fff2cb',2);
+        if(!reduced)gleam(c,x,s*(r-6),8+hot*7,0,'#ff7a1f');
+      }
+      if(!wind)spear(c,x,0,max(0,x-168),0,r*.51,'#c6250fa8');
+    }else{
+      const a=m.half*(2*t-1);
+      arc(c,r-6,-m.half,a,2.25,'#fff0bd');
+      if(!reduced)gleam(c,(r-6)*cos(a),(r-6)*sin(a),10+hot*13,a+PI/2,'#ff5c1b');
+      const n=m.kind==='quake'?12:7;
+      for(let i=0;i<n;i++){
+        const a=m.half*(2*(i+.5)/n-1);
+        c.save();c.rotate(a);
+        const notch=[[r-9,-5],[r-20,0],[r-9,5]];
+        line(c,notch,'#861b13',4);line(c,notch,'#ffdb98',1.7);
+        c.restore();
+      }
+    }
+  }else if(m.kind==='quake'){
+    const edge=r*(.61+.39*ease(t,0,.75));
+    arc(c,edge,0,TAU,17,'#8e201695');arc(c,edge,0,TAU,7,'#e6491c');
+    arc(c,edge+4,0,TAU,2.75,'#fff2bf');
+    if(!reduced)split(c,m,r,1);
+  }else{
+    // The hit happens on release. The trailing brush dissipates inside it.
+    c.scale(1,m.side);
+    const b=m.half,a=b-2*m.half*(1-ease(t,.12,.84));
+    arc(c,r-13,a,b,20,'#591a1ab3');arc(c,r-13,a,b,13,'#d73b19');
+    arc(c,r-10,a,b,4,'#ffda86');arc(c,r-5,a,b,2,'#fff4de');
+    for(let i=0;i<6&&b-i*.088>a;i++)arc(c,r-30-i*4,a,b-i*.088,2.2,'#b32d1773');
+  }
+  c.restore();
+}
+
+export function loadHeight(e,wind,rush){
+  if(!e.move||e.dead)return 0;
+  const m=e.move;
+  if(!rush)return (m.kind==='quake'?8:m.kind==='sweep'?-10:-21)*ease(wind,0,.88);
+  return m.kind==='quake'?-22*ease(e.timer/m.active,0,.82):m.line?-13:0;
+}
+// Ink tendrils pull the same claws up for a slam, trail behind a charge or
+// open on the striking side for a sweep. The mask remains the contact point.
+export function raisedClaws(c,e,art,h,wind){
+  const m=e.move,r=e.r,t=e.state==='wind'?ease(wind,.01,.86):1;
+  const release=e.state==='rush'?ease(1-e.timer/m.active,0,.6):0;
+  const quake=m.kind==='quake',charge=m.kind==='charge';
+  for(const side of [-1,1]){
+    const active=side===m.side,base=side*r*.63;
+    let x=side*r*1.14,y=-r*.75,rotation=-.2;
+    if(quake){
+      x+=side*r*(.73*t-.57*release);
+      y-=r*(2.31*t-2.75*release);
+      rotation+=-2.6*t+2.8*release;
+    }else if(charge){
+      x+=side*r*.41*t-r*m.cos*(.64*t+.35*release);
+      y-=r*.32*t;rotation-=1.18*t;
+    }else{
+      const reach=active?1-release:release;
+      x+=side*r*t*(.41+1.1*reach);
+      y-=r*t*(.17+.91*reach);
+      rotation-=t*(.63+1.01*reach);
+    }
+    const elbow=[mix(base,x,.59)+r*.37*side,mix(-h*.67,y,.53)+r*.4];
+    line(c,[[base,-h*.7],elbow,[x,y]],'#241525',r*.45);
+    line(c,[[base,-h*.7],elbow,[x,y]],'#ae4129',r*.093);
+    c.save();c.translate(x,y);c.scale(side,1);c.rotate(rotation);
+    sprite(c,art.wreath,r*1.43,r*1.28);
+    glow(c,0,0,r*.97,'#f55716',.35+.31*t);
+    for(let j=-1;j<=1;j++){
+      const l=r*(.9-.21*Math.abs(j)),d=r*j*.225;
+      c.beginPath();c.moveTo(d-r*.15,-5);
+      c.quadraticCurveTo(d-r*.16,l*.67,d-r*.32,l);
+      c.quadraticCurveTo(d+r*.2,l*.81,d+r*.104,-3);
+      c.fillStyle='#2f1720';c.fill();
+      spear(c,d+1,4,d-r*.27,l-1,r*.056,'#ffb054');
+    }
+    c.restore();
+  }
+}

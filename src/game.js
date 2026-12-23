@@ -1,0 +1,499 @@
+import {Land} from './world.js';
+import {Waves} from './waves.js';
+import {poseAt,changePose,cloth} from './rig.js';
+import {Effects} from './effects.js';
+import {Feedback} from './feedback.js';
+import {SWORDS} from './weapons.js';
+import {chooseCut,passBounds} from './technique.js';
+import {PI,TAU,STEP,DEPTH,wrap,mix,clamp,cos,sin,hypot,angleMix,decay,exp,atan2,dist,toward,segmentT,max,min,abs,ease,add,blend,rand} from './math.js';
+import {spawn,swarm} from './spirits.js';
+import {healInterval,primed} from './threats.js';
+
+import {Journey,XP,pressure,MAX_LEVEL} from './growth.js';
+
+// Speed changes warp recovery most and the active span least. Time is always
+// absolute within a stroke, so a level-up cannot retime a blade in flight.
+function nextTime(ac,dt){
+  if(!ac.rate||ac.rate===1)return ac.t+dt;
+  ac.elapsed+=dt;
+  const u=clamp(ac.elapsed*ac.rate/ac.dur);
+  const [a,b]=ac.cut.active,boost=(ac.rate-1)/1.5;
+  const start=a*(1-.15*boost),end=b+Math.min(.084,(ac.cut.chain-b)*.42)*boost;
+  const f=u<start?u*a/start:u<end?a+(u-start)*(b-a)/(end-start):
+    u<ac.cut.chain?b+(u-end)*(ac.cut.chain-b)/(ac.cut.chain-end):u;
+  return ac.dur*f;
+}
+export const NEUTRAL=Object.freeze({mx:0,my:0,aim:null,fire:false,click:false,auto:false,evade:null,sword:null});
+function fighter(){
+  const p={x:0,y:0,a:.23,vx:0,vy:0,kx:0,ky:0,moveA:0,run:0,phase:0,clock:0,
+    action:null,formHistory:[],formIndex:0,lastForm:-10,wait:0,queued:0,evade:null,dodgeBuffer:0,rollCD:0,dashCD:0,
+    weapon:SWORDS[0],swap:null,special:0,transition:1,blendTime:.07,
+    freeze:0,recoil:0,recoilA:0,immune:0,wound:0,hp:100,maxHP:100,heal:0,down:0,ghost:0,stepIndex:0};
+  p.pose=poseAt(p);cloth(p,STEP);
+  return p;
+}
+export class Game{
+  constructor({seed='paint',sound=()=>{},quiet=false}={}){
+    this.p=fighter();
+    this.run=new Journey();
+    this.waves=new Waves(seed);this.lastCombat=-10;this.flow=0;
+    this.difficulty=pressure(0,1);
+    this.lights=[];this.lastChime=-1;this.lastEarn=-1;
+    this.chime=0;this.deathNotice=0;this.editRev=0;
+    this.land=new Land(seed);this.land.stream(0,0);
+    this.cam={x:0,y:-39,halfW:710,halfH:562};
+    this.fx=new Effects();this.feedback=new Feedback();this.sound=sound;
+    this.time=0;this.age=0;this.started=false;this.quiet=quiet;
+    this.foes=[];this.changed=new Set();
+    this.hurtFlash=0;this.spawnIn=1.2;this.seq=0;this.killsToHeal=0;
+    this.stats={killed:0,broken:0,cut:0,strikes:0,hits:0,dashes:0,rolls:0,downs:0,hurt:0,blocked:0};
+    if(!quiet){
+      for(const [x,y,k] of [[187,2,0],[-190,39,0],[290,59,1],[-316,168,0],[99,-224,0],[-46,343,1],[504,141,0],[-516,-28,0]]) spawn(this,x,y,k,true);
+    }
+  }
+  take(index){
+    if(!this.run.choices?.[index])return false;
+    const old=this.run.stats;
+    this.run.take(index);
+    this.p.maxHP=this.run.stats.life;
+    this.p.hp+=this.p.maxHP-old.life;
+    this.run.advance();
+    return true;
+  }
+  grant(e){
+    if(this.run.level>=MAX_LEVEL)return;
+    const value=XP[e.kind];
+    this.run.earn(value);
+    this.lastEarn=this.time;
+    // Light trails are purely visual. Save/reload and merging particles
+    // cannot drop or duplicate any of the experience credited on a kill.
+    if(this.lights.length<46||e.elite){
+      if(this.lights.length>=46)this.lights.shift();
+      this.lights.push({x:e.x,y:e.y,at:this.time,size:1+e.kind*.68,angle:e.phase});
+    }
+  }
+  tick(dt,input=NEUTRAL){
+    if(this.run.choices)return;
+    const p=this.p,cam=this.cam;
+    if(input.mx||input.my||input.fire||input.click||input.evade||input.auto)this.started=true;
+    this.time+=dt;
+    if(this.started)this.age+=dt;
+    this.difficulty=pressure(this.age,this.run.level);
+    this.deathNotice=max(0,this.deathNotice-dt);
+    this.fx.update(dt);this.feedback.tick(this,dt);
+    if(this.lights.length&&this.time-this.lights[0].at>.42){
+      while(this.lights.length&&this.time-this.lights[0].at>.42)this.lights.shift();
+      if(this.time-this.lastChime>.17){
+        this.chime=this.time-this.lastChime>.85?0:(this.chime+1)%5;
+        this.sound('mote',[1,1.125,1.25,1.5,1.667][this.chime]);
+        this.lastChime=this.time;
+      }
+    }
+    this.hurtFlash=max(0,this.hurtFlash-dt);
+    this.land.stream(p.x,p.y,cam.halfW,cam.halfH);
+    this.land.renew(this);
+    this.timers(dt);
+    if(p.down>0)this.rebirth(dt);
+    else this.player(dt,input);
+    this.land.wildlife(p,dt);
+    if(this.started&&!this.quiet&&!p.down)swarm(this,dt);
+    if(!p.down)this.run.advance();
+    if(!this.started)for(const e of this.foes)e.anim+=dt*2.6;
+    const speed=hypot(p.vx,p.vy);
+    const follow=decay(speed>410?14:9,dt);
+    const look=p.action?.kind==='attack'?0.6:1;
+    const tx=p.x+clamp(p.vx*.099,-38,38)*look+cos(p.a)*9;
+    const ty=p.y-39+clamp(p.vy*.082,-33,33)*look+sin(p.a)*7;
+    cam.x=mix(cam.x,tx,follow);cam.y=mix(cam.y,ty,follow);
+  }
+  heal(amount){
+    const p=this.p,change=min(amount,p.maxHP-p.hp);
+    if(p.down||change<=0)return;
+    p.hp+=change;this.feedback.hero(this,'heal',change);
+    this.fx.ring(p.x,p.y,4,55,'#9eeab7',.42);
+  }
+  timers(dt){
+    const p=this.p;
+    for(const k of ['recoil','immune','wound','rollCD','dashCD','wait','queued','dodgeBuffer','special','ghost'])p[k]=max(0,p[k]-dt*(k==='recoil'?6.1:1));
+    p.heal+=dt;
+    if(p.heal>8&&p.hp<p.maxHP&&p.down<=0){this.heal(20);p.heal=4}
+    for(const e of this.changed){
+      e.flash=max(0,e.flash-dt);
+      e.stun=max(0,e.stun-dt);
+      e.tilt*=exp(-10*dt);
+      if(e.dead)e.fall=max(0,e.fall-dt);
+      if(!e.flash&&!e.stun&&e.tilt<.002&&e.fall<=0)this.changed.delete(e);
+    }
+  }
+  aim(input,preferMove=false){
+    const p=this.p;
+    if(preferMove&&(input.mx||input.my))return atan2(input.my,input.mx);
+    if(!input.auto&&input.aim!=null)return input.aim;
+    if(input.auto){
+      let target=null,best=665;
+      for(const e of this.foes){
+        if(e.dead)continue;
+        const score=dist(p,e)-e.r+8*(1-cos(toward(p,e)-p.a));
+        if(score<best){best=score;target=e}
+      }
+      if(target)return toward(p,target);
+      const nearby=this.land.near(p.x,p.y,168);
+      best=173;
+      for(const e of nearby)if(!e.dead){
+        const score=dist(p,e)-e.r+15*(1-cos(toward(p,e)-p.a));
+        if(score<best){best=score;target=e}
+      }
+      if(target)return toward(p,target);
+    }
+    return input.mx||input.my?atan2(input.my,input.mx):p.a;
+  }
+  startEvade(kind,dir){
+    const p=this.p,roll=kind==='roll';
+    changePose(p,roll?.07:.058);
+    p.a=p.moveA=dir;
+    p.action={kind,t:0,dur:roll?.398:.211,dir};
+    p.freeze=0;p.evade=null;p.dodgeBuffer=0;p.special=0;p.wait=0;
+    p.immune=max(p.immune,roll?.33:.165);
+    if(roll){p.rollCD=.6;this.stats.rolls++}else{p.dashCD=.448;this.stats.dashes++}
+    this.fx.kick(p.x,p.y,dir,true,this.land.river(p.x,p.y)>0);
+    if(!roll)this.fx.ring(p.x,p.y,15,49,'#fbf5cb',.163,dir);
+    this.sound(kind);this.sound('cloth',roll?.95:1.15);
+  }
+  startAttack(a,input=NEUTRAL){
+    this.beginCut(chooseCut(this.p,this.foes,a,input),a);
+  }
+  beginCut(cut,a){
+    const p=this.p,w=p.weapon;
+    if(p.clock-p.lastForm>2.4)p.formHistory.length=0;
+    p.formHistory.unshift(cut.id);
+    if(p.formHistory.length>15)p.formHistory.pop();
+    p.lastForm=p.clock;p.formIndex++;
+    const rate=this.run.stats.speed/100;
+    changePose(p,(cut.dash?.038:cut.turn||cut.brace?.085:cut.low?.057:.067)/w.speed/Math.pow(rate,.86));
+    p.a=a;
+    p.action={kind:'attack',cut,t:0,dur:cut.dur/w.speed,rate,elapsed:0,dir:a,entry:a,pass:0,window:passBounds(cut,0),hit:new Set(),
+      confirmed:false,swung:false,prev:null,trail:null};
+    p.queued=0;p.special=0;p.wait=0;
+    this.stats.strikes++;
+  }
+  endAction(){
+    const p=this.p,ac=p.action;
+    if(ac.kind==='attack')p.wait=.31;
+    else {p.special=.22;p.specialKind=ac.kind}
+    changePose(p,ac.kind==='roll'?.094:.112);
+    p.action=null;
+  }
+  player(dt,input){
+    const p=this.p,old=p.action;
+    const moving=!!(input.mx||input.my),fire=input.fire||input.auto;
+    const moveDir=moving?atan2(input.my,input.mx):p.a;
+    if(input.click)p.queued=old?max(.19,old.dur-old.t+.09):.19;
+    if(input.evade){p.evade=input.evade;p.dodgeBuffer=.235}
+    if(input.sword!=null&&SWORDS[input.sword])p.swap=SWORDS[input.sword];
+    const evade=p.dodgeBuffer>0?p.evade:null;
+    const progress=old?old.t/old.dur:0;
+    const ready=!old||old.kind==='attack'&&(progress<.17||progress>=.41)||
+      old.kind==='dash'&&progress>.74||old.kind==='roll'&&progress>.86;
+    if(evade&&ready&&p[evade+'CD']<=0)this.startEvade(evade,this.aim(input,true));
+    // Local hit-stop only; input and environment keep clocking.
+    if(p.freeze>0){p.freeze=max(0,p.freeze-dt);return}
+    p.clock+=dt;
+    const chain=fire||p.queued>0;
+    if(p.action===old&&old){
+      const stop=chain?(old.kind==='attack'?old.cut.chain:old.kind==='dash'?.65:.855):1;
+      if(progress>=stop)this.endAction();
+    }
+    if(!p.action){
+      if(p.swap){
+        if(p.swap!==p.weapon){
+          p.weapon=p.swap; this.sound('swap');
+          this.fx.flash(p.x+p.pose.blade.guard[0],p.y+p.pose.blade.guard[1],p.pose.blade.guard[2],45,p.a,p.weapon.edge,.18);
+        }
+        p.swap=null;
+      }
+      if(chain)this.startAttack(this.aim(input),input);
+    }
+    const ac=p.action;
+    const next=ac?nextTime(ac,dt):0;
+    const t=ac?clamp(ac.t/ac.dur):0,nt=ac?clamp(next/ac.dur):0;
+    let forward=0,control=1,normal=true;
+    if(ac){
+      ac.t=next;
+      if(ac.kind==='attack'){
+        const cut=ac.cut;
+        if(t<cut.active[0]*.88&&fire){
+          // Don't chase a second target behind the hand during a windup.
+          // A deliberate reversal will start with the next strike.
+          const delta=wrap(this.aim(input)-ac.entry);
+          const limit=input.auto?.55:1.12;
+          if(abs(delta)<1.92)ac.dir=angleMix(ac.dir,ac.entry+clamp(delta,-limit,limit),decay(20,dt));
+        }
+        p.a=ac.dir;
+        const a=cut.dash?.03:cut.brace?.32:cut.thrust?.235:.185,b=cut.thrust?.54:cut.brace?.627:.555;
+        forward=(ease(nt,a,b)-ease(t,a,b))*cut.advance/dt/Math.pow(ac.rate,.53);
+        // Short check-step in place. Avoid sliding across an entire field on hold.
+        if(!moving&&!cut.dash){
+          const target=this.foes.some(e=>!e.dead&&dist(e,p)<226&&cos(toward(p,e)-p.a)>.45);
+          forward*=target?.72:.26;
+        }
+        // A lunge cannot reverse a retreat or pull a strafing character
+        // off line. The upper body and blade still extend toward the target.
+        const dot=input.mx*cos(p.a)+input.my*sin(p.a);
+        if(moving)forward*=ease(dot,.06,.96);
+        control=mix(cut.thrust?.64:cut.turn?.82:.88,.9,moving?ease(dot,.84,-.2):0);
+        if(!ac.swung&&nt>=cut.active[0]-.043){
+          this.sound(cut.turn||cut.strong?'heavy':cut.thrust?'thrust':'swish',p.weapon.speed*(cut.tone||1));
+          ac.swung=true;
+        }
+      }else {
+        normal=false;
+        const roll=ac.kind==='roll';
+        const curve=u=>roll?u+.46*sin(PI*u)/PI:1-(1-u)**2.32;
+        forward=(curve(nt)-curve(t))*(roll?161:192)/dt;
+        if(p.ghost<=0){this.fx.ghost(p,roll?.098:.159);p.ghost=roll?.043:.022}
+        control=0;
+      }
+    }else{
+      const free=moving?moveDir:input.aim??p.a;
+      const aim=angleMix(free,input.aim??p.a,ease(p.wait,0,.23));
+      p.a=angleMix(p.a,aim,decay(18,dt));
+    }
+    const vel=329*control;
+    const targetX=vel*input.mx,targetY=vel*input.my;
+    p.vx=normal?mix(p.vx,targetX,decay(moving?24:31,dt)):0;
+    p.vy=normal?mix(p.vy,targetY,decay(moving?24:31,dt)):0;
+    const px=p.x,py=p.y;
+    p.x+=(p.vx+forward*cos(p.a)+p.kx)*dt;p.y+=(p.vy+forward*sin(p.a)+p.ky)*dt;
+    p.kx*=exp(-13*dt);p.ky*=exp(-13*dt);
+    this.land.separate(p,16);
+    if(ac?.kind==='attack')ac.travel=(ac.travel||0)+forward*dt;
+    const vx=(p.x-px)/dt,vy=(p.y-py)/dt;
+    const distance=hypot(vx,vy),stride=min(hypot(p.vx,p.vy),distance);
+    p.travel=distance*dt;
+    if(normal&&stride>9)p.moveA=angleMix(p.moveA,atan2(p.vy,p.vx),decay(32,dt));
+    p.run=mix(p.run,normal?clamp((moving?distance:stride)/267):0,decay(20,dt));
+    const alignment=cos(p.moveA-p.a);
+    const combat=ac?.kind==='attack'?1:ease(p.wait,0,.23);
+    const length=mix(144,98+46*max(0,alignment)+18*max(0,-alignment),combat);
+    p.strideLength=mix(p.strideLength||144,length,decay(26,dt));
+    // A running lunge also covers ground. Counting only the input speed
+    // would leave the rear foot anchored well beyond its physical reach.
+    const push=normal&&moving&&ac?.kind==='attack'?(distance-stride)*ease(p.run,.28,.81):0;
+    const cycle=dt*(stride+push)/p.strideLength;
+    // Resample the actual rig inside fast strokes. Both wind ribbons and
+    // contact footprints consume these poses, including the edge of a turn.
+    // Footfalls, scarf physics and sound continue to run once per world tick.
+    const count=ac?.kind==='attack'?Math.max(1,Math.ceil(ac.rate*p.weapon.speed/1.18)):1;
+    if(count>1){
+      const endX=p.x,endY=p.y,phase=p.phase,transition=p.transition;
+      p.substeps=count;
+      for(let n=1;n<=count;n++){
+        const u=n/count;
+        p.x=mix(px,endX,u);p.y=mix(py,endY,u);
+        ac.t=mix(t*ac.dur,next,u);
+        p.phase=phase+cycle*u;p.transition=transition+dt*u;
+        p.pose=poseAt(p);
+        this.sweep(ac,clamp(ac.t/ac.dur),dt*(1-u));
+      }
+      p.substeps=1;
+    }else{
+      p.phase+=cycle;p.transition+=dt;
+      p.pose=poseAt(p);
+    }
+    cloth(p,dt);
+    if(Math.floor(p.phase*2)!==p.stepIndex){
+      p.stepIndex=Math.floor(p.phase*2);
+      const foot=(p.stepIndex%2?p.pose.L:p.pose.R)[2];
+      const x=p.x+foot[0],y=p.y+foot[1],wet=this.land.river(x,y)>0;
+      this.fx.kick(x,y,p.moveA,false,wet);
+      if(!ac||wet)this.sound(wet?'water':'step');
+    }
+    if(count===1&&ac?.kind==='attack')this.sweep(ac,nt);
+  }
+  sweep(ac,t,offset=0){
+    const p=this.p,blade=p.pose.blade,cut=ac.cut;
+    const root=[p.x,p.y,0],tip=add(root,blade.tip),outer=add(root,blade.tipWind);
+    const guard=add(root,blade.guard),from=add(root,[0,0,blade.hand[2]]);
+    if(cut.twin&&!ac.pass&&t>=(cut.twin[0]+cut.twin[1])*.5){
+      ac.pass=1;ac.window=passBounds(cut,1);
+      ac.hit.clear();ac.trail=null;ac.prev=null;ac.confirmed=false;ac.contact=null;
+      ac.bodies=ac.crits=0;ac.best=null;ac.gold=false;
+      this.sound('swish',p.weapon.speed*.94);
+    }
+    const [start,end]=ac.window;
+    // A 180° pivot can bring the blade into the nominal time window
+    // while it is still travelling round the old shoulder. Do not sweep
+    // through a target behind that shoulder. The full spin is intentional.
+    if(!cut.turn&&!ac.open){
+      const x=outer[0]-p.x,y=outer[1]-p.y;
+      if(t<start-.032||cos(ac.dir)*x+sin(ac.dir)*y<-.445*hypot(x,y)){
+        ac.prev=null;return;
+      }
+      ac.open=true;
+    }
+    const sample={guard,tip,outer,from};
+    if(cut.brace&&!ac.land&&t>.549&&t<.71&&tip[2]<12){
+      ac.land=true;
+      this.fx.landing(tip[0],tip[1],ac.dir,p.weapon,this.land.river(tip[0],tip[1])>0);
+      this.sound('cloth',.74);
+    }
+    if(t>=start-.032&&t<end+(cut.twin?.028:.088)){
+      if(!ac.trail){
+        ac.trail={path:[],age:0,life:(cut.turn?.186:cut.twin?.203:cut.brace?.179:cut.low?.111:cut.thrust?.146:.135)/Math.pow(ac.rate,.65),
+          w:p.weapon,cut,pass:ac.pass,window:ac.window};
+        this.fx.trails.push(ac.trail);
+      }
+      if(cut.twin&&!ac.trail.notch&&t>(ac.pass?.655:.25)){
+        // Both diagonal dry-brush strokes are centred on the two actual
+        // passes through the target, not on a static screen position.
+        const point=blend(guard,outer,.58);
+        ac.trail.notch={point,at:ac.trail.age,a:ac.dir};
+        if(ac.pass)ac.trail.first=ac.firstMark;
+        else ac.firstMark=ac.trail.notch;
+      }
+      const path=ac.trail.path;
+      path.push({...sample,time:ac.trail.age-offset,t});
+      if(offset===0 && t>start && t<end && this.fx.particles.length<375 && Math.random()<.62){
+        const j=blend(tip,outer,Math.random());
+        this.fx.particle('spark',...j,cos(p.pose.c.sword)*148,sin(p.pose.c.sword)*148,rand(-21,58),46,
+          Math.random()<.5?p.weapon.edge:'#fffcdb',rand(.65,1.65),rand(.098,.2));
+      }
+    }
+    if(t>=start&&t<=end){
+      const prev=ac.prev||sample;
+      const slices=Math.ceil(hypot(outer[0]-prev.outer[0],outer[1]-prev.outer[1])/12)||1;
+      const range=p.weapon.length+165;
+      const candidates=[...this.foes,...this.land.animals,...this.land.near(p.x,p.y,range)];
+      for(const e of candidates){
+        if(e.dead||ac.hit.has(e)||abs(e.x-p.x)>range+e.r||abs(e.y-p.y)>range+e.r)continue;
+        for(let j=1;j<=slices;j++){
+          const u=j/slices,ax=mix(prev.from[0],from[0],u),ay=mix(prev.from[1],from[1],u);
+          const bx=mix(prev.outer[0],outer[0],u),by=mix(prev.outer[1],outer[1],u);
+          const s=segmentT(e.x,e.y,ax,ay,bx,by),tx=mix(ax,bx,s),ty=mix(ay,by,s);
+          const tolerance=e.r+(cut.thrust?19:cut.turn?16:11);
+          if((e.x-tx)**2+(e.y-ty)**2>tolerance*tolerance)continue;
+          ac.hit.add(e);
+          const a=toward(p,e);
+          // A strike is attributed to the nearest point on the target's footprint,
+          // with projected height clamped to its material, not the whole sprite.
+          const z=e.kind==='pit'?4:e.mat==='leaf'?min(15,e.h*.52):
+            e.mat==='shade'?e.r+9:clamp(mix(guard[2],tip[2],s),7,min(71,e.h*.7));
+          const hit=[e.x-cos(a)*e.r*.56,e.y-sin(a)*e.r*.56,z];
+          this.hit(e,a,hit,ac);
+          break;
+        }
+      }
+    }
+    ac.prev=sample;
+  }
+  hit(e,a,pt,ac){
+    const p=this.p,c=ac.cut;
+    const strong=!!(c.thrust||c.turn||c.strong),leaf=e.mat==='leaf';
+    const growth=this.run.stats;
+    const critical=e.mat==='shade'&&Math.random()*100<growth.crit;
+    const dmg=p.weapon.power*c.damage*growth.power/100*(critical?1.75:1);
+    const stone=e.mat==='rock'||e.mat==='earth',wood=e.mat==='tree';
+    e.hp=max(0,e.hp-dmg);e.dead=e.hp<=0;
+    e.hitA=a;e.flash=leaf?.074:.109;e.stun=leaf?.015:c.hitstop+.037;
+    e.tilt=strong?1.32:1;
+    if(e.dead){
+      e.fall=e.deathTime=e.mat==='tree'?.435:e.mat==='rock'?.309:leaf?.133:.222;
+    }
+    if(e.mat==='shade'||e.animal){
+      const force=c.kick*(e.elite?.52-.39*e.resolve:1);
+      if(e.elite&&!e.dead)e.stun*=1-.89*e.resolve;
+      e.kx=cos(a)*force;e.ky=sin(a)*force;
+      if(e.animal)e.flee=.81;
+      else {
+        e.hurt=.12;this.lastCombat=this.time;
+        e.hitAt=this.time;e.crush=(e.elite?.168:.265)*(strong?1.12:1)*(critical?1.24:1);
+        e.elastic=e.elite?.241:.196;
+        e.finish=c.turn?'turn':c.thrust?'pierce':c.lift?'lift':'split';
+        if(e.dead){
+          e.deathTime=e.fall=e.finish==='lift'?.339:e.finish==='turn'?.302:.261;
+          if(e.finish==='turn'){
+            e.kx=cos(a-.91)*force*.82;e.ky=sin(a-.91)*force*.82;
+          }
+        }
+        if(primed(e))e.stun=e.kx=e.ky=0;
+        if(!e.elite)e.state='chase';
+        if(e.dead||!e.elite)e.move=null;
+        if(e.dead){
+          this.stats.killed++;this.waves.killed(this,e);
+          this.grant(e);
+          if(++this.killsToHeal>=healInterval(this.run.level,this.age)){
+            this.killsToHeal=0;
+            this.heal(20);
+          }
+        }
+      }
+    }
+    if(e.mat!=='shade'){
+      this.land.mark(e);this.editRev++;
+      if(e.dead){if(leaf)this.stats.cut++;else this.stats.broken++}
+    }
+    this.changed.add(e);
+    this.stats.hits++;
+    this.fx.impact(e,p,pt,a,strong,e.dead);
+    if(!leaf&&!ac.confirmed){
+      p.freeze=c.hitstop*(stone?1.28:wood?1.12:e.elite?1.16:1)*(this.fx.reduced?.7:1)/Math.pow(ac.rate,.46);
+      if(ac.rate>1)this.fx.shake/=Math.sqrt(ac.rate);
+      ac.confirmed=true;
+      this.sound(e.mat==='rock'||e.mat==='earth'?'stone':e.mat==='tree'?'wood':e.dead?'shatter':'hit',strong?.88:1);
+    }else if(leaf&&!ac.rustle){this.sound('grass');ac.rustle=true}
+    if((stone||wood)&&!ac.contact){
+      ac.contact={at:p.clock,amount:(stone?1:.62)*(this.fx.reduced?.48:1),a};
+      if(stone||e.dead)this.sound(stone?'clink':'crack',strong?.88:1);
+    }
+    if(e.mat==='shade')this.feedback.strike(this,e,pt,a,ac,dmg,critical);
+    if(e.dead&&e.elite)this.sound('gong');
+  }
+  wound(e,multiple=1){
+    const p=this.p;if(p.down>0)return;
+    if(p.immune>0){
+      if(p.action?.kind==='roll'||p.action?.kind==='dash'){
+        this.stats.blocked++;
+        if(!p.action.parried){
+          p.action.parried=true;
+          this.fx.flash(p.x,p.y,36,43,p.a,'#ffc561',.14);
+          this.fx.ring(p.x,p.y,2,72,'#fffad9',.27);
+          this.sound('swap',1.18);
+        }
+      }
+      return;
+    }
+    const a=toward(e,p);
+    p.kx=cos(a)*243;p.ky=sin(a)*243;
+    p.recoilA=a;p.recoil=1;p.immune=1.06;p.wound=.215;p.heal=0;
+    const damage=min(p.hp,20*(e.strength||1)*multiple*100/(100+this.run.stats.armor),p.maxHP*.48);
+    p.hp=max(0,p.hp-damage);this.feedback.hero(this,'pain',damage);
+    this.stats.hurt++;this.lastCombat=this.time;
+    this.fx.shakeAt(a,4.9);
+    this.fx.flash(p.x,p.y,48,61,a,'#ff4230',.15);
+    this.hurtFlash=.33;this.sound('hurt');
+    if(p.hp<=0){
+      p.down=1.18;p.action=null;p.formHistory.length=0;p.formIndex=0;p.freeze=0;p.vx=p.vy=0;
+      this.stats.downs++;
+      this.run=new Journey();this.age=0;this.killsToHeal=0;this.seq=0;this.lights=[];
+      this.deathNotice=3.2;this.feedback.focus=null;
+      p.maxHP=100;p.queued=p.special=p.wait=p.dodgeBuffer=0;p.swap=null;
+      this.foes.length=0;this.spawnIn=.35;this.waves.reset();
+      for(let i=0;i<48;i++){
+        const a=rand(0,TAU),v=rand(64,242);
+        this.fx.particle(i%2?'leaf':'ink',p.x,p.y,36,v*cos(a),v*sin(a),rand(88,290),609,
+          i%4?'#0d2021':'#d32617',rand(2,7),rand(.42,1.02));
+      }
+      this.fx.stain(p.x,p.y,49,'#152527',1.25);
+    }
+  }
+  rebirth(dt){
+    const p=this.p;
+    p.down=max(0,p.down-dt);
+    if(!p.down){
+      p.hp=p.maxHP;p.immune=2.4;p.kx=p.ky=0;p.silk=null;p.run=0;
+      p.pose=poseAt(p);cloth(p,STEP);
+      this.fx.ring(p.x,p.y,2,292,'#fffbe6',.48);this.sound('gong');
+      this.started=false;this.spawnIn=.25;
+    }
+  }
+}

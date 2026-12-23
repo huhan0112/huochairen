@@ -1,0 +1,259 @@
+import {RANKS,GIFTS,preview,need} from './growth.js';
+import {PI,TAU,cos,sin,max,min,clamp,frac,ease,mix,hypot,DEPTH} from './math.js';
+import {glow,gleam,oval,line,poly,offscreen,spear} from './paint.js';
+import crystal from '../art/shards.png';
+
+const brush='"Scroll Brush","KaiTi",serif',book='"Songti SC",SimSun,serif',numbers='Georgia,"Microsoft YaHei",sans-serif';
+const pearl='#fff5d9',gold='#f7ce87',pale='#cbded6';
+function text(c,t,x,y,size,col=pearl,font=book,weight=500){
+  c.textAlign='center';c.textBaseline='middle';c.font=weight+' '+size+'px '+font;
+  c.fillStyle=col;c.fillText(t,x,y);
+}
+function diamond(c,x,y,r,color){
+  poly(c,[[x,y-r],[x+r*.68,y],[x,y+r],[x-r*.68,y]],color);
+}
+function ornament(c,x,y,r,col=gold){
+  for(const s of [-1,1]){
+    const x1=x+s*r;
+    spear(c,x1,y,x1+105*s,y,1.1,col);
+    diamond(c,x1-s*8,y,5,col);
+    diamond(c,x1+s*7,y,3,col);
+  }
+}
+export async function loadShards(){
+  const img=new Image();img.src=crystal;await img.decode();
+  return GIFTS.map((_,i)=>{
+    const x=[300,763,1234,296,765][i],y=i<3?0:512;
+    const part=offscreen(348,512),p=part.getContext('2d');
+    p.drawImage(img,x-174,y,348,512,0,0,348,512);
+    return part;
+  });
+}
+// Keeps combat imagery immutable while the ceremony uses a separate clock.
+export class Ceremony{
+  constructor(renderer,shards){
+    this.r=renderer;this.shards=shards;
+    this.g=renderer.game;this.cards=this.g.run.choices.slice();
+    this.level=this.g.run.level;this.stats=this.g.run.stats;
+    this.fast=this.g.fx.reduced;
+    this.time=0;this.out=0;this.choice=-1;this.hover=-1;this.hot=[0,0,0];
+    this.capture();
+  }
+  capture(){
+    const r=this.r,c=r.c,g=this.g;
+    r.draw();
+    const w=this.w=c.canvas.width,h=this.h=c.canvas.height;
+    this.scale=min(w/1110,h/704);
+    this.col=clamp(w/this.scale*.25,295,346);
+    this.origin=[(g.p.x-g.cam.x)*r.scale*r.ratio/this.scale,((g.p.y-g.cam.y)*DEPTH-43)*r.scale*r.ratio/this.scale];
+    this.frame=offscreen(w,h);
+    this.frame.getContext('2d').drawImage(c.canvas,0,0);
+    this.shade=offscreen(w,h);
+    const d=this.shade.getContext('2d');
+    d.fillStyle='#122325';d.fillRect(0,0,w,h);
+    d.filter='blur('+Math.ceil(this.scale*4)+'px) saturate(.68)';
+    d.drawImage(c.canvas,-16,-16,w+32,h+32);
+    d.filter='none';
+    const tint=d.createRadialGradient(w*.5,h*.46,0,w*.5,h*.46,hypot(w,h)*.54);
+    tint.addColorStop(0,'#092222d6');tint.addColorStop(.63,'#061c20d2');tint.addColorStop(1,'#07161beb');
+    d.fillStyle=tint;d.fillRect(0,0,w,h);
+  }
+  at(x,y){
+    const dx=(x/innerWidth-.5)*this.w/this.scale,dy=(y/innerHeight-.5)*this.h/this.scale;
+    const k=Math.round(dx/this.col);
+    return Math.abs(k)<=1&&Math.abs(dx-k*this.col)<this.col*.467&&dy>-174&&dy<268?k+1:-1;
+  }
+  ready(){return this.choice<0&&this.time>=(this.fast?.16:.56)}
+  choose(i){
+    if(!this.ready()||!this.cards[i])return false;
+    this.choice=i;this.out=0;
+    const [k,r]=this.cards[i];
+    this.g.take(i);
+    this.g.sound('take',.93+.082*r);
+    const p=this.g.p,col=GIFTS[k].hue;
+    this.g.fx.ring(p.x,p.y,8,124,col,.36);
+    this.g.fx.flash(p.x,p.y,48,42,p.a,col,.14);
+    return true;
+  }
+  update(dt){
+    this.time+=dt;
+    for(let i=0;i<3;i++)this.hot[i]=mix(this.hot[i],this.hover===i?1:0,1-Math.exp(-15*dt));
+    if(this.choice<0)return false;
+    this.out+=dt;
+    return this.out>=(this.fast?.13:.36);
+  }
+  draw(){
+    const c=this.r.c,t=this.time,w=this.w,h=this.h;
+    const q=this.choice<0?0:clamp(this.out/(this.fast?.13:.36));
+    const fade=ease(t,this.fast?0:.14,this.fast?.14:.47)*(1-ease(q,.16,.96));
+    c.save();c.resetTransform();
+    if(fade<1)c.drawImage(this.frame,0,0);
+    if(fade>0){c.globalAlpha=fade;c.drawImage(this.shade,0,0);c.globalAlpha=1}
+    c.translate(w/2,h/2);c.scale(this.scale,this.scale);
+    const [ox,oy]=this.origin;
+    if(!this.fast&&t<.68){
+      const a=clamp(t/.68);
+      c.save();c.translate(ox,oy);c.globalAlpha=1-ease(a,.35,1);
+      for(let i=0;i<34;i++){
+        const u=TAU*i/34+1.8*a,r=(120+i%4*26)*(1-ease(a,0,.43));
+        gleam(c,r*cos(u),r*.76*sin(u),4+(i%3)*2,u,gold);
+      }
+      const size=ease(a,.21,1)*490;
+      c.strokeStyle='#ffe6a5';c.lineWidth=2.3;
+      for(const d of [0,11,53]){
+        c.beginPath();c.ellipse(0,36,size+d,(size+d)*.54,0,0,TAU);c.stroke();
+      }
+      glow(c,0,0,175,gold,.76*sin(a*PI));
+      gleam(c,0,0,128*sin(a*PI),.08,gold);c.restore();
+    }
+    if(fade>.001){
+      c.save();c.globalAlpha=fade;
+      const offset=this.fast?0:16*(1-fade);
+      text(c,'破 境',0,-263+offset,73,pearl,brush);
+      ornament(c,0,-263+offset,106);
+      text(c,'第 '+this.level+' 级   ·   选择一枚碎片',0,-202+offset,20,gold,book,600);
+      text(c,'按 1 / 2 / 3 或点击选择     ·     战斗已暂停',0,307,16,'#c4d3cd',numbers);
+      c.restore();
+    }
+    for(let i=0;i<3;i++)this.card(c,i,fade,q);
+    if(q>.08&&!this.fast){
+      const k=this.cards[this.choice][0],x=(this.choice-1)*this.col;
+      const col=GIFTS[k].hue;
+      for(let i=0;i<50;i++){
+        const t0=clamp((q-.08-i%6*.026)/.758),f=ease(t0),angle=i*2.4;
+        const d=(27+(i*13%90))*sin(t0*PI);
+        const px=mix(x,ox,f)+cos(angle)*d,py=mix(-50,oy,f)+sin(angle)*d-75*sin(f*PI);
+        c.globalAlpha=sin(t0*PI);
+        gleam(c,px,py,3+i%7,angle,col);
+      }
+      c.globalAlpha=1;glow(c,ox,oy,139,col,sin(ease(q,.4,1)*PI));
+    }
+    c.restore();
+  }
+  card(c,i,fade,q){
+    const [kind,tier]=this.cards[i],rank=RANKS[tier],gift=GIFTS[kind];
+    const t=this.time,hot=this.hot[i],selected=this.choice===i,col=rank.hue;
+    const f=this.fast?fade:ease(t,.22+i*.065,.64+i*.065);
+    if(f<=0)return;
+    const alpha=selected?1-ease(q,.02,.42):1-ease(q,0,.63);
+    const x=(i-1)*this.col;
+    const flow=this.fast?0:sin(t*1.93+i*1.7);
+    const opacity=this.choice<0&&this.hover>=0&&this.hover!==i?.79:1;
+    c.save();
+    c.globalAlpha=f*opacity*alpha;
+    c.translate(x,0);
+    glow(c,0,34,190,gift.hue,.064+.09*hot,1.64);
+    if(fade>.001){
+      c.save();c.globalAlpha*=fade;
+      if(i<2){
+        const x=this.col*.5;
+        spear(c,x,47,x,-133,1,'#dec28868');spear(c,x,47,x,236,1,'#dec28868');
+        diamond(c,x,47,6,'#dec288ad');
+      }
+      const desc=preview(this.stats,this.cards[i]);
+      text(c,gift.name,0,93,43,pearl,brush);
+      text(c,rank.name,0,134,18,col,book,600);
+      for(let j=0;j<=tier;j++){
+        diamond(c,-33-j*9,133,4,col);diamond(c,33+j*9,133,4,col);
+      }
+      text(c,desc[0],0,178,24,gift.hue,numbers,600);
+      text(c,desc[1],0,209,17,'#e5e8db',numbers);
+      c.translate(0,254);
+      c.beginPath();c.moveTo(0,-20);c.lineTo(20,0);c.lineTo(0,20);c.lineTo(-20,0);c.closePath();
+      c.fillStyle=hot>.5?col:'#102b2b82';c.fill();c.lineWidth=1.3;c.strokeStyle=col;c.stroke();
+      text(c,String(i+1),0,1,19,hot>.5?'#0d2b2b':pearl,numbers,600);
+      c.restore();
+    }
+    const fly=this.fast?0:1-f;
+    c.translate(-x*fly,-55+fly*90+flow*5-hot*9-(selected?0:18*q));
+    const z=(.23+.77*f)*(1+.115*hot)*(selected?1+.48*q:1-.5*q);
+    c.scale(z,z);
+    c.rotate(fly*(i-1)*.66);
+    glow(c,0,0,150,gift.hue,.26+.1*hot+.034*tier);
+    glow(c,0,90,97,col,.26,.135);
+    c.save();
+    const angle=this.fast?0:t*.18;
+    c.rotate(angle);
+    for(let n=0;n<2;n++){
+      c.beginPath();
+      c.arc(0,0,92+5*n,n*PI+.11,n*PI+2.69);
+      c.strokeStyle=col+(hot>.2?'ad':'6a');c.lineWidth=n?1.2:.9;c.stroke();
+      for(const s of [0,PI]){
+        c.save();c.rotate(s+n*1.2);
+        diamond(c,0,93+5*n,n?2.7:4.5,col);c.restore();
+      }
+    }
+    c.restore();
+    const n=this.fast?4:14+tier*8;
+    for(let j=0;j<n;j++){
+      const a=j*2.4+angle*(1+j%3);
+      const y=frac((this.fast?0:t*.26)+j*.438);
+      const r=66+(j*37)%58;
+      c.save();c.globalAlpha*=sin(y*PI)*.84;
+      const px=cos(a)*r,py=117-230*y;
+      if(j%6===0)gleam(c,px,py,4+j%5,a,col);
+      else oval(c,px,py,1.18,1.76,j%3?col:gift.hue,a);
+      c.restore();
+    }
+    c.scale(1-.73*sin(fly*PI),1);
+    c.imageSmoothingQuality='high';
+    c.drawImage(this.shards[kind],-60,-88,120,176);
+    const glint=(this.fast?.35:Math.pow(max(0,sin(t*2.86+i)),6));
+    gleam(c,19,-67,5+glint*17,.12,col);
+    c.restore();
+  }
+}
+export function motes(c,g){
+  const p=g.p;
+  c.save();
+  for(const e of g.lights){
+    const t=clamp((g.time-e.at)/.42),f=ease(t,.2,1);
+    const sway=sin(t*PI),k=e.size;
+    const x=mix(e.x,p.x,f)+cos(e.angle)*sway*36;
+    const y=mix(e.y*DEPTH-24,p.y*DEPTH-42,f)+sin(e.angle)*sway*28-sway*28;
+    const col=k>2?'#ffc255':'#78fff1';
+    c.globalAlpha=g.fx.reduced?.55:.95;
+    glow(c,x,y,11*k,col,.82);
+    oval(c,x,y,1.7*k,1.7*k,'#fffada');
+    if(!g.fx.reduced)spear(c,x,y,x+(e.x-x)*.095,y+(e.y*DEPTH-24-y)*.105,1.13*k,col);
+  }
+  c.restore();
+}
+export function progress(c,g,pause=false){
+  const w=c.canvas.width,h=c.canvas.height,s=min(w/860,h/620);
+  const extent=min(w/s*.235,308);
+  const level=g.run.level,ceiling=need(level),amount=ceiling?g.run.xp/ceiling:1;
+  const a=clamp(1-(g.time-g.lastEarn)/.56);
+  c.save();c.resetTransform();c.translate(w/2,h-24*s);c.scale(s,s);
+  glow(c,0,0,extent+138,'#152f2d',.54,.115);
+  const start=-extent+54,end=extent-67;
+  const total=ceiling?g.run.xp+' / '+ceiling:'满级';
+  const lx=-extent+14,rx=extent-9;
+  glow(c,lx,0,59,'#0e2827',.68,.38);glow(c,rx,0,80,'#0e2827',.69,.29);
+  c.shadowColor='#102320';c.shadowBlur=3*s;
+  text(c,level+' 级',lx,0,16,pearl,numbers,700);
+  text(c,total,rx,0,14,pearl,numbers,600);
+  line(c,[[start,0],[end,0]],'#17342fe3',6);
+  c.shadowBlur=0;
+  line(c,[[start,0],[end,0]],'#5e8477',2.8);
+  const fill=mix(start,end,clamp(amount));
+  if(fill>start)line(c,[[start,0],[fill,0]],'#ffdb87',3.5);
+  diamond(c,start-4,0,4,gold);diamond(c,end+4,0,4,gold);
+  if(a>0&&!g.fx.reduced)glow(c,fill,0,25,'#ffe793',a,.6);
+  diamond(c,fill,0,5,pearl);
+  if(g.deathNotice>0){
+    c.globalAlpha=clamp(g.deathNotice/.48);
+    c.shadowBlur=5*s;
+    glow(c,0,-103,236,'#102827',.85,.24);
+    text(c,'墨散重生  ·  回到 1 级',0,-103,26,pearl,brush);
+  }
+  if(pause){
+    c.resetTransform();c.globalAlpha=1;c.fillStyle='#081e22a8';c.fillRect(0,0,w,h);
+    c.translate(w/2,h/2);c.scale(s,s);
+    text(c,'暂 停',0,-26,58,pearl,brush);
+    text(c,'P 继续战斗     ·     Esc 保存并返回画卷',0,36,18,gold,numbers);
+    text(c,'N 伤害数字     ·     V 减弱特效     ·     M 声音',0,69,15,pearl,numbers);
+    text(c,'死亡将清空等级、经验与碎片，保留剑和地图',0,108,15,gold,numbers);
+  }
+  c.restore();
+}

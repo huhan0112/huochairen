@@ -1,0 +1,147 @@
+import {DEPTH,clamp,max,min,cos,sin,abs,PI,TAU,ease} from './math.js';
+import {glow,oval,offscreen} from './paint.js';
+import {Paper} from './ground.js';
+import {floaters,inkPortrait,inkEdge} from './ink-impact.js';
+import {motes} from './attune.js';
+import {drawHero,heroShadow} from './swordsman.js';
+import {culled,propShadow,warning,prop,spirit,animal,contactMasks} from './entities.js';
+import {tell} from './danger-art.js';
+import {groundFx,frontFx,slash,flashLayer} from './draw-fx.js';
+
+export function viewport(){
+  const W=innerWidth||1280,H=innerHeight||720;
+  const factor=min(W/1120,H/649);
+  return {W,H,baseScale:max(factor,min(W/784,H/649),W/2080,H/1390)};
+}
+export class Renderer{
+  constructor(c,art,g,paper){
+    this.c=c;this.art=art;this.game=g;
+    this.ground=paper?.land.seed===g.land.seed?paper:new Paper(art,c,g.land);
+    this.ground.land=g.land;
+    this.inkEdge=inkEdge();
+    this.zoom=this.goalZoom=1;this.prevTime=0;
+    this.resize();
+  }
+  resize(){
+    const c=this.c,g=this.game;
+    const {W,H,baseScale}=viewport();
+    const dpr=min(devicePixelRatio||1,2,Math.sqrt(3456000/(W*H)));
+    this.baseScale=baseScale;
+    const s=this.baseScale*this.zoom;
+    c.canvas.width=Math.round(W*dpr);c.canvas.height=Math.round(H*dpr);
+    this.w=W/s;this.h=H/s;this.scale=s;this.ratio=dpr;
+    g.cam.halfW=this.w*.5;g.cam.halfH=this.h*.5/DEPTH;
+    c.imageSmoothingEnabled=true;c.imageSmoothingQuality='low';
+    const w=c.canvas.width,h=c.canvas.height;
+    // These smooth washes only change on resize. Bake to modest CPU
+    // textures once instead of compiling full-frame gradient shaders mid-run.
+    const ratio=min(1,1152/max(w,h));
+    const plate=()=>offscreen(w*ratio,h*ratio);
+    this.film=plate();this.hurt=plate();
+    const b=this.film.getContext('2d',{willReadFrequently:true});
+    const red=this.hurt.getContext('2d',{willReadFrequently:true});
+    for(const d of [b,red])d.scale(this.film.width/w,this.film.height/h);
+    const corners=b.createRadialGradient(w*.47,h*.48,h*.26,w*.47,h*.48,Math.hypot(w,h)*.58);
+    corners.addColorStop(0,'#fffde300');corners.addColorStop(.56,'#48665805');
+    corners.addColorStop(1,'#213d3fc4');
+    const edge=red.createRadialGradient(w*.5,h*.5,h*.18,w*.5,h*.5,Math.hypot(w,h)*.53);
+    edge.addColorStop(0,'#f5331800');edge.addColorStop(.56,'#ef581c05');edge.addColorStop(1,'#af1816da');
+    red.fillStyle=edge;red.fillRect(0,0,w,h);
+    const light=b.createLinearGradient(0,h*.05,w*.83,h);
+    light.addColorStop(0,'#fff0b02b');light.addColorStop(.35,'#fff4a007');
+    light.addColorStop(.75,'#19393e04');light.addColorStop(1,'#21444e22');
+    b.fillStyle=light;b.fillRect(0,0,w,h);
+    b.fillStyle=corners;b.fillRect(0,0,w,h);
+  }
+  setZoom(delta){
+    this.goalZoom=clamp(this.goalZoom*Math.exp(-clamp(delta,-215,215)*.00114),.73,1.53);
+  }
+  draw(){
+    const c=this.c,g=this.game,art=this.art,p=g.p,cam=g.cam;
+    const W=c.canvas.width,H=c.canvas.height;
+    const t=g.time;
+    if(Math.abs(this.zoom-this.goalZoom)>.0001){
+      this.zoom+=(this.goalZoom-this.zoom)*(1-Math.exp(-15*min(.075,t-this.prevTime)));
+      this.scale=this.baseScale*this.zoom;
+      this.w=innerWidth/this.scale;this.h=innerHeight/this.scale;
+      cam.halfW=this.w*.5;cam.halfH=this.h*.5/DEPTH;
+    }
+    this.prevTime=t;
+    const view=g.feedback.focusView(g),unit=this.scale*this.ratio;
+    const s=unit*view.zoom;
+    const shake=g.fx.shake;
+    const shx=cos(g.fx.shakeA)*shake*sin(t*152)+shake*.33*sin(t*231);
+    const shy=sin(g.fx.shakeA)*shake*cos(t*167)+shake*.35*cos(t*213);
+    c.setTransform(s,0,0,s,W*.5-s*(cam.x+shx)-unit*view.dx,H*.5-s*(cam.y*DEPTH+shy)-unit*view.dy);
+    const matrix=c.getTransform();
+    c.inkWash=g.feedback.focus?.big&&!g.fx.reduced?ease(view.u,.83,.26):0;
+    this.ground.draw(c,g,this.w,this.h);
+    const props=[],queue=[],impacts=[];
+    for(const e of g.land.props){
+      if(culled(e)||abs(e.x-cam.x)>cam.halfW+e.w||abs(e.y-cam.y)>cam.halfH+e.h/DEPTH+15)continue;
+      props.push(e);if(!e.dead&&(!e.germ||g.time-e.germ>e.span*.81))this.ground.scatter(c,e);
+    }
+    for(const e of props)propShadow(c,e,g,art);
+    for(const e of props){
+      if(e.kind==='pit'||e.kind==='lotus')prop(c,e,g,art);else queue.push(e);
+    }
+    groundFx(c,g,art);
+    for(const e of g.land.animals)if(!culled(e)&&abs(e.x-cam.x)<cam.halfW+86&&abs(e.y-cam.y)<cam.halfH+118)queue.push(e);
+    for(const e of g.foes){
+      if(abs(e.x-cam.x)>cam.halfW+158||abs(e.y-cam.y)>cam.halfH+209)continue;
+      if(e.move)tell(c,e,g,false);
+      if(e.kind===0)warning(c,e,g);
+      queue.push(e);
+    }
+    if(!p.down)heroShadow(c,p);
+    this.ground.airPass(c,g,this.w,this.h,false);
+    queue.sort((a,b)=>a.y-b.y);
+    for(const e of queue){
+      if(e.animal)animal(c,e,g,art);
+      else if(e.mat==='shade')spirit(c,e,g,art,impacts);
+      else prop(c,e,g,art);
+    }
+    for(const e of g.foes)if(e.kind>0)warning(c,e,g);
+    let crowd=0;
+    for(const e of g.foes)if(!e.dead){
+      const d2=(e.x-p.x)**2+(e.y-p.y)**2;
+      crowd+=1-ease(d2,36**2,104**2);
+    }
+    if(crowd>.02&&!p.down){
+      const a=clamp(crowd*.31);
+      glow(c,p.x,p.y*DEPTH-36,53,'#ffedbc',a*.53,1.32);
+      glow(c,p.x+2,p.y*DEPTH-63,35,'#fff8da',a*.41);
+    }
+    c.inkWash=0;
+    for(const ghost of g.fx.ghosts){
+      c.globalAlpha=(ghost.life/ghost.max)**1.44*.33;
+      drawHero(c,ghost,ghost.weapon.color);
+    }
+    c.globalAlpha=1;
+    const portrait=g.feedback.focus?.big&&!g.fx.reduced;
+    if(portrait)c.globalAlpha=1-.75*view.strength;
+    for(const trail of g.fx.trails)slash(c,trail,g);
+    c.globalAlpha=1;
+    flashLayer(c,g);
+    if(impacts.length&&!portrait)contactMasks(c,g,art,impacts);
+    motes(c,g);
+    inkPortrait(this,matrix,view);
+    for(const e of g.foes)if(e.move)tell(c,e,g,true);
+    drawHero(c,p);
+    frontFx(c,g);
+    this.ground.airPass(c,g,this.w,this.h,true);
+    c.resetTransform();
+    c.drawImage(this.film,0,0,W,H);
+    if(g.hurtFlash>0||p.hp<=p.maxHP*.4){
+      const health=p.hp/p.maxHP,pulse=g.fx.reduced?0:g.feedback.pulse/.45;
+      const danger=p.down?0:health<=.1?.31:health<=.2?.19:health<=.4?.072:0;
+      c.globalAlpha=clamp(g.hurtFlash*(g.fx.reduced?1.3:2.4)+danger*(1+.71*pulse));
+      c.drawImage(this.hurt,0,0,W,H);c.globalAlpha=1;
+    }
+    // Very short warm exposure compensation in addition to the local flares.
+    if(g.fx.light>.025&&!g.fx.reduced){
+      c.globalAlpha=.047*g.fx.light;c.fillStyle='#fff4bc';c.fillRect(0,0,W,H);c.globalAlpha=1;
+    }
+    c.setTransform(matrix);floaters(c,g,view);c.resetTransform();
+  }
+}

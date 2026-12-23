@@ -1,0 +1,122 @@
+{
+  "origin": "Inkbound III · balanced / Jade",
+  "stats": {
+    "10": {
+      "time": 592.2,
+      "life": 122.5,
+      "power": 155,
+      "crit": 5,
+      "speed": 112,
+      "armor": 42,
+      "overflow": 0
+    },
+    "16": {
+      "time": 1207.85,
+      "life": 122.5,
+      "power": 190,
+      "crit": 11,
+      "speed": 127,
+      "armor": 42,
+      "overflow": 0
+    },
+    "20": {
+      "time": 1731.42,
+      "life": 145,
+      "power": 215,
+      "crit": 11,
+      "speed": 139,
+      "armor": 42,
+      "overflow": 0
+    },
+    "25": {
+      "time": 2574.81,
+      "life": 175,
+      "power": 225,
+      "crit": 21.5,
+      "speed": 139,
+      "armor": 54,
+      "overflow": 0
+    },
+    "30": {
+      "time": 3579.99,
+      "life": 197.5,
+      "power": 240,
+      "crit": 26,
+      "speed": 139,
+      "armor": 75,
+      "overflow": 0
+    },
+    "35": {
+      "time": 5094.29,
+      "life": 227.5,
+      "power": 270,
+      "crit": 29,
+      "speed": 145,
+      "armor": 84,
+      "overflow": 0
+    },
+    "40": {
+      "time": 7202.42,
+      "life": 227.5,
+      "power": 270,
+      "crit": 33.5,
+      "speed": 166,
+      "armor": 102,
+      "overflow": 0
+    },
+    "50": {
+      "time": 12438.31,
+      "life": 227.5,
+      "power": 305,
+      "crit": 62,
+      "speed": 166,
+      "armor": 135,
+      "overflow": 0
+    },
+    "60": {
+      "time": 19374.86,
+      "life": 257.5,
+      "power": 335,
+      "crit": 80,
+      "speed": 205.5,
+      "armor": 144,
+      "overflow": 0
+    },
+    "70": {
+      "time": 27072.7,
+      "life": 257.5,
+      "power": 435,
+      "crit": 92,
+      "speed": 220.5,
+      "armor": 144,
+      "overflow": 0
+    },
+    "80": {
+      "time": 37739.02,
+      "life": 302.5,
+      "power": 496.083333,
+      "crit": 100,
+      "speed": 229.5,
+      "armor": 168,
+      "overflow": 5.5
+    },
+    "90": {
+      "time": 51248.01,
+      "life": 332.5,
+      "power": 577.833333,
+      "crit": 100,
+      "speed": 235.5,
+      "armor": 189,
+      "overflow": 19
+    },
+    "100": {
+      "time": 68549.83,
+      "life": 407.5,
+      "power": 610.083333,
+      "crit": 100,
+      "speed": 249,
+      "armor": 228,
+      "overflow": 23.5
+    }
+  }
+}

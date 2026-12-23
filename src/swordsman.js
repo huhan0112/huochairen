@@ -1,0 +1,217 @@
+import {mix,cos,sin,PI,TAU,abs,proj,hypot,atan2,clamp,DEPTH,HEIGHT,blend,sub} from './math.js';
+import {INK,DARK,RED,CREAM,line,oval,ink,poly,spear,glow,gleam} from './paint.js';
+
+import {drawOutfit} from './outfit.js';
+
+function tapered(c,a,b,widthA,widthB,color){
+  const dx=b[0]-a[0],dy=b[1]-a[1],r=hypot(dx,dy)||1;
+  const x=-dy/r,y=dx/r;
+  poly(c,[[a[0]+x*widthA,a[1]+y*widthA],[b[0]+x*widthB,b[1]+y*widthB],
+    [b[0]-x*widthB,b[1]-y*widthB],[a[0]-x*widthA,a[1]-y*widthA]],color);
+  oval(c,a[0],a[1],widthA,widthA,color);oval(c,b[0],b[1],widthB,widthB,color);
+}
+function limb(c,points,thick,near,ghost,leg){
+  const pts=points.map(proj);
+  const col=ghost||(near?'#10171e':'#25343b');
+  if(!ghost)line(c,pts,'#fff4d89e',thick+2.35);
+  tapered(c,pts[0],pts[1],thick*.57,thick*.42,col);
+  tapered(c,pts[1],pts[2],thick*.47,thick*.35,col);
+  if(leg){
+    tapered(c,pts[2],pts[3],thick*.45,thick*.303,col);
+    if(!ghost){
+      line(c,[proj(blend(points[1],points[2],.64)),proj(blend(points[1],points[2],.72))],
+        near?'#3f4a49':'#505b5c',thick*.82);
+      line(c,[pts[2],pts[3]],'#0c161b',thick*.56);
+    }
+  }else if(!ghost) {
+    const one=proj(blend(points[1],points[2],.69)),two=proj(blend(points[1],points[2],.83));
+    line(c,[one,two],'#aa7135',thick*.83);
+    oval(c,...pts[2],4.48,4.22,col);
+  }
+}
+function scarf(c,p,q){
+  const pts=p.silk.map(pt=>[pt[0]-p.x,(pt[1]-p.y)*DEPTH-pt[2]*HEIGHT]);
+  const segs=pts.length;
+  const strip=(lo,hi,col,tip=1)=>{
+    const side=s=>pts.map(([x,y],i)=>{
+      const prev=pts[Math.max(0,i-1)],next=pts[Math.min(segs-1,i+1)];
+      const dx=next[0]-prev[0],dy=next[1]-prev[1],length=hypot(dx,dy)||1;
+      const t=i/(segs-1);
+      const w=(1-.52*t)*(1+.18*cos(p.clock*11-t*12));
+      const flare=tip!==1?sin(t*7-p.clock*8)*t*8+t*9:0;
+      return [mix(pts[0][0],x,tip)-dy*s*w/length,mix(pts[0][1],y,tip)+dx*s*w/length+flare];
+    });
+    poly(c,[...side(lo),...side(hi).reverse()],col);
+  };
+  strip(-2.25,2.7,'#972016',.78);
+  strip(-5.32,5.32,'#9c2816');
+  const [tx,ty]=pts[pts.length-1],[px,py]=pts[pts.length-3];
+  spear(c,tx,ty,tx+(tx-px)*1.47,ty+(ty-py)*1.26,2.32,'#d82815');
+  const hp=p.hp/p.maxHP;
+  strip(-5.32,2.76,hp<=.2?'#6f2a2b':hp<=.4?'#ad3223':hp<=.6?'#c6301a':'#e33519');
+  strip(-5.2,-3.69,hp<=.2?'#d44534':'#ff6441');
+  strip(1.33,1.83,hp<=.4?'#d67352':'#ffad56');
+}
+function face(c,q,ghost,p){
+  const [x,y]=proj(q.head),f=q.c.face;
+  const r=13.4,rol=q.c.roll||0;
+  const cx=cos(f),cy=sin(f),up=cos(rol),side=sin(rol);
+  const dx=side*cx,dy=side*cy*DEPTH-up*HEIGHT;
+  if(!ghost){
+    oval(c,x,y,r+1.5,r+1.85,'#fff8dfd5');
+    const bx=x-cx*6+dx*13.9,by=y-cy*4+dy*13.9;
+    oval(c,bx,by,5.45,5.6,'#141d21');
+    const ux=x-cx*4+dx*11.5,uy=y-cy*2.8+dy*11.5;
+    line(c,[[ux-3.7,uy+.6],[ux+3.4,uy-1]],'#d78134',2.4);
+    spear(c,bx,by,bx-16,by-2.7*sin(p.clock*7)-4,1.4,'#1e2829');
+  }
+  oval(c,x,y,r,r+.25,ghost||'#0f181e');
+  if(ghost)return;
+  c.save();
+  c.beginPath();c.arc(x,y,r,0,TAU);c.clip();
+  c.beginPath();c.arc(x+.7,y+2,r-.5,3.11,5.24);c.strokeStyle='#4a6368';c.lineWidth=1.48;c.stroke();
+  c.beginPath();c.arc(x-2,y-1,r-.4,.23,1.31);c.strokeStyle='#070e14';c.lineWidth=1.6;c.stroke();
+  if(cy>-.64&&up>.24){
+    const blink=clamp(abs((p.clock+1.61)%4.65-2.325)*24,.09,1);
+    for(const i of [-1,1]){
+      if(cy<.48&&i*cx<0)continue;
+      const tx=x+cx*9-i*cy*4.37,ty=y+cy*3.71+i*cx*1.75+1.15;
+      oval(c,tx,ty,2.58,1.19*blink,'#fff6c5',-.19*i+.23*cx);
+    }
+  }
+  c.restore();
+}
+// All sword geometry is expressed in local grip space. It is the only layer
+// that knows how to draw profiles, so a new weapon never edits the arms.
+export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
+  const blade=pose.blade,project=view?.project||proj,scale=view?.scale||1;
+  const guard=project(blade.guard),tip=project(blade.tip);
+  const dx=tip[0]-guard[0],dy=tip[1]-guard[1],l=hypot(dx,dy)/scale,a=atan2(dy,dx);
+  const h=w.width*(view?.32:.5),g=w.guard*(view?.78:1),grip=w.grip*l/w.length,b=w.curve;
+  c.save();c.translate(...guard);c.rotate(a);c.scale(scale,scale);
+  if(ghost){line(c,[[-grip,0],[0,0],[l,0]],ghost,h*1.37);c.restore();return}
+  const thick=w.profile==='heavy',s=.8*l;
+  if(hot){
+    line(c,[[0,0],[s,-b],[l,0]],w.edge+'6b',h*4.9);
+    glow(c,l,0,22,w.edge,.72);
+  }
+  const body=[[0,-h],[l*.13,-h*(thick?1.35:1)],[s,-h*.7-b],[l,0],[s,h*.75-b],[l*.13,h*1.04],[0,h]];
+  line(c,[...body,body[0]],'#0c242b',view?.85:2.5);
+  poly(c,body,w.steel);
+  poly(c,[[0,.15],[l*.16,-.1],[s,-b],[l,0],[s,h*.78-b],[0,h]],w.spine);
+  line(c,[[2,-h*.73],[l*.13,-h*(thick?1.24:.9)],[s,-h*.63-b],[l,0]],'#fffde9',view?.51:1.42);
+  line(c,[[4,.1],[s,-b],[l,0]],hot?'#ffffff':w.edge,view?.52:1.18);
+  if(thick){
+    for(let j=0;j<4;j++)poly(c,[[9+j*6,-1.95],[11+j*6,0],[9+j*6,1.9],[7+j*6,0]],'#ffce6a');
+  }
+  line(c,[[-grip,0],[0,0]],'#162228',5.42);
+  line(c,[[-grip,0],[0,0]],w.hilt,3.48);
+  for(let j=-grip+2;j<-1;j+=3.7)line(c,[[j-1,-1.76],[j+1,1.76]],w.trim,1.03);
+  oval(c,-grip,0,2.7,3.3,w.trim);
+  poly(c,[[-3,-g*.88],[3,-g],[.87,-g*.31],[5,0],[.87,g*.31],[3,g],[-3,g*.88],[-1,0]],'#33291e');
+  poly(c,[[-2,-g*.85],[1.8,-g*.92],[0,0],[2.2,g*.92],[-2,g*.84],[-3,0]],w.trim);
+  oval(c,.5,0,3.55,3.55,w.trim);
+  oval(c,.7,0,1.9,1.9,w.color);
+  if(view){
+    for(const side of [-1,1]){
+      const rim=[[-.5,0],[-1.7,side*g*.53],[.85,side*g*.92],[2.7,side*g*.82],[2,side*g*.52]];
+      line(c,rim,'#21160f',2.62);line(c,rim,w.trim,1.47);
+      oval(c,1.65,side*g*.54,1.12,1.03,'#362719');oval(c,1.65,side*g*.54,.53,.57,w.trim);
+    }
+    oval(c,.5,0,2.43,2.43,'#322317');oval(c,.5,0,1.75,1.75,w.trim);
+    poly(c,[[-.7,0],[.5,-1.17],[1.7,0],[.5,1.17]],w.color);
+    oval(c,-grip,0,3,3,'#161512');oval(c,-grip,0,2.25,2.25,w.trim);oval(c,-grip-.3,0,.98,.98,w.hilt);
+  }
+  const wave=time*2.9;
+  const flash=(time%3.73)/.68;
+  if(flash<1)gleam(c,mix(4,l,flash),-b*flash-1,10*sin(flash*PI),-.21,w.edge);
+  if(hot)gleam(c,l,0,13+6*cos(time*41),.37,w.edge);
+  c.restore();
+  if(view){
+    // The large view resolves the hanging silk knot; it stays vertical as
+    // the wrist turns and trails slightly when the blade is lifted.
+    const h=scale*1.06,x=guard[0]-sin(a)*g*scale*.8,y=guard[1]+cos(a)*g*scale*.8;
+    c.save();c.translate(x,y);c.scale(h,h);c.rotate(.086*sin(wave)+view.sway);
+    line(c,[[0,0],[.15,9.4]],w.hilt,1.28);
+    line(c,[[0,.8],[.13,8.4]],w.edge,.55);
+    oval(c,0,9,1.67,2.07,w.hilt);oval(c,0,9,1.02,1.31,w.trim);
+    for(let i=-2;i<=2;i++){
+      const drift=1.6*sin(wave-1)+i*.94;
+      c.beginPath();c.moveTo(0,10.6);c.quadraticCurveTo(i*1.04,19.5,drift,25.3+.83*cos(i*2));
+      c.lineWidth=1.03;c.strokeStyle=i%2?w.steel:w.color;c.stroke();
+    }
+    c.restore();return;
+  }
+  const end=proj(blade.pommel),ay=sin(time*5.1);
+  const tail=[end[0]-6-5*sin(wave),end[1]+13+ay*2];
+  line(c,[end,[end[0]-2,end[1]+6],tail],w.tassel,1.47);
+  spear(c,tail[0]+1,tail[1]-3,tail[0]-4,tail[1]+4+ay,1.95,w.tassel);
+}
+export function heroShadow(c,p){
+  const q=p.pose;
+  const cast=pt=>[pt[0]+pt[2]*.51,pt[1]*DEPTH+pt[2]*.29];
+  c.save();c.translate(p.x,p.y*DEPTH);
+  c.globalAlpha=.34;
+  glow(c,0,2,39,'#1e403b',.74,.36);
+  c.globalAlpha=.115;
+  const col='#092f36';
+  for(const list of [q.L,q.R,q.left,q.right])line(c,list.map(cast),col,8);
+  line(c,[cast(q.hip),cast(q.head)],col,12);
+  oval(c,...cast(q.head),14,8,col,.23);
+  line(c,[cast(q.blade.guard),cast(q.blade.tip)],col,4);
+  c.globalAlpha=.54;
+  for(const leg of [q.L,q.R])if(leg[2][2]<13)glow(c,...proj([leg[2][0],leg[2][1],0]),11,'#263b31',.69,.4);
+  c.restore();
+}
+export function drawHero(c,p,ghost=null){
+  const q=p.pose;
+  c.save();c.translate(p.x,p.y*DEPTH);
+  if(!ghost&&p.down>0)c.globalAlpha=clamp((p.down-.93)*4.5);
+  if(!ghost&&p.wound>0){
+    glow(c,0,-43,63,'#ff4824',.64);
+  }
+  const legs=[q.L,q.R].sort((u,v)=>u[2][1]-v[2][1]);
+  const rightNear=q.right[0][1]>q.left[0][1];
+  const armNear=rightNear?q.right:q.left,armFar=rightNear?q.left:q.right;
+  const bladeBack=q.blade.tip[1]<-20&&q.blade.hand[1]<9;
+  const hot=!ghost&&p.action?.kind==='attack'&&p.action.swung&&p.action.t/p.action.dur<p.action.cut.active[1]+.082;
+  const sword=()=>drawSword(c,q,p.weapon,p.clock,ghost,hot);
+  if(bladeBack)sword();
+  if(!ghost)scarf(c,p,q);
+  limb(c,armFar,7,false,ghost,false);
+  limb(c,legs[0],8.5,false,ghost,true);
+  limb(c,legs[1],8.8,true,ghost,true);
+  const hip=proj(q.hip),neck=proj(q.neck),head=proj(q.head);
+  line(c,[hip,neck,head],ghost||INK,9);
+  tapered(c,hip,neck,5.4,7,ghost||'#101920');
+  if(!ghost){
+    const belt=proj(blend(q.hip,q.neck,.16));
+    c.save();c.translate(...belt);
+    c.rotate(atan2(neck[1]-hip[1],neck[0]-hip[0])+PI/2);
+    poly(c,[[-6.5,-2],[6.5,-1.62],[6.2,2.4],[-6.5,1.8]],'#782b22');
+    line(c,[[-5.6,-1.75],[5.9,-1.3]],'#e84a21',1.82);
+    c.restore();
+  }
+  limb(c,armNear,7.4,true,ghost,false);
+  if(!ghost){
+    const x=neck[0],y=neck[1];
+    oval(c,x,y,10.45,5.1,'#9f2318',-.19);
+    oval(c,x-1,y-1.9,10.35,4.3,'#eb3418',.115);
+    line(c,[[x-8,y-2],[x-3,y-2.1],[x+5,y-.7]],'#ff6b2b',1.27);
+  }
+  face(c,q,ghost,p);
+  if(!ghost)drawOutfit(c,p,q,proj,p.clock);
+  if(!bladeBack)sword();
+  if(!ghost){
+    const hand=proj(q.right[2]);
+    oval(c,...hand,4.3,4.48,INK);
+    if(p.wound>.109){
+      c.globalAlpha=.76;
+      for(const group of [q.L,q.R,q.left,q.right,[q.hip,q.neck]])line(c,group.map(proj),CREAM,6.8);
+      oval(c,...head,13,13,CREAM);
+    }else if(p.immune>.1&&!p.action){
+      glow(c,...neck,29,'#ff8e51',.21+.16*cos(p.clock*31));
+    }
+  }
+  c.restore();
+}

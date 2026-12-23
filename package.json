@@ -1,0 +1,23 @@
+{
+  "name": "inkbound-sword",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node build.mjs",
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "alea": "1.0.1",
+    "gl-matrix": "3.4.4",
+    "kontra": "10.0.2",
+    "perfect-freehand": "1.2.3",
+    "rbush": "4.0.1",
+    "simplex-noise": "4.0.3",
+    "zzfx": "1.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
