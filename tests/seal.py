@@ -44,6 +44,8 @@ with sync_playwright() as p:
     click('[data-roll="1000"]')
     assert ev('sealTest.state.book.total')==0
     assert ev("Array.from(document.querySelectorAll('.simTotals b'),el=>Number(el.innerText.replaceAll(',',''))).reduce((a,b)=>a+b,0)") ==1001
+    # Use exactly the same plates for the simulated book and the inventory.
+    assert ev("document.querySelectorAll('.icons ink-gear').length")==6
     shot('ledger')
     click('[data-reset-sim]')
     assert ev("document.querySelectorAll('.icons .empty').length")==6
@@ -110,7 +112,8 @@ with sync_playwright() as p:
     counts=ev('JSON.stringify(sealTest.state.book)')
     click('[data-try-item="0"]')
     assert scene()=='bag' and ev('sealTest.state.gear.every(q=>q===-1)')
-    entry=f"gear-{first['i']}-{first['q']}"
+    entry=first['id']
+    assert entry==f"{['gear','mask','mohist'][first['series']]}-{first['i']}-{first['q']}"
     selected=page.locator('.bagGrid [data-entry][aria-pressed=true]')
     expect(selected).to_have_attribute('data-entry',entry)
     assert page.locator('#room [data-slot]').count()==6
@@ -118,13 +121,21 @@ with sync_playwright() as p:
     assert page.locator('#room [data-keep-skin],#room [data-lift],#room [data-skin]').count()==0
     expect(page.locator('#fitting')).to_be_visible()
     expect(page.locator('#statsGrid')).to_be_visible()
-    key('r');key('c')
+    # Cycle to the actual family, then select the exact rewarded stack.
+    for _ in range(first['series']+1):
+        key('r')
+    click('[data-entry="'+entry+'"]')
+    expect(selected).to_have_attribute('data-entry',entry)
+    expect(selected.locator('ink-gear')).to_have_attribute('data-row',str(first['series']*4+first['q']))
+    expect(selected.locator('ink-gear')).to_have_attribute('data-part',str(first['i']))
+    expect(page.locator('#fitting h3')).to_have_text(first['name'])
     shot('reward-choice')
     assert ev('sealTest.state.gear.every(q=>q===-1)')
     assert ev('JSON.stringify(sealTest.state.book)')==counts
     click('[data-apply]')
     assert ev('sealTest.state.gear.filter(x=>x>=0).length')==1
     assert ev('sealTest.state.gear')[first['i']]==first['q']
+    assert ev('sealTest.state.series')[first['i']]==first['series']
     click('[data-filter=all]');click('[data-entry="'+entry+'"]')
     assert '卸下' in page.locator('[data-apply]').inner_text()
     click('[data-apply]')

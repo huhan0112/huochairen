@@ -15,10 +15,9 @@ function brush(c,color,x,y,...curves){
 // Portrait space is mirrored. The gaze settles slightly towards the lead hand.
 function gaze(c,q,t,reduced,covered){
   const peek=Math.max(0,Math.min(1,q.tip));
-  const dt=Math.abs((t+1.91)%5.23-4.06);
-  const open=reduced?1:1-.91*(1-ease(dt,.012,.087));
+  const open=reduced?1:.05+.95*q.blink;
   c.save();
-  c.translate(1.5+6.7*peek,covered?12.3-3.7*peek:4-4*peek);
+  c.translate(1.5+6.7*peek+q.glance*2.7,covered?12.3-3.7*peek:4-4*peek);
   c.rotate(-.102*peek+.019*q.breath);
   for(const side of [-1,1]){
     c.save();
@@ -119,7 +118,7 @@ function limb(c,chain,leg=false,bareFoot=true){
   line(c,[a,b],INK,leg?12.4:8.6);
   oval(c,...b,leg?9.35:8.55,leg?10.61:8.63,'#0c0c0c',.28);
   if(leg&&bareFoot){
-    c.save();c.translate(...d);
+    c.save();c.translate(d[0],636);
     const w=d[0]<820?31:44;
     brush(c,'#101011',-6,-12,[-11,-2,-19,12,-9,13],[5,14,w,17,w,11],
       [w,5,9,3,5,-7],[2,-10,-3,-11,-6,-12]);
@@ -128,15 +127,16 @@ function limb(c,chain,leg=false,bareFoot=true){
 }
 function fist(c,pos,right,q){
   const blade=right||q.twoHanded?q.blade:q.offBlade;
+  const grip=right?q.grip:q.supportGrip;
   c.save();c.translate(...xy(pos));
   if(!blade){
-    c.rotate(.18);oval(c,0,0,7.25,13.4,INK);oval(c,5,-2,4.3,7.5,INK,-.56);
+    c.rotate(.18+.045*q.breath);oval(c,0,0,7.25,13.4,INK);oval(c,5,-2,4.3,7.5,INK,-.56);
   }else{
     c.rotate(Math.atan2(-blade.dir[2],blade.dir[0]));
-    c.scale(1,right?1:-1);
-    oval(c,0,0,10.7,9.4,'#171916');
-    for(let i=-1;i<=1;i++)oval(c,i*5.2,-3,3.9,6.9,'#171916',.12);
-    oval(c,4.8,4.9,6.4,4.7,'#101513',.39);
+    c.scale(1.15-.055*grip,(right?1:-1)*(1.26-.12*grip));
+    oval(c,0,0,11.25,10.4,'#121314');
+    for(let i=-1;i<=1;i++)oval(c,i*(5.2-.3*grip),-3,3.9,6.9-.7*grip,'#171916',.12);
+    oval(c,4.8,4.9-.8*grip,6.4,4.7,'#101513',.39-.17*grip);
     line(c,[[-6,-6],[-4,-7],[-1,-6]],'#6a6654',1.3);
     line(c,[[1,-6],[3,-7],[5,-6]],'#5d5948',1.07);
     line(c,[[1,2],[5,1],[8,3]],'#5d5647',1.08);
@@ -146,11 +146,11 @@ function fist(c,pos,right,q){
 // Mirror only the off-hand's local steel and knot. Both blades point down
 // at rest, with matching outer cutting edges and separately moving wrists.
 function weapons(c,p,q,t){
-  const w=bladeLook(p.weapon,p.parts?.[5]??p.style),view={project:xy,scale:q.scale,sway:q.sway};
+  const w=bladeLook(p.weapon,p.parts?.[5]??p.style),view={project:xy,scale:q.scale,sway:q.sway,raised:q.raised};
   if(q.offBlade){
     c.save();c.scale(-1,1);
     drawSword(c,{blade:q.offBlade},w,t+.48,null,false,
-      {...view,project:v=>[-v[0],650-v[2]],sway:-q.sway});
+      {...view,project:v=>[-v[0],650-v[2]],sway:q.offSway});
     c.restore();
   }
   drawSword(c,q,w,t,null,false,view);
@@ -209,12 +209,12 @@ export class Portrait{
     c.restore();
     c.globalAlpha=1;
     for(const leg of [q.L,q.R]){
-      const [u,y]=xy(leg[2]),x=1672-u;
-      glow(c,x-10,y+12,84,'#130f0c',.66,.088);
+      const [u]=xy(leg[2]),x=1672-u;
+      glow(c,x-10,650,84,'#130f0c',.66,.088);
       for(let i=0;i<16;i++){
         const u=sin(77.357*i),v=cos(1.6*i);
         const drift=delta*3*sin(t*1.73+i*7.3);
-        spear(c,x+u*73+drift,y+13+v*4.3,x+u*103+drift,y+13+v*4.3,.51+(i%3)*.41,'#19131170');
+        spear(c,x+u*73+drift,650+v*4.3,x+u*103+drift,650+v*4.3,.51+(i%3)*.41,'#19131170');
       }
     }
     c.drawImage(this.canvas,0,0,s*842,s*698,420,0,842,698);

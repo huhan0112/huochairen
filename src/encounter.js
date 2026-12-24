@@ -31,12 +31,20 @@ export function canBlock(e){
 }
 export function covered(e,angle){return canBlock(e)&&Math.cos(angle+Math.PI-e.a)>=.57357644}
 export function defend(g,e,angle,cut){
-  if(!covered(e,angle))return false;
+  if(!covered(e,angle)){
+    if(canBlock(e)){
+      e.guardNote='绕侧';e.guardAt=g.time;
+      g.fx.flash(e.x,e.y,26,34,angle,'#aefff2',.12);
+    }
+    return false;
+  }
   const heavy=g.p.weapon.art==='weight'&&(cut.strong||cut.brace||cut.drop);
   const edge=Math.cos(angle+Math.PI-e.a)<.87;
   e.blockAt=g.time;
+  e.guardNote='盾挡';e.guardAt=g.time;
   if(heavy&&(edge||cut.brace||e.guardHits>=1)){
     e.open=1.14+(edge&&cut.brace&&g.p.action?.sample===2?.20:0);e.guardHits=0;e.move=null;e.state='recover';e.timer=.88;
+    e.guardNote='破盾';
     g.fx.flash(e.x,e.y,34,76,angle,'#ffbf54',.2);
   }else if(heavy)e.guardHits=(e.guardHits||0)+1;
   g.fx.flash(e.x-Math.cos(angle)*e.r,e.y-Math.sin(angle)*e.r,24,43,angle,'#ffdb8b',.15);

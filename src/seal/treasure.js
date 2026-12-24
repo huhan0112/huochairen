@@ -1,6 +1,8 @@
 import {glow,gleam,oval,poly,sprite,line} from '../paint.js';
 import {DEPTH,clamp,TAU,ease,mix} from '../math.js';
-import {qualities,slots} from './loot.js';
+import {qualities} from './loot.js';
+import {piece} from '../catalogue.js';
+import {drawDrop} from '../catalogue-icons.js';
 const {sin,cos,PI,abs,min}=Math;
 
 // Work in display units so a narrow screen can still show two legible names.
@@ -51,7 +53,7 @@ export function treasureFlight(view,items,u,reduced,atlas){
   const rise=ease(u,0,.23),alpha=ease(u,0,.095)*ease(u,1,.938);
   const cellW=atlas.naturalWidth/3,cellH=atlas.naturalHeight/2;
   c.save();c.setTransform(unit,0,0,unit,0,0);c.imageSmoothingQuality='high';
-  items.forEach(({i,q},j)=>{
+  items.forEach(({i,q,series=0},j)=>{
     const shade=qualities[q],{ink,light}=shade,split=j*step-span;
     const x=cx+split,y=cy+split*.12,angle=u*TAU*2.2+j*2.1;
     const flight=t=>ease(t,.49+.038*j,1);
@@ -82,13 +84,13 @@ export function treasureFlight(view,items,u,reduced,atlas){
         oval(c,dx,dy,1.4,1+sin(PI*v)*2.2,z%3?light:ink,a*.4);
       }
     }
-    c.drawImage(atlas,i%3*cellW,Math.floor(i/3)*cellH,cellW,cellH,-size/2,-size/2,size,size);
+    if(!drawDrop(c,series,q,i,size))c.drawImage(atlas,i%3*cellW,Math.floor(i/3)*cellH,cellW,cellH,-size/2,-size/2,size,size);
     gleam(c,size*.32,-size*.24,10+(reduced?0:sin(angle)*3),u*2,light);
     c.restore();
     // Wait for the fan-out, then fade names in place before the objects converge.
     if(u>.19&&u<.53){
       c.save();c.translate(x,y-62);c.globalAlpha=ease(u,.19,.245)*ease(u,.53,.46);
-      nameSeal(c,slots[i].name,shade);c.restore();
+      nameSeal(c,piece(series,q,i).name,shade);c.restore();
     }
   });
   c.restore();

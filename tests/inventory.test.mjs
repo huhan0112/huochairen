@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {piece} from '../src/catalogue.js';
 import {inventory,bagPage} from '../src/inventory.js';
 import {FieldKit} from '../src/field-kit.js';
 import {SWORDS} from '../src/weapons.js';
@@ -41,7 +42,7 @@ test('six-piece scroll keeps its gift, owned counts, equipped ranks and sword ac
   const weapons=bagPage(all,{filter:'weapon'}).items;
   assert.equal(weapons.length,4);
   assert.deepEqual(ids(weapons.filter(e=>e.worn)),['gear-5-1']);
-  assert.equal(weapons[0].name,'素铁剑');
+  assert.equal(weapons[0].name,piece(0,1,5).name);
   assert.deepEqual(kit.snapshot(),before);
   assert.deepEqual(inventory(new FieldKit(before)),all);
   kit.gear[5]=-1;kit.sword=2;

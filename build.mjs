@@ -23,7 +23,7 @@ const start='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'+
   // Let the browser load two silent PCM samples concurrently with the art.
   // Never play this clip. Web Audio still starts only on the user's gesture.
   '<body><audio hidden preload="auto" src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA"></audio>'+
-  '<canvas id="scroll" aria-label="画中行，WASD 移动，按住 J 自动挥剑，空格翻滚，Shift 冲刺，Tab 或 B 查看行囊与装备，G 寻枫，古枫旁按 F 触印"></canvas>';
+  '<canvas id="scroll" aria-label="画中行，WASD 移动，按住 J 自动挥剑，空格翻滚，Shift 冲刺，H 弹剑格挡，Tab 或 B 查看行囊与装备，G 寻枫，古枫旁按 F 触印"></canvas>';
 const notices=credits.join('\n\n').replaceAll('\r\n','\n');
 const end='\n<!--\nOpen source notices\n'+notices.replaceAll('--','- -')+'\n--></body></html>';
 const out=process.argv[2]||'dist/Inkbound.html';

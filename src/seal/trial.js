@@ -1,3 +1,4 @@
+import {piece} from '../catalogue.js';
 import {dressParts} from '../attire.js';
 import {mountIdle} from '../rig.js';
 // A single-room, opt-in encounter. Reuses the live combat step, poses, sword
@@ -9,7 +10,7 @@ import {SWORDS} from '../weapons.js';
 import {setLook} from '../drape.js';
 import {advanceFootfalls} from './footfalls.js';
 import {player} from '../equipment.js';
-import {dressed,empty,trials,settle} from './loot.js';
+import {plainSeries,schoolOf,dressed,empty,trials,settle} from './loot.js';
 
 import {SealWaves,tickHazards,RADIUS} from './duel.js';
 export {RADIUS};
@@ -32,16 +33,19 @@ class Clearing{
   }
 }
 export class SealTrial extends Game{
-  constructor(d=0,{gear=empty(),sound=()=>{},reduced=false,travel=null,style=0,sword=0}={}){
+  constructor(d=0,{gear=empty(),series=null,sound=()=>{},reduced=false,travel=null,style=0,sword=0}={}){
     super({seed:'red-maple',quiet:true,sound});
     this.tier=d;this.rule=trials[d];this.quiet=false;this.started=true;
     this.land=new Clearing();this.waves=new SealWaves(d);this.ring=RADIUS;
-    this.crack=null;this.attacks={};if(style&&!travel)this.p.style=style;else dressParts(this.p,gear);
+    this.series=(series??travel?.kit?.series??plainSeries()).slice();
+    this.crack=null;this.attacks={};if(style&&!travel)this.p.style=style;else dressParts(this.p,gear,this.series);
     // A challenge owns a detached Journey. A defeat can only reset this copy.
     this.run=travel?new Journey(travel.run):example(d);this.base=this.run.stats;this.gear=gear.slice();
     this.p.weapon=SWORDS[travel?.sword??sword]||SWORDS[0];
     this.steel=player([false,false,false,false,false,true],0).weapon;
-    if(gear[5]>=0)this.p.weapon=this.steel;
+    if(gear[5]>=0){
+      this.steel={...this.steel,name:piece(this.series[5],gear[5],5).name};this.p.weapon=this.steel;
+    }
     this.refreshGear();this.p.hp=this.p.maxHP;
     this.fx.reduced=reduced;
     // The first five slots drive the costume. The sword has its own socket.
@@ -53,6 +57,7 @@ export class SealTrial extends Game{
   refreshGear(){
     this.equipped=this.p.weapon===this.steel;
     const layout=this.gear.slice();if(!this.equipped)layout[5]=-1;
+    this.p.school=schoolOf(layout,this.series);
     this.run.stats=dressed(this.base,layout);this.p.maxHP=this.run.stats.life;
     this.p.hp=Math.min(this.p.hp,this.p.maxHP);
   }

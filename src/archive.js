@@ -83,7 +83,7 @@ function verifyWaves(w){
 }
 export function snapshot(g,world=pack(g.land.edits)){
   const p=g.p,kit=g.travel?.snapshot();
-  return {schema:kit?4:3,...(kit?{kit}:{}),updated:Date.now(),seed:g.land.seed,
+  return {schema:kit?5:3,...(kit?{kit}:{}),updated:Date.now(),seed:g.land.seed,
     forming:[...g.land.growing].filter(e=>e.hp<e.maxHp).map(e=>[e.id,Math.min(e.span,Math.max(0,g.time-e.germ))]),
     until:clocks(g.land),legacy:[...g.land.legacy],waves:g.waves.snapshot(),
     x:p.x,y:p.y,angle:p.a,hp:p.down?p.maxHP:p.hp,sword:g.travel?SWORDS[g.travel.sword].id:p.weapon.id,
@@ -91,7 +91,7 @@ export function snapshot(g,world=pack(g.land.edits)){
     kills:g.stats.killed,downs:g.stats.downs,heal:g.killsToHeal};
 }
 export function validate(data){
-  check((data?.schema===2||data?.schema===3||data?.schema===4)&&finite(data.updated,9e14)&&typeof data.seed==='string'&&data.seed.length>0&&data.seed.length<=128);
+  check((data?.schema===2||data?.schema===3||data?.schema===4||data?.schema===5)&&finite(data.updated,9e14)&&typeof data.seed==='string'&&data.seed.length>0&&data.seed.length<=128);
   if(data.schema>=3){
     check(Array.isArray(data.until)&&data.until.length<=150000);
     check(Array.isArray(data.legacy)&&data.legacy.length<=150000&&data.legacy.every(validTile));
@@ -110,9 +110,9 @@ export function validate(data){
     r.choices.every(validChoice)&&new Set(r.choices.map(a=>a[0])).size===3));
   const j=new Journey(r);
   let life=j.stats.life;
-  if(data.schema===4){
+  if(data.schema>=4){
     check(data.kit);
-    const kit=new FieldKit(data.kit);life=kit.attributes(j).life;
+    const kit=new FieldKit(data.kit,data.schema);life=kit.attributes(j).life;
   }else check(data.kit===undefined);
   check(data.hp<=life+.0001);
   check(j.level===100?r.xp===0:r.choices||r.xp<(data.schema===2?oldCost:need)(j.level));
@@ -151,7 +151,7 @@ export function restore(data,sound=()=>{}){
   Object.assign(p,{x:data.x,y:data.y,a:data.angle,hp:data.hp,maxHP:g.run.stats.life,
     weapon:SWORDS.find(w=>w.id===data.sword),immune:1.25,silk:null,feet:null,pose:null});
   // Bind the correct weapon and joints before setLook seeds the cloth.
-  const kit=data.schema===4?new FieldKit(data.kit):null;
+  const kit=data.schema>=4?new FieldKit(data.kit,data.schema):null;
   if(kit)kit.attach(g,false);
   p.pose=poseAt(p);cloth(p,STEP);
   if(kit?.fitted)kit.refresh(g);

@@ -16,6 +16,7 @@ import {FULL_LOOK,setLook} from './drape.js';
 import {fieldTouch} from './field-touch.js';
 import {drawFind,drawSwap} from './find.js';
 import {FieldKit} from './field-kit.js';
+import {tourData} from './wardrobe-tour.js';
 import {mapleRoad,atShrine,waymark,nearest} from './maple-road.js';
 
 async function boot(){
@@ -26,7 +27,7 @@ async function boot(){
   let g=null,renderer=null,ceremony=null;
   let interrupted=false,revision=0,retry=0;
   let keys=new Set(),mx=null,my=null,left=false,auto=false,pause=false;
-  let click=false,evade=null,sword=null,heldCard=-1,lastSave=0,numbers=true;
+  let click=false,guard=false,evade=null,sword=null,heldCard=-1,lastSave=0,numbers=true;
   let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let storage=null;
   try{storage=window.localStorage}catch{}
@@ -59,6 +60,7 @@ async function boot(){
     else if(command==='leave')return back(false);
     else if(command==='bag')return browse('bag');
     else if(command==='auto')auto=!auto;
+    else if(command==='guard')guard=true;
     else if(command==='sword'){
       const i=SWORDS.indexOf(g.p.weapon);
       sword=(i+1)%(g.travel.quickSword()?4:3);
@@ -110,6 +112,7 @@ async function boot(){
     if(interrupted)return false;
     flush();auto=!!touch;pause=false;saveFailed=false;
     // A guest runs the very same overworld and challenge, without a slot.
+    if(file.showcase)file={data:tourData(),raw:null,showcase:true};
     if(file.visit){
       const guest=new Game({seed:'Jade',quiet:true}),tree=nearest(guest);
       guest.run=example(1);guest.p.hp=guest.p.maxHP=guest.run.stats.life;
@@ -121,7 +124,8 @@ async function boot(){
       new Game({seed,sound:playSound,quiet:manual&&q.has('quiet')});
     if(!next.travel)new FieldKit().attach(next);
     if(!next.travel.fitted)setLook(next.p,FULL_LOOK);
-    tracking=!!file.visit;next.openedAt=next.time;
+    next.showcase=!!file.showcase;
+    tracking=!!file.visit||next.showcase;next.openedAt=next.time;
     const view=new Renderer(context,art,next,paper,touch?.88:WIDE_ZOOM);
     cancelAnimationFrame(warming);paper=freshSeed=null;
     book.open(i,file.raw);g=next;renderer=view;g.fx.reduced=reduced;g.fx.shakeScale=shakeScale;
@@ -131,6 +135,7 @@ async function boot(){
     if(g.run.choices)beginChoice();
     if(!file.data)save();
     lastSave=g.time;draw();
+    if(next.showcase)browse('bag');
   }
   // Rebuild resource objects and captured frames only. Restarting the Game
   // here would lose queued choices, the current combo and unsaved world edits.
@@ -177,7 +182,7 @@ async function boot(){
     if(force)menu.toast('已返回画卷');
   }
   function beginChoice(){
-    click=false;sword=evade=null;heldCard=-1;
+    guard=click=false;sword=evade=null;heldCard=-1;
     ceremony=new Ceremony(renderer,shards);
     canvas.style.cursor='default';
     sound.play('rise');
@@ -196,11 +201,11 @@ async function boot(){
     const ax=((mx-innerWidth*.5)/renderer.scale+focus.dx)/focus.zoom+g.cam.x-g.p.x;
     const ay=(((my-innerHeight*.5)/renderer.scale+focus.dy)/focus.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
     const aim=mx===null||hypot(ax,ay)<10?null:atan2(ay,ax);
-    const result={mx:x/l,my:y/l,aim,fire:left,auto:!left&&(keys.has('KeyJ')||auto),evade,sword,click};
-    click=false;evade=null;sword=null;
+    const result={mx:x/l,my:y/l,aim,fire:left,auto:!left&&(keys.has('KeyJ')||auto),evade,sword,click,guard};
+    guard=click=false;evade=null;sword=null;
     return result;
   }
-  function flush(){touch?.reset();keys.clear();left=click=false;evade=null;sword=null;mx=my=null;heldCard=-1}
+  function flush(){touch?.reset();keys.clear();left=guard=click=false;evade=null;sword=null;mx=my=null;heldCard=-1}
   function pointer(e){
     if(interrupted||road.active)return;
     mx=e.clientX;my=e.clientY;
@@ -221,6 +226,7 @@ async function boot(){
       return;
     }
     if(e.button===0)left=click=true;
+    if(e.button===1)guard=true;
     if(e.button===2)evade='dash';
   });
   window.addEventListener('pointerup',e=>{
@@ -282,6 +288,7 @@ async function boot(){
     if(k==='Space'||k==='KeyK')evade='roll';
     if(k==='ShiftLeft'||k==='ShiftRight'||k==='KeyL')evade='dash';
     if(k==='KeyJ')click=true;
+    if(k==='KeyH')guard=true;
     if(k==='KeyE')auto=!auto;
     if(k==='KeyG'){tracking=!tracking;draw()}
     if(k==='Digit4'&&g.travel.quickSword())sword=3;
@@ -333,7 +340,7 @@ async function boot(){
   if(manual||q.has('inspect')){
     window.ink={get shrine(){return g&&nearest(g)},get valley(){return road.screen},get tracking(){return tracking},forms:FORMS,get g(){return g},get renderer(){return renderer},get ceremony(){return ceremony},sound,input,loop,draw,
       step(n,controls=null,render=true){
-        for(let i=0;i<n;i++)step(STEP,controls===null?null:{...NEUTRAL,...controls,evade:i===0?controls.evade:null,click:i===0?controls.click:false});
+        for(let i=0;i<n;i++)step(STEP,controls===null?null:{...NEUTRAL,...controls,evade:i===0?controls.evade:null,guard:i===0&&controls.guard,click:i===0?controls.click:false});
         if(render)draw();
       },
       status:()=>g?{time:g.time,stats:g.stats,x:g.p.x,y:g.p.y,act:g.p.action?.kind,

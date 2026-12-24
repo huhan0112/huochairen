@@ -1,7 +1,8 @@
 // All durable rewards belong to one scroll. Derived stats, the actor and the
 // current encounter never go into storage. Legacy wardrobe choices are
 // checked on import, then retired. Equipment alone determines the outfit.
-import {collection,empty,dressed,trials,LIMIT,DROUGHT,fieldKill} from './seal/loot.js';
+import {CATALOGUE,piece,byId,SERIES} from './catalogue.js';
+import {owned,addPiece,schoolOf,plainSeries,HERB,collection,empty,dressed,trials,LIMIT,DROUGHT,fieldKill} from './seal/loot.js';
 import {player} from './equipment.js';
 import {canWear,dressParts} from './attire.js';
 import {SWORDS} from './weapons.js';
@@ -20,43 +21,74 @@ const check=v=>{if(!v)throw Error('行囊记录不完整')};
 
 // Store counts only once. Reconstruct the best slots and totals, so a bad
 // import can never turn an unowned or simulated item into a usable one.
-function readKit(t){
-  check(t&&list(t.runs,3,count)&&list(t.piles,6,v=>list(v,4,count)));
-  const b=collection();b.runs=t.runs.slice();b.total=sum(t.runs);b.gifts=+!!b.total;
-  b.piles=t.piles.map(row=>row.slice());
-  b.piles.forEach((row,i)=>row.forEach((n,q)=>{if(n){b.best[i]=q;b.earned[q]+=n}}));
+function readKit(t,schema){
+  check(t&&list(t.runs,3,count));
+  const b=collection(),gear=empty(),series=plainSeries();
+  b.runs=t.runs.slice();b.total=sum(t.runs);b.gifts=+!!b.total;
+  if(schema===4){
+    check(t.stacks===undefined&&t.worn===undefined&&t.materials===undefined&&t.blade===undefined);
+    check(list(t.piles,6,row=>list(row,4,count)));
+    t.piles.forEach((row,i)=>row.forEach((n,q)=>{if(n)addPiece(b,piece(0,q,i),n)}));
+    check(list(t.gear,6,(q,i)=>Number.isInteger(q)&&q>=-1&&q<4&&(q<0||b.piles[i][q]>0)));
+    t.gear.forEach((q,i)=>gear[i]=q);
+  }else{
+    check(schema===5&&t.piles===undefined&&t.gear===undefined);
+    check(Array.isArray(t.stacks)&&t.stacks.length<=CATALOGUE.length);
+    for(const row of t.stacks){
+      check(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&count(row[1])&&row[1]>0);
+      const x=byId(row[0]);check(x&&!owned(b,x));addPiece(b,x,row[1]);
+    }
+    check(list(t.worn,6,(id,i)=>{
+      if(id===null)return true;
+      const x=typeof id==='string'&&byId(id);
+      if(!x||x.i!==i||!owned(b,x))return false;
+      gear[i]=x.q;series[i]=x.series;return true;
+    }));
+    if(t.blade!==undefined){
+      const x=typeof t.blade==='string'&&byId(t.blade);
+      check(x&&x.i===5&&owned(b,x)&&gear[5]<0);
+    }
+    check(Array.isArray(t.materials)&&t.materials.length<=1);
+    for(const row of t.materials){
+      check(Array.isArray(row)&&row.length===2&&row[0]===HERB.id&&count(row[1])&&row[1]>0);
+      b.herbs=row[1];
+    }
+  }
   // Legacy v4 counts only trial rewards. A fresh slot may already have
   // accrued combat time or equipment before its first shrine victory.
-  const wild=t.fieldDrops===undefined?0:t.fieldDrops;
-  const elapsed=t.fieldTime===undefined?0:t.fieldTime;
+  const wild=schema===4&&t.fieldDrops===undefined?0:t.fieldDrops;
+  const elapsed=schema===4&&t.fieldTime===undefined?0:t.fieldTime;
   check(count(wild)&&Number.isFinite(elapsed)&&elapsed>=0&&elapsed<=DROUGHT);
   b.fieldDrops=wild;b.fieldTime=elapsed;
-  check(sum(b.earned)===b.total+b.gifts+wild);
+  check(sum(b.earned)===b.total+b.gifts+wild&&b.herbs<=b.total+wild);
   if(b.total)check(b.earned[0]>0&&b.best.filter(q=>q>=0).length>=2);
   else check(!t.repeat&&!t.rest?.length);
   for(const key of ['repeat','dry','rarePity','forced']){check(count(t[key]));b[key]=t[key]}
   check(b.repeat<=b.total&&b.repeat<=2&&b.dry<LIMIT&&b.dry<=b.runs[2]&&b.rarePity*LIMIT<=b.runs[2]&&b.rarePity<=b.earned[3]&&b.forced<=b.total);
-  check(list(t.gear,6,(q,i)=>Number.isInteger(q)&&q>=-1&&q<4&&(q<0||b.piles[i][q]>0)));
-  check(typeof t.fitted==='boolean'&&(t.fitted||t.gear.every(q=>q<0)));
+  check(typeof t.fitted==='boolean'&&(t.fitted||gear.every(q=>q<0)));
   check(Array.isArray(t.rest)&&t.rest.length<=16&&t.rest.every(row=>Array.isArray(row)&&row.length===2&&
     typeof row[0]==='string'&&/^-?\d{1,8},-?\d{1,8}$/.test(row[0])&&Number.isFinite(row[1])&&row[1]>0&&row[1]<=REST));
   check(new Map(t.rest).size===t.rest.length);
-  return b;
+  return {book:b,gear,series};
 }
 export class FieldKit {
-  constructor(data){
+  constructor(data,schema=data?.stacks===undefined?4:5){
     this.lastTier=data?.lastTier??0;const legacy=data?.style??0;
     check(Number.isInteger(this.lastTier)&&this.lastTier>=0&&this.lastTier<3);
     check(Number.isInteger(legacy)&&legacy>=0&&legacy<3);
-    this.book=data?readKit(data):collection();
-    check(canWear(this.book,legacy));this.gear=data?data.gear.slice():empty();
+    Object.assign(this,data?readKit(data,schema):{book:collection(),gear:empty(),series:plainSeries()});
+    check(canWear(this.book,legacy));
+    this.blade=this.gear[5]>=0?piece(this.series[5],this.gear[5],5):byId(data?.blade);
     this.fitted=data?.fitted??false;this.rest=new Map(data?.rest);this.sword=0;
   }
   snapshot(){
-    const {piles,runs,repeat,dry,rarePity,forced,total,fieldTime,fieldDrops}=this.book;
+    const {herbs,runs,repeat,dry,rarePity,forced,total,fieldTime,fieldDrops}=this.book;
     if(!total&&!fieldDrops&&!fieldTime&&!this.lastTier)return null;
-    return {...(this.lastTier?{lastTier:this.lastTier}:{}),piles:piles.map(a=>a.slice()),runs:runs.slice(),repeat,dry,rarePity,forced,fieldTime,fieldDrops,
-      gear:this.gear.slice(),fitted:this.fitted,rest:[...this.rest]};
+    const stacks=CATALOGUE.filter(x=>owned(this.book,x)).map(x=>[x.id,owned(this.book,x)]);
+    const worn=this.gear.map((q,i)=>q<0?null:piece(this.series[i],q,i).id);
+    return {...(this.lastTier?{lastTier:this.lastTier}:{}),stacks,worn,materials:herbs?[[HERB.id,herbs]]:[],
+      ...(this.blade&&!worn[5]?{blade:this.blade.id}:{}),runs:runs.slice(),repeat,dry,rarePity,forced,fieldTime,fieldDrops,
+      fitted:this.fitted,rest:[...this.rest]};
   }
   remaining(id){return this.rest.get(id)||0}
   open(level,id,d){return !!id&&trials[d]?.level<=level&&!this.remaining(id)}
@@ -77,8 +109,16 @@ export class FieldKit {
     if(drop)this.find={...drop,when:g.time,x:foe.x,y:foe.y};
     return drop;
   }
+  useHerb(g){
+    if(!this.book.herbs||g.p.down||g.p.hp>=g.p.maxHP)return 0;
+    const healed=Math.min(HERB.heal,g.p.maxHP-g.p.hp);
+    this.book.herbs--;g.p.hp+=healed;return healed;
+  }
+  dress(p){
+    dressParts(p,this.gear,this.series);p.school=schoolOf(this.gear,this.series);
+  }
   attach(g,refresh=true){
-    g.travel=this;dressParts(g.p,this.gear);this.sword=Math.max(0,SWORDS.indexOf(g.p.weapon));
+    g.travel=this;this.dress(g.p);this.sword=Math.max(0,SWORDS.indexOf(g.p.weapon));
     if(this.fitted){if(this.gear[5]>=0)g.p.weapon=STEEL;if(refresh)this.refresh(g)}
   }
   attributes(run,card){const base=baseOf(run);return dressed(card?apply(base,card):base,this.gear)}
@@ -86,13 +126,18 @@ export class FieldKit {
     const {p,run}=g;
     run.stats=this.attributes(run);p.maxHP=run.stats.life;
     p.hp=Math.min(p.maxHP,p.hp); // swapping a jacket never heals
-    if(this.fitted){dressParts(p,this.gear);setLook(p,maskOf(this.gear))}
+    if(this.fitted){this.dress(p);setLook(p,maskOf(this.gear))}
   }
-  equip(g,next,sword=this.sword){
+  equip(g,next,sword=this.sword,series){
     check(Number.isInteger(sword)&&!!SWORDS[sword]);
-    check(list(next,6,(q,i)=>Number.isInteger(q)&&q>=-1&&q<4&&(q<0||this.book.piles[i][q]>0)));
+    check(list(next,6,q=>Number.isInteger(q)&&q>=-1&&q<4));
+    series??=next.map((q,i)=>q<0?0:q===this.gear[i]?this.series[i]:
+      SERIES.findIndex((_,s)=>owned(this.book,piece(s,q,i))>0));
+    check(list(series,6,(s,i)=>Number.isInteger(s)&&s>=0&&s<SERIES.length&&
+      (next[i]<0||owned(this.book,piece(s,next[i],i))>0)));
     const previous=g.p.weapon;
-    this.sword=sword;this.gear=next.slice();
+    this.sword=sword;this.gear=next.slice();this.series=series.map((s,i)=>next[i]<0?0:s);
+    if(next[5]>=0)this.blade=piece(this.series[5],next[5],5);
     // Changing the permanent blade alone must not strip a new traveller.
     if(!this.fitted&&!next.some(q=>q>=0)){
       if(g.p.action&&g.p.weapon!==SWORDS[sword])g.p.swap=SWORDS[sword];
@@ -111,9 +156,11 @@ export class FieldKit {
   swapped(g){
     const i=SWORDS.indexOf(g.p.weapon);
     if(i>=0)this.sword=i;
-    const q=i<0?(this.gear[5]<0?this.book.best[5]:this.gear[5]):-1;
+    const q=i<0?(this.blade?.q??this.book.best[5]):-1;
     if(q===this.gear[5])return;
-    this.gear[5]=q;this.fitted=true;this.refresh(g);
+    this.series[5]=q<0?0:this.blade?.series??SERIES.findIndex((_,s)=>owned(this.book,piece(s,q,5))>0);
+    this.gear[5]=q;if(q>=0)this.blade=piece(this.series[5],q,5);
+    this.fitted=true;this.refresh(g);
   }
   quickSword(){return this.book.best[5]>=0?STEEL:null}
 }

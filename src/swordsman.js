@@ -3,6 +3,7 @@ import {INK,DARK,RED,CREAM,line,oval,ink,poly,spear,glow,gleam} from './paint.js
 
 import {drawOutfit} from './outfit.js';
 import {bladeLook} from './attire.js';
+import {tassel,bead,sun,ring,flower} from './attire-ink.js';
 import {travelBody,fieldHat,hatUnder,hatTies} from './travel-draw.js';
 
 function tapered(c,a,b,widthA,widthB,color){
@@ -127,7 +128,7 @@ export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
   const blade=pose.blade,project=view?.project||proj,scale=view?.scale||1;
   const guard=project(blade.guard),tip=project(blade.tip);
   const dx=tip[0]-guard[0],dy=tip[1]-guard[1],l=hypot(dx,dy)/scale,a=atan2(dy,dx);
-  const h=w.width*(view?.32:.5),g=w.guard*(view?.78:1),grip=w.grip*l/w.length,b=w.curve;
+  const h=w.width*(view?(w.attire?.41:.32):.5),g=w.guard*(view?.78:1),grip=w.grip*l/w.length,b=w.curve;
   c.save();c.translate(...guard);c.rotate(a);c.scale(scale,scale);
   if(ghost){line(c,[[-grip,0],[0,0],[l,0]],ghost,h*1.37);c.restore();return}
   const thick=w.profile==='heavy',s=.8*l;
@@ -135,7 +136,19 @@ export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
     line(c,[[0,0],[s,-b],[l,0]],w.edge+'6b',h*4.9);
     glow(c,l,0,22,w.edge,.72);
   }
-  if(w.dual)sabre(c,w,l,h,b,hot,view);
+  if(w.attire===11&&l>23){
+    // Two crystal segments orbit a bead on the very same guard-to-tip axis.
+    // Keep the true point even when the blade is heavily foreshortened.
+    const x=l*.46,half=Math.min(5.3,l*.11);
+    const cuts=[[[0,-h],[x-half,-h],[x-half+1,0],[x-half,h],[0,h]],
+      [[x+half,-h],[l*.84,-h*.75],[l,0],[l*.84,h*.75],[x+half,h],[x+half-1,0]]];
+    for(const f of cuts){
+      line(c,[...f,f[0]],'#321e36',view?1.36:2.4);poly(c,f,w.steel);
+      const bevel=f.slice(Math.ceil(f.length/2));poly(c,[[f[0][0],0],[f[1][0],0],...bevel],w.spine);
+      line(c,[f[0],f[1]],'#fff9ff',.89);
+    }
+    bead(c,x,0,Math.min(2.14,half*.46),'#c488ef');
+  }else if(w.dual)sabre(c,w,l,h,b,hot,view);
   else{
     const body=[[0,-h],[l*.13,-h*(thick?1.35:1)],[s,-h*.7-b],[l,0],[s,h*.75-b],[l*.13,h*1.04],[0,h]];
     line(c,[...body,body[0]],'#0c242b',view?.85:2.5);
@@ -179,6 +192,24 @@ export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
   }else if(w.id==='stream'){
     for(const k of [-1,1])spear(c,-1.2,k*3.4,4.5,k*10,1.93,'#53c4aa');
   }
+  if(w.attire){
+    const s=w.attire;
+    for(const sign of [-1,1]){
+      const trim=s===6?'#dceaff':s===7?'#dfc0e3':w.trim;
+      c.save();c.scale(1,sign);
+      const arm=s===7?[[1,2],[2,7],[6,10],[9,10]]:s===8||s===4?
+        [[1,1],[3,6],[7,8],[9,12],[5,11],[1,8],[-2,11],[-3,8]]:s===6?
+        [[1,0],[2,5],[6,6],[9,10],[4,9],[-1,7],[-3,10]]:s===11?
+        [[0,0],[1,6],[6,8],[7,6]]:[[0,0],[0,6],[2,8]];
+      line(c,arm,'#231a1a',3.9);line(c,arm,trim,2.26);
+      if(s===7)line(c,[[3,8],[1,12],[1,15]],trim,1.42);
+      c.restore();
+    }
+    if(s===10)ring(c,.7,0,3.8,7.3,1.54);
+    if(s===12){c.save();c.scale(.61,.61);sun(c,0,0,17.8);c.restore()}
+    else if(s===11)flower(c,0,0,4.7);
+    else bead(c,0,0,2.1,w.trim);
+  }
   const wave=time*2.9;
   const flash=(time%3.73)/.68;
   if(flash<1)gleam(c,mix(4,l,flash),-b*flash-1,10*sin(flash*PI),-.21,w.edge);
@@ -187,16 +218,13 @@ export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
   if(view){
     // The large view resolves the hanging silk knot; it stays vertical as
     // the wrist turns and trails slightly when the blade is lifted.
-    const h=scale*1.06,x=guard[0]-sin(a)*g*scale*.8,y=guard[1]+cos(a)*g*scale*.8;
-    c.save();c.translate(x,y);c.scale(h,h);c.rotate(.086*sin(wave)+view.sway);
-    line(c,[[0,0],[.15,9.4]],w.hilt,1.28);
-    line(c,[[0,.8],[.13,8.4]],w.edge,.55);
-    oval(c,0,9,1.67,2.07,w.hilt);oval(c,0,9,1.02,1.31,w.trim);
-    for(let i=-2;i<=2;i++){
-      const drift=1.6*sin(wave-1)+i*.94;
-      c.beginPath();c.moveTo(0,10.6);c.quadraticCurveTo(i*1.04,19.5,drift,25.3+.83*cos(i*2));
-      c.lineWidth=1.03;c.strokeStyle=i%2?w.steel:w.color;c.stroke();
-    }
+    const [x,y]=view.raised?project(blade.pommel):[guard[0]-sin(a)*g*scale*.8,guard[1]+cos(a)*g*scale*.8];
+    c.save();c.translate(x,y);c.rotate((view.raised?-.28:.07)+.11*sin(wave)+view.sway);
+    const len=view.raised?27:19;
+    line(c,[[0,0],[.3,len]],'#241720',4.2);
+    line(c,[[0,0],[.3,len]],w.tassel,2.2);
+    bead(c,0,len*.64,4.8,w.tassel);
+    tassel(c,0,len,view.raised?1.39:1.02,w.tassel,.14*sin(wave-1)+view.sway*.66,4.3*sin(wave-1.67));
     c.restore();return;
   }
   const end=proj(blade.pommel),ay=sin(time*5.1);
@@ -229,14 +257,15 @@ function collar(c,neck){
   line(c,[[x-8,y-2],[x-3,y-2.1],[x+5,y-.7]],'#ff6b2b',1.27);
 }
 function paintTravellingFigure(c,p,ghost){
-  const q=p.pose,hat=p.outfit.head,behind=hat&&hatUnder(q);
+  const q=p.pose,hat=p.outfit.head,brim=(p.parts?.[0]??p.style??0)<5;
+  const behind=hat&&brim&&hatUnder(q);
   c.lineCap=c.lineJoin='round';
   travelBody(c,p,ghost,limb);
   if(!ghost)collar(c,proj(q.neck));
   if(behind)fieldHat(c,p,ghost);
   face(c,q,ghost,p);
   if(hat){
-    if(!ghost)hatTies(c,q);
+    if(!ghost&&brim)hatTies(c,q);
     if(!behind)fieldHat(c,p,ghost);
   }
 }

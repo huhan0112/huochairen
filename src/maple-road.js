@@ -30,13 +30,15 @@ export function mapleRoad(sound,save,leave){
       }
       el.hidden=false;
       const kit=g.travel;
-      api.enter({kit,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
-        hp:g.p.hp,sword:kit.sword,id:type?null:nearest(g).id,where,auto,numbers,guest,reduced:g.fx.reduced,shakeScale:g.fx.shakeScale},type);
+      api.enter({kit,showcase:!!g.showcase,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
+        hp:g.p.hp,useHerb(){
+          const healed=kit.useHerb(g);this.hp=g.p.hp;if(healed)save();return healed;
+        },sword:kit.sword,id:type?null:nearest(g).id,where,auto,numbers,guest,reduced:g.fx.reduced,shakeScale:g.fx.shakeScale},type);
     },
     key:e=>api.key(e),
     get screen(){return api},
-    equip(gear,t){
-      field.travel.equip(field,gear,t.sword);
+    equip(gear,t,series){
+      field.travel.equip(field,gear,t.sword,series);
       t.look=field.p.look;t.hp=field.p.hp;save();
     },
     remember(d){if(field.travel.lastTier!==d){field.travel.lastTier=d;save()}},

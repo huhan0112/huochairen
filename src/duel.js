@@ -1,4 +1,4 @@
-import {cos,sin,abs,hypot,atan2,min,max,clamp,wrap,PI,TAU} from './math.js';
+import {cos,sin,abs,hypot,atan2,min,max,clamp,wrap,PI,TAU,HERO_SCALE} from './math.js';
 import {encounterLevel,foeVisible} from './encounter.js';
 
 // Every red shape is in world coordinates, and is shared by AI, hit tests and art.
@@ -56,27 +56,55 @@ export function reserve(g,e,m,contains){
   if(busy.length>=cap||busy.some(f=>e.elite&&f.elite))return false;
   if(!busy.length)return true;
   if(m.kind==='arrow'&&busy.some(f=>f.move.kind==='arrow'))return false;
+  return !!escapeRoute(g,m,busy,contains);
+}
+export function escapeRoute(g,m,busy,contains){
   // For overlapping threats require an unobstructed footwork exit, including
-  // terrain and the rim. Only defer the incoming tell, never redirect a live one.
-  const p=g.p,room=min(144,m.wind*205);
-  for(let k=0;k<16;k++){
-    const a=k*TAU/16,dx=cos(a)*room,dy=sin(a)*room,x=p.x+dx,y=p.y+dy;
-    if(g.ring&&hypot(x,y)>g.ring-15)continue;
+  // the hero's full collision radius and the rim. A short side step can
+  // fit between bridge posts even when a full roll would be blocked.
+  const p=g.p,r=16*HERO_SCALE,room=min(144,(m.wind-.16)*240);
+  const crossfire=busy.find(({move:b})=>((m.kind==='arrow'&&b.kind==='shield')||
+    (m.kind==='shield'&&b.kind==='arrow'))&&cos(m.a-b.a)<.86);
+  if(crossfire){
+    // Leave time to turn after the first crossing. Compare arrival at the
+    // player, not merely bow release vs the start of the shield rush.
+    const eta=(move,wind)=>{
+      const along=(p.x-move.x)*move.cos+(p.y-move.y)*move.sin;
+      const left=clamp(along-move.radius,0,move.length)*move.active/move.length;
+      return wind+left;
+    };
+    const f=crossfire,impact=eta(f.move,f.state==='wind'?f.timer:f.timer-f.move.active);
+    if(abs(impact-eta(m,m.wind))<.20)return null;
+  }
+  for(const length of [room,room*.66,room*.42])for(let k=0;k<24;k++){
+    const a=k*TAU/24,x=p.x+cos(a)*length,y=p.y+sin(a)*length;
+    if(g.ring&&hypot(x,y)>g.ring-r)continue;
     if(contains(m,x,y)||busy.some(f=>contains(f.move,x,y)))continue;
     if(g.mark&&hypot(x-g.mark.x,y-g.mark.y)<g.mark.r+10)continue;
-    if(laneLimit(g,{x:p.x,y:p.y,cos:cos(a),sin:sin(a),length:room},13)<room-2)continue;
-    return true;
+    if(laneLimit(g,{x:p.x,y:p.y,cos:cos(a),sin:sin(a),length},r)<length-.01)continue;
+    return {x,y,a,length};
   }
-  return false;
+  return null;
 }
 export function finishMove(g,e,m){
-  if(e.boss)e.lastMove=m.kind;
+  if(e.elite){
+    e.lastMove=m.kind;
+    e.turnBack=m.kind==='charge'&&!m.struck;
+    e.recoverSpan=m.rest;
+  }
   e.state='recover';e.timer=m.rest;e.restUntil=g.time+m.rest+(e.elite&&!e.boss?1.1:.1);
   if(e.kind===3){e.retreatUntil=g.time+.28;e.nextRetreat=max(e.nextRetreat||0,g.time+1)}
   e.move=null;e.kx=e.ky=0;
 }
 export function cancelMove(e,time=.28){
   e.state='recover';e.timer=time;e.move=null;e.vx=e.vy=0;
+}
+// A missed charge primes the next sweep. It travels back across the fan
+// from the opposite side, with a narrower arc and a longer readable tell.
+export function returningSweep(m){
+  m.reverse=true;m.branch=true;m.side*=-1;
+  m.half=1.31;m.wind+=.12;m.active=.365;
+  return m;
 }
 export function flight(g,e,m){
   const p=g.p,x0=m.tip||0,x1=min(m.length*clamp(1-e.timer/m.active),laneLimit(g,m,4));

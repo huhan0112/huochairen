@@ -95,7 +95,7 @@ export class Procession{
   }
   cast(state){
     this.p=fighter();
-    const p=this.p;dressParts(p,state.gear);p.weapon=state.gear[5]>=0?STEEL:SWORDS[state.travel?.sword??state.sword??0];
+    const p=this.p;dressParts(p,state.gear,state.series);p.weapon=state.gear[5]>=0?STEEL:SWORDS[state.travel?.sword??state.sword??0];
     p.a=p.moveA=-.493;p.pose=null;p.silk=null;p.feet=null;p.pose=poseAt(p);
     cloth(p,STEP);setLook(p,state.travel?.look??state.gear.slice(0,5).reduce((m,q,i)=>q<0?m:m|(1<<i),0));
     this.actorTime=0;this.walkSpan=undefined;this.drawn=false;

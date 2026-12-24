@@ -5,13 +5,34 @@ import {SealWaves} from '../seal/duel.js';
 import {spawn} from '../spirits.js';
 import {SWORDS} from '../weapons.js';
 import {NEUTRAL} from '../game.js';
-export const subjects=['静止靶','举盾靶','移动靶','圆面短刀','双尾狐影','弓盾合击','山魈预警'];
-export const experiments=['中性','青竹','丹枫'];
+import {SERIES,SCHOOL} from '../catalogue.js';
+import {PARRY} from '../riposte.js';
+import {STEP} from '../math.js';
+export const subjects=['静止靶','举盾靶','移动靶','圆面短刀','双尾狐影','弓盾合击','山魈预警','弹剑拆招'];
+export const experiments=['中性','青竹','丹枫',...SCHOOL.map((s,i)=>SERIES[i]+' · '+s.name)];
 export const experimentNotes=[
-  '沿用山野规则。外观只改变穿搭。',
+  '不带专长。连击积满金条，破势后再出剑处决。',
   '掠影转向多 60 毫秒，落日劈盾收招多 60 毫秒。',
-  '破岳劈中盾缘多开盾 0.20 秒，落日劈空多收招 70 毫秒。'
+  '破岳劈中盾缘多开盾 0.20 秒，落日劈空多收招 70 毫秒。',
+  ...SCHOOL.map(s=>s.desc)
 ];
+
+// A cue is driven by the same knife timer that resolves the incoming hit.
+// At quarter speed a 150 ms window stays on screen for about 600 ms.
+export function lesson(g,touch=false){
+  const {p,foes,time}=g,e=foes.find(f=>!f.dead);
+  const parry=touch?'点「弹」':'按 H 或中键';
+  if(p.counterUntil>time)return p.counterName+'成功，'+(touch?'点按对手':'左键或 J')+'出剑反击';
+  if(e?.brokenUntil>time)return '破势！再出一剑，命中即可处决';
+  if(p.answer?.until>time)return p.answer.label==='格挡'?'格挡减伤，下次稍晚一点':'已命中 · '+p.answer.label;
+  if(p.action?.kind==='guard'&&!p.action.used)return '架剑中 · 等待刀锋相接';
+  if(e?.state==='wind'&&e.move?.kind==='knife'){
+    if(Math.ceil(e.timer/STEP)*STEP<=PARRY)return '现在'+parry+'！';
+    return '短刀起势 · 等金线合拢再'+parry;
+  }
+  if(p.wound>0)return '受击 · 试试慢放，看准刀锋';
+  return '近身等短刀，临击'+parry+'，再出剑反击';
+}
 class DrillWaves extends SealWaves{
   constructor(kind){
     super(kind===6?2:1);this.kind=kind;this.spawned=true;this.guards=kind===5?2:1;
@@ -35,7 +56,12 @@ class DrillWaves extends SealWaves{
     }else if(kind===5){
       this.spawn(g,create,4,.57,183);this.spawn(g,create,3,-1.05,255);
     }else{
-      const e=create(g,kind<3?106:215,0,[0,4,0,0,1][kind],true);
+      const e=create(g,kind===7?94:kind<3?106:215,0,kind===7?0:[0,4,0,0,1][kind],true);
+      if(kind===7){
+        // Keep a regular knife's range, lock, hit check and recovery. Give
+        // the pupil a beat to read the instruction before the first tell.
+        e.state='recover';e.timer=1.15;e.hp=e.maxHp=160;
+      }
       if(kind<3){
         this.dummy=e;e.dummy=true;e.hp=e.maxHp=160;e.a=Math.PI;
       }
@@ -45,12 +71,27 @@ class DrillWaves extends SealWaves{
 export class Practice extends SealTrial{
   constructor({kind=0,group=0,style=1,weapon=0,reduced=false,speed=0}={}){
     if(!subjects[kind]||!experiments[group])throw Error('无效的练习项目');
-    super(kind===6?2:1,{gear:[0,0,0,0,0,-1],style,reduced,sword:weapon});
+    const formal=group>=3;
+    super(kind===6?2:1,{gear:[0,0,0,0,0,-1],style:formal?0:style,
+      series:Array(6).fill(formal?group-3:0),reduced,sword:weapon});
     this.p.weapon=SWORDS[weapon];this.waves=new DrillWaves(kind);
-    this.practice={kind,group,hits:0,damage:0,blocks:0,stop:0,last:'等候出招'};
+    this.practice={kind,group,hits:0,damage:0,blocks:0,guards:0,stop:0,last:'等候出招'};
+    this.practiceSpeed=speed;
+    this.refreshGear();
     this.waves.update(this,0,spawn);
-    if(speed)this.run.stats.speed=speed;
     this.p.a=0;
+  }
+  refreshGear(){
+    super.refreshGear();
+    // The original comparison groups all wear five cosmetic pieces. Never
+    // lend them the live three-piece bonus, even when refreshing stats.
+    if(!(this.practice?.group>=3))this.p.school=-1;
+    if(this.practiceSpeed)this.run.stats.speed=this.practiceSpeed;
+  }
+  player(dt,input){
+    const old=this.p.action;
+    super.player(dt,input);
+    if(this.p.action!==old&&this.p.action?.kind==='guard')this.practice.guards++;
   }
   hit(e,a,pt,ac){
     const before=e.hp;

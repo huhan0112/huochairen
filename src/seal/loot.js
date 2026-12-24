@@ -1,5 +1,6 @@
 // All per-item weights use basis points. A roll chooses quality first. Slot
 // protection never rerolls quality. This module does not import the archive.
+import {piece,SERIES} from '../catalogue.js';
 import {kit,bonus} from '../equipment.js';
 import {RANKS} from '../growth.js';
 
@@ -27,7 +28,7 @@ const six=fn=>Array.from({length:6},(_,i)=>fn(i));
 export const empty=()=>six(()=>-1);
 export const filled=best=>best.reduce((v,x)=>v+(x>=0),0);
 export function collection(){
-  return {best:empty(),piles:six(()=>[0,0,0,0]),runs:[0,0,0],total:0,repeat:0,dry:0,
+  return {best:empty(),variants:{},herbs:0,piles:six(()=>[0,0,0,0]),runs:[0,0,0],total:0,repeat:0,dry:0,
     gifts:0,rarePity:0,earned:[0,0,0,0],forced:0,fieldTime:0,fieldDrops:0};
 }
 export function quality(odds,random){
@@ -35,7 +36,39 @@ export function quality(odds,random){
   for(let i=0;i<4;i++){x-=odds[i];if(x<0)return i}
   throw RangeError('Invalid drop weights');
 }
-const pick=(items,rng)=>items[Math.floor(rng()*items.length)];
+// The original six rows remain the in-memory store for the travel series.
+// Only stable IDs cross the save boundary. Never count supplies as equipment.
+export const HERB={id:'maple-herb',name:'枫露草',heal:15,description:'入谷守印获胜或山野拾到装备时，随附一株。在行囊中服用可恢复 15 点山野生命。'};
+export const owned=(book,x)=>x.series===0?book.piles[x.i][x.q]:book.variants[x.id]??0;
+export function addPiece(book,x,n=1){
+  if(x.series===0)book.piles[x.i][x.q]+=n;
+  else book.variants[x.id]=owned(book,x)+n;
+  book.best[x.i]=Math.max(book.best[x.i],x.q);
+  book.earned[x.q]+=n;
+}
+export const plainSeries=()=>six(()=>0);
+export function schoolOf(gear,series){
+  const counts=SERIES.map((_,s)=>gear.filter((q,i)=>q>=0&&series[i]===s).length);
+  const max=Math.max(...counts);
+  if(max<3)return -1;
+  return gear[1]>=0&&counts[series[1]]===max?series[1]:counts.indexOf(max);
+}
+// Prefer an already worn piece on ties. A series filter only changes the
+// slots it can fill, so a partial set cannot strip unrelated equipment.
+export function bestOutfit(book,gear,series,only=-1){
+  const next=gear.slice(),styles=series.slice();
+  for(let i=0;i<6;i++){
+    if(only<0){
+      const q=book.best[i];
+      if(q===gear[i])continue;
+      next[i]=q;
+      styles[i]=SERIES.findIndex((_,s)=>owned(book,piece(s,q,i))>0);
+    }else for(let q=3;q>=0;q--)if(owned(book,piece(only,q,i))){
+      next[i]=q;styles[i]=only;break;
+    }
+  }
+  return {gear:next,series:styles};
+}
 const all=[0,1,2,3,4,5];
 function receive(b,q,source,rng,pity=false,except=-1){
   const missing=all.filter(i=>b.best[i]===-1);
@@ -45,14 +78,18 @@ function receive(b,q,source,rng,pity=false,except=-1){
   // itself eligible for that rule, so both protections can fire together.
   const gold=q===3?all.filter(i=>b.best[i]<3):[];
   const pool=(gift||force)&&missing.length?missing:gold.length?gold:gift?all.filter(i=>i!==except):all;
-  const i=pick(pool,rng),before=b.best[i];
-  b.piles[i][q]++;b.best[i]=Math.max(before,q);b.earned[q]++;
+  // Subdivide each slot's interval into three equal series intervals. This
+  // preserves the original slot, rarity, pity and RNG sequence exactly.
+  const draw=rng()*pool.length,slot=Math.floor(draw),i=pool[slot],before=b.best[i];
+  const x=piece(Math.floor((draw-slot)*SERIES.length),q,i),duplicate=owned(b,x)>0;
+  addPiece(b,x);
+  if(!gift)b.herbs++;
   if(main){
     b.repeat=before<0||filled(b.best)===6?0:b.repeat+1;
     if(force)b.forced++;
   }
   if(gift)b.gifts++;
-  return {i,q,before,source,pity,force,upgrade:q>before};
+  return {...x,before,source,pity,force,duplicate,upgrade:q>before};
 }
 export function settle(b,d,rng=Math.random){
   const tier=trials[d],pity=d===2&&b.dry>=LIMIT-1;
@@ -103,10 +140,10 @@ export const goldMean=()=>{const p=trials[2].odds[3]/10000;return (1-(1-p)**LIMI
 
 // The numeral is only the gear contribution. Blade power is a separate
 // multiplier and is never folded into the displayed equipment delta.
-export function switchLabel(before,after,gear,best=-1){
+export function switchLabel(before,after,gear,best=-1,bladeName){
   if(!gear||before.id!=='plain'&&after.id!=='plain')return after.name;
   const next=after.id==='plain',q=gear[5]<0?best:gear[5];
   if(q<0)return after.name;
   const pieces=filled(gear.slice(0,5)),gain=slots[5].values[q]+(pieces===5?bonus[bonus.length-1][2]:0);
-  return after.name+'　行装 '+(pieces+Number(!next))+' → '+(pieces+Number(next))+'　装备物攻 '+(next?'+':'−')+gain;
+  return (next&&bladeName||after.name)+'　行装 '+(pieces+Number(!next))+' → '+(pieces+Number(next))+'　装备物攻 '+(next?'+':'−')+gain;
 }

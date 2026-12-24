@@ -82,3 +82,10 @@ button:focus-visible{outline:2px solid #9e4126}
   #notice{bottom:24vh;width:max-content;max-width:86vw;font-size:13px;box-sizing:border-box}
   #gallery .visit,#gallery .manage{padding-block:.5em}
 }
+/* Keep both temporary journeys on the same line even at phone width. */
+#gallery .ways{display:flex;align-items:center;justify-content:center;margin-top:.68em;white-space:nowrap}
+#gallery .ways button{padding:.27em .68em;margin:0;font-size:.87em;letter-spacing:.06em}
+#gallery .ways .visit,#gallery .ways .showcase{border-left:1px solid var(--hair);color:#8c321d}
+#gallery .ways .showcase{color:#245c53}
+#gallery .ways .showcase:hover,#gallery .ways .showcase:focus{color:#923524;text-decoration:underline;text-underline-offset:.33em}
+@media(pointer:coarse){#gallery .ways button{padding-block:.62em}}

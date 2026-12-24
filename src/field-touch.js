@@ -8,7 +8,7 @@ export function fieldTouch(command){
   root.innerHTML=`<style>
     :host{position:fixed;inset:0;pointer-events:none;z-index:4;user-select:none;-webkit-user-select:none;touch-action:none}
     :host([hidden]){display:none}
-    button{display:inline-grid;place-items:center;pointer-events:auto;touch-action:none;cursor:pointer;box-sizing:border-box;min-height:41px;
+    button{display:inline-grid;place-items:center;pointer-events:auto;touch-action:none;cursor:pointer;box-sizing:border-box;min-height:41px;-webkit-tap-highlight-color:transparent;
       border:1px solid #f8e6b691;color:#fff6d3;background:#122d2bba;font:17px KaiTi,serif;padding:.4em .7em;border-radius:2px;text-shadow:0 1px 3px #071513}
     button[aria-pressed=true],button:active{background:#892c19da;border-color:#f8dc91}
     .bar,.actions{display:flex;gap:7px;position:absolute;align-items:center}
@@ -32,7 +32,7 @@ export function fieldTouch(command){
   <div class="bar"><button data-cmd="bag" title="查看穿戴与行囊">行囊</button><button data-cmd="sword">换刃</button>
     <button data-cmd="auto">自动</button><button data-cmd="leave">归卷</button></div>
   <button id="pad" aria-label="移动方向"><i></i></button>
-  <div class="actions"><button data-cmd="roll">滚</button><button data-cmd="dash">冲</button></div>`;
+  <div class="actions"><button data-cmd="guard" aria-label="弹剑格挡">弹</button><button data-cmd="roll">滚</button><button data-cmd="dash">冲</button></div>`;
   document.body.append(host);
   const pad=root.querySelector('#pad'),seal=root.querySelector('#touch-seal'),auto=root.querySelector('[data-cmd=auto]');
   let pointer=null,x=0,y=0;
@@ -53,7 +53,14 @@ export function fieldTouch(command){
   };
   pad.onpointermove=drag;
   pad.onpointercancel=pad.onpointerup=pad.onlostpointercapture=e=>{if(pointer===e.pointerId)reset()};
+  // Resolve timing-sensitive actions on contact, not on finger lift.
+  const actions=root.querySelector('.actions');
+  actions.onpointerdown=e=>{
+    const cmd=e.target.closest('button')?.dataset.cmd;
+    if(cmd&&!host.hidden){e.preventDefault();command(cmd)}
+  };
   root.addEventListener('click',e=>{
+    if(actions.contains(e.target)&&e.detail)return;
     const cmd=e.target.closest('button')?.dataset.cmd;
     if(cmd&&!host.hidden)command(cmd);
   });

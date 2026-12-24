@@ -117,14 +117,15 @@ class ValleyPaper{
   telegraph(c,g){
     if(g.mark)warning(c,g,g.mark,true);
     if(!g.crack)return;
+    const spent=g.crack.spent;
     const u=clamp((g.time-g.crack.at)/.55);
     for(const m of g.crack.arms){
       c.save();c.translate(m.x,m.y*DEPTH);c.scale(1,DEPTH);c.rotate(m.a);
       c.beginPath();c.moveTo(0,0);c.lineTo(m.length,0);
-      c.lineCap='round';c.lineWidth=m.radius*2;c.strokeStyle='#b7281666';c.stroke();
-      c.lineWidth=5;c.strokeStyle='#992719';c.stroke();
+      c.lineCap='round';c.lineWidth=m.radius*2;c.strokeStyle=spent?'#715f4d25':'#b7281666';c.stroke();
+      c.lineWidth=5;c.strokeStyle=spent?'#6a574c83':'#992719';c.stroke();
       c.beginPath();c.moveTo(0,0);c.lineTo(m.length*u,0);
-      c.strokeStyle='#ffdb7c';c.lineWidth=2.5;c.stroke();
+      c.strokeStyle=spent?'#e3d4b7':'#ffdb7c';c.lineWidth=2.5;c.stroke();
       c.restore();
     }
   }

@@ -61,10 +61,22 @@ export function swingFrame(p,ac,t){
     const settle=ease(t,.53,.71)*ease(t,.98,.78);
     q[2]+=2.15*drive;q[3]+=2.7*settle;q[10]+=drive*1.75;
     q[8]-=4.2*settle;q[6]-=settle*1.86;
+    // Resolve the finish after the live edge has passed. A shield kicks
+    // the grip back under the chin. On a miss both arms have to lift the
+    // point out of a lower, wider arc. Flesh preserves the authored draw.
+    const brake=ease(t,end-.012,end+.084)*ease(t,.984,end+.11);
+    if(ac.shield){
+      q[2]-=8*brake;q[3]-=5*brake;q[5]-=7.5*brake;
+      q[6]+=10*brake;q[7]+=23*brake;q[8]+=28*brake;q[10]-=6*brake;
+    }else if(!ac.confirmed){
+      q[1]-=8*brake;q[2]+=4*brake;q[3]+=5*brake;
+      q[6]-=4.5*brake;q[7]-=(cut.brace?5:16)*brake;q[8]-=7*brake;
+    }
   }else if(p.weapon.art==='speed'&&cut.twin){
     // The returning point leads the wrist during the unarmed crossover.
     const turn=ease(t,.369,.458)*ease(t,.558,.461);
-    q[5]-=3.6*turn;q[7]-=11.4*turn;q[8]+=6.2*turn;
+    q[5]-=5.2*turn;q[7]-=11.4*turn;q[8]+=9*turn;
+    q[1]+=5*turn;q[3]-=2*turn;
   }else if(p.weapon.art==='flow'&&!cut.turn){
     const step=p.run*ease(t,0,begin*.87)*ease(t,end,begin);
     q[0]-=3.3*step;q[3]+=1.78*step;q[1]-=step*1.6;

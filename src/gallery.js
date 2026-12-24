@@ -23,7 +23,7 @@ export function gallery(book,onPlay,sound,onPreview){
     <i class="roller top"></i><i class="roller bottom"></i>
     <h1>画中行<span class="seal">侠<br>客</span></h1>
     <div class="rule">选择画卷</div><div class="slots"></div>
-    <button class="manage"></button><button class="visit" title="30 级侠客，古枫旁起步。本次试游不写入画卷。">丹枫谷试游</button><div class="hint"></div></div>`;
+    <div class="ways"><button class="manage"></button><button class="visit" title="30 级侠客，古枫旁起步。本次试游不写入画卷。">丹枫谷试游</button><button class="showcase" title="60 级临时侠客，试穿十二套行装并实战，不写入画卷">行装试穿</button></div><div class="hint"></div></div>`;
   const leaves=root.querySelector('#leaves');
   for(let i=0;i<16;i++){
     const leaf=document.createElement('i');
@@ -33,9 +33,15 @@ export function gallery(book,onPlay,sound,onPreview){
   const hint=root.querySelector('.hint'),heading=root.querySelector('.rule');
   const slots=root.querySelector('.slots'),button=root.querySelector('.manage');
   const shortcuts=matchMedia('(pointer:coarse)').matches?
-    '<span>左侧摇杆移动　·　按住地面挥剑　·　点行囊查看装备</span><span>寻枫可追踪古枫　·　点归卷保存返回</span>':
-    '<span>WASD 移动　·　E 自动挥剑　·　空格 翻滚</span><span>Shift 冲刺　·　Tab 行囊　·　G 寻枫　·　Esc 存档返回</span>';
+    '<span>左侧移动　·　按住挥剑　·　点「弹」格挡</span><span>寻枫可追踪古枫　·　点归卷保存返回</span>':
+    '<span>WASD 移动　·　E 挥剑　·　空格 翻滚　·　H 弹剑</span><span>Shift 冲刺　·　Tab 行囊　·　G 寻枫　·　Esc 存档返回</span>';
   const visit=root.querySelector('.visit');
+  const showcase=root.querySelector('.showcase');
+  showcase.onclick=()=>{
+    if(mode!=='pick')return;
+    sound.unlock();
+    if(onPlay(null,{raw:null,showcase:true})!==false)root.hidden=true;
+  };
   visit.onclick=()=>{
     if(mode!=='pick')return;
     sound.unlock();
@@ -92,14 +98,14 @@ export function gallery(book,onPlay,sound,onPreview){
   }
   function show(next='pick'){
     mode=next;root.hidden=false;button.style.visibility='visible';
-    const manage=mode==='manage';visit.hidden=manage;
+    const manage=mode==='manage';visit.hidden=showcase.hidden=manage;
     heading.textContent=manage?'管理档案':'选择画卷';
     slots.innerHTML='';
     button.innerHTML=manage?'返回画卷':pen+'管理档案';
     hint.innerHTML=manage?'仅可导入空位　·　删除前建议导出备份':shortcuts;
     try{files=NAMES.map((_,i)=>book.read(i))}
     catch{
-      mode='locked';visit.hidden=true;heading.textContent='本地存储不可用';button.style.visibility='hidden';
+      mode='locked';visit.hidden=showcase.hidden=true;heading.textContent='本地存储不可用';button.style.visibility='hidden';
       slots.innerHTML='<div class="dialog"><p>浏览器禁止了本地存储。<br>请允许保存本地数据，或仅体验本局。</p><div class="actions"><button>重新读取</button><button>临时游玩</button></div></div>';
       const [retry,guest]=slots.querySelectorAll('button');
       retry.onclick=()=>show();guest.onclick=()=>{sound.unlock();onPlay(null,{data:null,raw:null});root.hidden=true};

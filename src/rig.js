@@ -74,6 +74,16 @@ function controls(p) {
       c.stance=1-r*.75;
       release(c,ac.cut,t,a);
       if(ac.contact)resistance(c,ac,p);
+    } else if(ac.kind==='guard'){
+      // Fold the off elbow behind the guard. On a successful bind lead
+      // with the shoulder and release the point across the incoming edge.
+      const bind=ac.deflected==null?0:ease(ac.t-ac.deflected,0,.083);
+      const hold=ease(t,1,.76);
+      c.hip=a+.28*hold;c.chest=a+(.59-.95*bind)*hold;c.feet=c.face=a;
+      c.guard=hold;c.stance=.86*hold;c.drop=7+3*hold;
+      c.arm=a-.37+.69*bind;c.reach=24+8*bind;c.handZ=-12+7*bind;
+      c.sword=a-1.22+1.76*bind;c.pitch=.87-.52*bind;
+      c.off=12;c.runArm=0;
     } else if(ac.kind==='dash'){
       const q=1-ease(t,.62,1);
       c.hip=a-.45*q;c.chest=a+.25*q;c.feet=c.face=a;
@@ -115,7 +125,7 @@ function controls(p) {
   // The grip stays at the same fraction of the arm through idle, gait
   // and evades. Attacks already use the angles from their release curve.
   if(ac?.kind!=='attack'){
-    if(p.weapon.twoHanded){
+    if(p.weapon.twoHanded&&ac?.kind!=='guard'){
       // Carry the weight in front of the hips. During an evade keep the
       // hilt in reach and the long edge close to the axis of the roll.
       const a=ac?.dir??f;
@@ -265,14 +275,16 @@ function pairPose(p,pose){
   // An evade can cancel a slash on any legal frame. Carry the last wrist
   // weights through that blend instead of popping directly back to guard.
   const start=ease(p.transition,0,p.blendTime);
-  const lead=c.pairLead=mix(p.from?.pairLead||0,enter*(cross?ease(t,.645,.411):ease(t,.94,.68)),start);
+  const lead=c.pairLead=mix(p.from?.pairLead||0,enter*(cross?ease(t,.583,.411):ease(t,.94,.68)),start);
   const cover=c.pairCover=mix(p.from?.pairCover||0,enter*(cross?ease(t,.498,.30):ease(t,.95,.68)),start);
   const gait=sin(p.phase*TAU),run=c.runArm;
   const lateral=c.chest-.18*run;
-  const guardYaw=lateral-1.08-.8*run-.14*gait*run-.28*c.crouch;
-  const guardPitch=-.245+.052*sin(p.clock*3.35)-.09*run+.17*c.crouch;
+  const chamber=cross?ease(t,.407,.605)*ease(t,1,.796):0;
+  const bind=ac?.kind==='guard'?start*ease(ac.t/ac.dur,1,.76):0;
+  const guardYaw=lateral-1.08-.8*run-.14*gait*run-.28*c.crouch-.57*chamber+1.32*bind;
+  const guardPitch=-.245+.052*sin(p.clock*3.35)-.09*run+.17*c.crouch+.42*chamber+1.03*bind;
   const shoulder=add(pose.left[0],local(c.arm,3.4*c.open*lead,0,1.05*c.open*lead));
-  const hold=local(lateral,13-21*run+3.5*run*gait,-14-5*run,-21+4*run*gait+6*c.crouch);
+  const hold=local(lateral,13-21*run+3.5*run*gait-9*chamber+10*bind,-14-5*run,-21+4*run*gait+6*c.crouch+10*chamber+8*bind);
   const strike=local(c.arm,c.reach,0,c.handZ);
   const target=add(shoulder,blend(hold,strike,lead));
   const pole=local(lateral,-1,-1.34,-1.26);
@@ -344,7 +356,7 @@ export function poseAt(p) {
   const limit=Math.asin(clamp((Math.min(2.3,hand[2])-hand[2])/(6.9+w.length),-1,0));
   // Finish a committed slam at the actual ground plane. A short blade or
   // a retreat raises the wrist, so a fixed world pitch would stop in air.
-  if(p.action?.cut?.brace){
+  if(p.action?.cut?.brace&&!p.action.shield){
     const t=p.action.t/p.action.dur;
     c.pitch=mix(c.pitch,limit,ease(t,.544,.614)*ease(t,.789,.678));
   }

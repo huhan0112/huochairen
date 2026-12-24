@@ -1,5 +1,5 @@
 import {clamp,cos,sin,hypot,atan2,PI,TAU} from '../math.js';
-import {prepareMask,laneLimit} from '../duel.js';
+import {prepareMask,laneLimit,returningSweep} from '../duel.js';
 import {contains} from '../threats.js';
 
 export const RADIUS=336;
@@ -101,6 +101,7 @@ export class SealWaves{
       m.active=m.length/(788+d*85);
       if(late)m.rest=.53;
     }
+    if(e.turnBack&&m.branch)returningSweep(m);
     e.side*=-1;this.step++;prepareMask(g,e,m);
     g.attacks[kind]=(g.attacks[kind]||0)+1;
     return true;

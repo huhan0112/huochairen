@@ -1,19 +1,17 @@
+import {CATALOGUE} from './catalogue.js';
+import {owned,HERB} from './seal/loot.js';
 import {kit} from './equipment.js';
 import {SWORDS} from './weapons.js';
 
 // The grid is a view, never a second copy of the save's ownership ledger.
 // A worn piece is one of the copies already in the pile. The three permanent
 // weapons are choices, not drops and not part of the six-piece set.
-export function inventory({book,gear=[],sword=0,items=[]}={}){
+export function inventory({book,gear=[],series=[],sword=0,items=[]}={}){
   const all=[];
-  kit.forEach(({name},i)=>{
-    const pile=book?.piles?.[i];
-    if(!pile)return;
-    pile.forEach((count,q)=>{
-      if(Number.isSafeInteger(count)&&count>0)
-        all.push({id:`gear-${i}-${q}`,kind:'gear',i,q,name,count,worn:gear[i]===q});
-    });
-  });
+  if(book)for(const x of CATALOGUE){
+    const count=owned(book,x);
+    if(count>0)all.push({...x,kind:'gear',count,worn:gear[x.i]===x.q&&(series[x.i]??0)===x.series});
+  }
   const steel=all.some(e=>e.i===5&&e.worn);
   const active=Number.isInteger(sword)&&SWORDS[sword]?sword:0;
   SWORDS.forEach(({id,name},s)=>{
@@ -23,6 +21,7 @@ export function inventory({book,gear=[],sword=0,items=[]}={}){
   // Optional supplies use their own stable catalogue IDs, independent of
   // translated display names. Never seed the real bag with example supplies.
   const supplies=new Map();
+  if(book?.herbs)items=[...items,{...HERB,count:book.herbs}];
   for(const row of items){
     if(!row||row.id==null||row.id===''||!row.name||!Number.isSafeInteger(row.count)||row.count<1)continue;
     const q=Number.isInteger(row.q)&&row.q>=0&&row.q<=3?row.q:-1;
@@ -42,8 +41,9 @@ const byCount=(a,b)=>b.count-a.count||bySlot(a,b);
 
 // Classify by wearable slot: a dropped steel sword and the permanent weapons
 // all appear under 武器, but only the former has a quality and set bonuses.
-export function bagPage(all,{filter='all',order='slot',page=0,size=30,slot=-1}={}){
+export function bagPage(all,{filter='all',order='slot',page=0,size=30,slot=-1,series=-1}={}){
   const rows=all.filter(e=>{
+    if(series>=0&&e.series!==series)return false;
     if(slot>=0&&e.i!==slot)return false;
     if(filter==='weapon')return e.i===5;
     if(filter==='gear')return e.kind==='gear'&&e.i!==5;

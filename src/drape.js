@@ -2,14 +2,15 @@
 // blade orientation, contact times, the random stream or the save format.
 import {sin,cos,clamp,hypot,mix,wrap,DEPTH,HEIGHT} from './math.js';
 import {SLOTS} from './outfit.js';
+import {styles} from './attire.js';
 
 export const TRAVEL=['竹篾斗笠','素布短褐','缠麻护腕','束带布靴','素环玉佩'];
 export const FULL_LOOK=(1<<TRAVEL.length)-1;
-const parts=TRAVEL.map(name=>Object.freeze({name,travel:true}));
+const parts=styles.map(({names})=>names.map(name=>Object.freeze({name,travel:true})));
 export function setLook(p,bits){
   const mask=bits&FULL_LOOK;
   p.look=mask;p.outfit={};
-  for(let i=0;i<TRAVEL.length;i++)if(mask&(1<<i))p.outfit[SLOTS[i].key]=parts[i];
+  for(let i=0;i<TRAVEL.length;i++)if(mask&(1<<i))p.outfit[SLOTS[i].key]=(parts[p.parts?.[i]??p.style]??parts[0])[i];
   if(mask){
     if(!p.drape)advanceDrape(p,0);
   }else{p.drape=null;p.fabric=null}

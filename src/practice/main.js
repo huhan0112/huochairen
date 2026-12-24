@@ -1,4 +1,4 @@
-import {Practice,subjects,experiments,experimentNotes} from './session.js';
+import {Practice,subjects,experiments,experimentNotes,lesson} from './session.js';
 import {loadArt} from '../paint.js';
 import {SealView,loadStage} from '../seal/stage.js';
 import {STEP,DEPTH,HERO_SCALE} from '../math.js';
@@ -8,30 +8,40 @@ import css from './room.css';
 import alea from 'alea';
 const $=id=>document.getElementById(id);
 const canvas=$('scroll'),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
-canvas.setAttribute('aria-label','练剑场。按住鼠标左键挥剑，方向键移动，按空格翻滚。');
+canvas.setAttribute('aria-label','练剑场。左键挥剑，方向键移动，空格翻滚，H 或鼠标中键弹剑。');
 const sheet=document.createElement('style');sheet.textContent=css;document.head.append(sheet);
 const list=(k,label,options)=>'<label>'+label+' <select id="'+k+'">'+options.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')+'</select></label>';
+const trials='<label>试样 <select id="sample"><optgroup label="对照 · 无正式专长">'+
+  experiments.map((x,i)=>(i===3?'</optgroup><optgroup label="三件专长">':'')+'<option value="'+i+'">'+x+'</option>').join('')+
+  '</optgroup></select></label>';
 const ui=document.createElement('main');
 ui.innerHTML='<header><h1>练剑场<small>隔离试招　·　不读写画卷</small></h1><nav>'+
   list('subject','对手',subjects)+list('sword','武器',SWORDS.map((x,i)=>x.name+' · '+['直剑','重剑','双刀'][i]))+
-  list('sample','试样',experiments)+list('rate','攻速',['原值','100%','250%'])+
-  '<button id="reset">重置</button></nav></header>'+
-  '<div id="hint"></div><output id="veil">展卷中…</output>'+
-  '<footer><strong id="count"></strong><section id="help">WASD 移动　左键挥剑　空格翻滚　Shift 冲刺　1–3 切换武器　V 弱动效　R 重置</section>'+
-  '<div class="actions"><button id="auto">自动挥剑</button><button id="slow">慢放</button><button id="still">暂停</button></div></footer>'+
-  '<aside><button id="roll">滚</button><button id="dash">冲</button></aside><div id="pad"></div>';
+  trials+list('rate','攻速',['原值','100%','250%'])+
+  '<button id="reset">重置</button></nav><div id="hint"></div></header>'+
+  '<output id="veil">展卷中…</output>'+
+  '<footer><strong id="count"></strong><section id="response"></section>'+
+  '<section id="help">WASD 移动　左键 / J 挥剑　H / 中键 弹剑　空格 滚　Shift 冲　1–3 换刃　V 弱动效　R 重置</section>'+
+  '<div class="actions"><button id="auto">自动挥剑</button><button id="slow">慢放</button><button id="still">暂停</button></div>'+
+  '<aside><button id="guard" aria-label="弹剑格挡">弹</button><button id="roll">滚</button><button id="dash">冲</button></aside></footer><div id="pad" hidden></div>';
 document.body.append(ui);
+const coarse=matchMedia('(pointer:coarse)').matches;
 let art,stage,g,view,previous=0,debt=0,left=false,click=false,auto=false,slow=false,pause=false;
-let aim=null,evade=null,sword=null,touch=null,pointer=null,dx=0,dy=0;
+let aim=null,evade=null,sword=null,touch=null,pointer=null,dx=0,dy=0,guard=false;
 let reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const keys=new Set();
 function clear(){
-  left=click=false;aim=evade=sword=touch=pointer=null;keys.clear();dx=dy=debt=previous=0;$('pad').hidden=true;
+  left=click=guard=false;aim=evade=sword=touch=pointer=null;keys.clear();dx=dy=debt=previous=0;$('pad').hidden=true;
+  if(g){
+    g.p.queued=g.p.guardBuffer=g.p.dodgeBuffer=0;g.p.evade=g.p.swap=null;
+    $('sword').value=String(SWORDS.indexOf(g.p.weapon));
+  }
 }
 function play(){
   if(!art||!stage)return;
   Math.random=alea('maple-drill',+$('subject').value);
-  g=new Practice({kind:+$('subject').value,group:+$('sample').value,style:1,
+  const group=+$('sample').value;
+  g=new Practice({kind:+$('subject').value,group,style:group===2?2:1,
     weapon:+$('sword').value,speed:[0,100,250][+$('rate').value],reduced});
   view=new SealView(ctx,art,g,stage);pause=false;clear();draw();
 }
@@ -39,15 +49,22 @@ function draw(){
   if(!view)return;
   view.draw();
   const p=g.p,m=g.practice,live=g.foes.find(e=>!e.dead&&e.move);
-  const ahead=g.mark?'万枫落':g.crack?'分叉地裂':live?moveNames[live.move.kind]:'';
-  $('count').textContent=p.weapon.name+(p.swap&&p.swap!==p.weapon?' → '+p.swap.name:'')+
-    '　'+m.last+'　命中 '+m.hits+'　盾挡 '+m.blocks+'　停顿 '+m.stop+' ms　受击 '+g.stats.hurt+'　气血 '+Math.ceil(p.hp)+' / '+p.maxHP;
-  $('hint').textContent=ahead?'起势　·　'+ahead:experimentNotes[m.group];
-  $('hint').classList.toggle('danger',!!ahead);
+  const ahead=g.mark?'万枫落 · 离开红圈':g.crack?(g.crack.spent?'':'分叉地裂 · 避开裂纹'):
+    live?.move.reverse?'回身扫 · 绕后或弹剑':live?moveNames[live.move.kind]:'';
+  const count=[p.weapon.name+(p.swap&&p.swap!==p.weapon?' → '+p.swap.name:''),m.last,'命中 '+m.hits,
+    '盾挡 '+m.blocks,'停顿 '+m.stop+' ms','受击 '+g.stats.hurt,'气血 '+Math.ceil(p.hp)+' / '+p.maxHP].join('　');
+  if($('count').textContent!==count)$('count').textContent=count;
+  const s=g.stats;
+  $('response').textContent='架剑 '+m.guards+'　弹剑 '+s.parries+'　极闪 '+s.perfect+'　反击 '+s.counters+'　破势 '+s.breaks+'　处决 '+s.executions;
+  const text=m.kind===7?lesson(g,coarse):ahead?'起势　·　'+ahead:experimentNotes[m.group];
+  $('hint').textContent=text;
+  $('hint').classList.toggle('danger',m.kind===7?text.startsWith('现在'):!!ahead);
+  $('guard').setAttribute('aria-pressed',p.action?.kind==='guard');
+  $('guard').classList.toggle('cool',p.guardCD>0&&p.action?.kind!=='guard');
   $('auto').setAttribute('aria-pressed',auto);$('slow').setAttribute('aria-pressed',slow);
   $('still').textContent=pause?'继续':'暂停';$('slow').textContent=slow?'¼ 倍速':'慢放';
   $('veil').hidden=!pause&&g.status==='fighting';
-  $('veil').textContent=g.status==='lost'?'本轮结束　·　重置再试':'暂歇　·　按 P 继续';
+  $('veil').textContent=g.status==='lost'?'本轮结束　·　重置再试':coarse?'暂歇　·　点继续':'暂歇　·　按 P 继续';
 }
 function controls(){
   const down=(a,b)=>Number(keys.has(a)||keys.has(b));
@@ -60,8 +77,8 @@ function controls(){
     const ay=(((aim[1]-innerHeight/2)/view.scale+f.dy)/f.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
     dir=Math.atan2(ay,ax);
   }
-  const result={mx:x/n,my:y/n,fire:left,click,aim:dir,evade,sword,auto:!left&&(auto||keys.has('KeyJ'))};
-  click=false;evade=sword=null;return result;
+  const result={mx:x/n,my:y/n,fire:left,click,aim:dir,evade,sword,guard,auto:!left&&(auto||keys.has('KeyJ'))};
+  guard=click=false;evade=sword=null;return result;
 }
 function tick(ts){
   if(g&&!document.hidden&&!pause&&g.status==='fighting'){
@@ -74,17 +91,26 @@ function tick(ts){
   previous=ts;requestAnimationFrame(tick);
 }
 function toggle(){if(g?.status==='lost')return play();clear();pause=!pause;draw()}
-$('rate').onchange=$('subject').onchange=play;
-$('sample').onchange=()=>{if(g){g.practice.group=+$('sample').value;draw()}};
+$('rate').onchange=$('sample').onchange=play;
+$('subject').onchange=()=>{if(+$('subject').value===7)auto=false;play()};
 $('sword').onchange=()=>sword=+$('sword').value;
 $('auto').onclick=()=>{auto=!auto;draw()};$('slow').onclick=()=>{slow=!slow;draw()};
 $('still').onclick=toggle;$('reset').onclick=play;
-for(const k of ['roll','dash'])$(k).onpointerdown=e=>{e.preventDefault();evade=k};
+const ready=()=>!pause&&g?.status==='fighting'&&!document.hidden;
+function defend(k){
+  if(!ready())return;
+  if(k==='guard')guard=true;
+  else evade=k;
+}
+for(const k of ['guard','roll','dash']){
+  $(k).onpointerdown=e=>{e.preventDefault();defend(k)};
+  $(k).onclick=e=>{if(!e.detail)defend(k)};
+}
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.code;
-  if(e.target.matches('select')&&k.startsWith('Arrow'))return;
-  if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
+  if(e.target.matches?.('select')&&k.startsWith('Arrow'))return;
+  if(k==='Space'||k==='KeyH'||k.startsWith('Arrow'))e.preventDefault();
   if(e.repeat)return;
   if(k==='KeyP'||k==='Escape')return toggle();
   if(k==='KeyR')return play();
@@ -92,21 +118,32 @@ addEventListener('keydown',e=>{
   if(k==='KeyE')return $('auto').click();
   if(k==='KeyQ')return $('slow').click();
   if(/^Digit[123]$/.test(k)){sword=+k[5]-1;$('sword').value=String(sword)}
-  if(pause)return;
+  if(!ready())return;
   keys.add(k);
+  if(k==='KeyH')guard=true;
+  if(k==='KeyJ')click=true;
   if(k==='Space')evade='roll';
   if(k.startsWith('Shift'))evade='dash';
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
-  if(e.button!==0||pause||!g)return;
+  if(!ready()||e.button!==0)return;
   canvas.setPointerCapture(e.pointerId);
   if(e.pointerType!=='mouse'&&e.clientX<innerWidth*.43&&!touch){
     touch={id:e.pointerId,x:e.clientX,y:e.clientY};
     const pad=$('pad');pad.hidden=false;pad.style.left=touch.x+'px';pad.style.top=touch.y+'px';
   }else{pointer=e.pointerId;left=click=true;aim=[e.clientX,e.clientY]}
 };
+// A mouse pressing the wheel while already holding the left button sends
+// mousedown without another pointerdown. Catch that chord exactly once.
+canvas.onmousedown=e=>{
+  if(e.button===1||e.button===2){
+    e.preventDefault();aim=[e.clientX,e.clientY];defend(e.button===1?'guard':'dash');
+  }
+};
+canvas.onauxclick=e=>e.preventDefault();
+canvas.onmouseup=e=>{if(e.button===0)left=false};
 canvas.onpointermove=e=>{
   if(e.pointerId===touch?.id){
     const x=e.clientX-touch.x,y=e.clientY-touch.y,n=Math.max(34,Math.hypot(x,y));dx=x/n;dy=y/n;

@@ -2,6 +2,7 @@ import {TAU,PI,cos,sin,clamp,min,max,mix,ease,DEPTH} from './math.js';
 import {glow,gleam,oval,line,poly,spear,sprite,offscreen} from './paint.js';
 import {pigment,vermilion} from './brush-pigment.js';
 import {committed} from './threats.js';
+import {posture,PARRY,GUARD,GUARD_CD,glanceable} from './riposte.js';
 
 // Like the rest of the terrain, the ink seal is projected once, after rotation.
 function contour(c,m,r,x=0,to=m.length){
@@ -89,13 +90,13 @@ export function tell(c,e,g,front){
   c.save();c.translate(m.x,m.y*DEPTH);c.scale(1,DEPTH);c.rotate(m.a);
   c.lineCap=c.lineJoin='round';
   if(!front){
-    c.globalAlpha=wind?.68+.32*t:1-t;
+    c.globalAlpha=wind?.68+.32*t:(m.spent?.16:1)*(1-t);
     wash(c,m,r,advance);
     if(wind&&m.kind==='quake')split(c,m,r,t);
     if(wind&&m.kind==='sweep'){
       c.save();c.scale(1,m.side);
       for(let i=0;i<3;i++){
-        const u=(t+i*.28)%1,h=m.half*(2*u-1),d=r*(.47+i*.18);
+        const u=((reduced?.17:t)+i*.28)%1,h=m.half*(2*u-1),d=r*(.47+i*.18);
         arc(c,d,max(-m.half,h-.7),h,3.7,'#821e16ab');
         arc(c,d,max(-m.half,h-.58),h,1.7,'#ffdc85');
         c.save();c.rotate(h);
@@ -110,7 +111,7 @@ export function tell(c,e,g,front){
     }
     c.restore();return;
   }
-  c.globalAlpha=wind?.74+.23*t:1-t*t;
+  c.globalAlpha=wind?.74+.23*t:(m.spent?.32:1)*(1-t*t);
   if(wind||m.line){
     // Keep the exact hit edge readable over trees and dense crowds. The
     // bright advancing inner stroke reaches the end only on the release tick.
@@ -155,11 +156,87 @@ export function tell(c,e,g,front){
     if(m.branch){
       c.save();c.rotate(b);
       line(c,[[19,0],[r,0]],'#812717',11);line(c,[[24,0],[r,0]],'#ffe699',4);
-      gleam(c,r,0,21,.65,'#ffbd48');c.restore();
+      if(!reduced)gleam(c,r,0,21,.65,'#ffbd48');c.restore();
     }
     arc(c,r-13,a,b,20,'#591a1ab3');arc(c,r-13,a,b,13,'#d73b19');
     arc(c,r-10,a,b,4,'#ffda86');arc(c,r-5,a,b,2,'#fff4de');
     for(let i=0;i<6&&b-i*.088>a;i++)arc(c,r-30-i*4,a,b-i*.088,2.2,'#b32d1773');
+  }
+  c.restore();
+}
+
+// Draw last in screen-sized ink, after hit numbers and the portrait wash.
+// The foot marks remain independent of the optional damage-number layer.
+export function combatSigns(c,g,ratio){
+  const p=g.p,t=g.time;
+  if(p.down)return;
+  const s=clamp(ratio/c.getTransform().a,.72,3.5);
+  const jade='#b2fff0',gold='#ffda88',paper='#fff3d8';
+  c.save();c.lineCap='round';c.lineJoin='round';
+  c.textAlign='center';c.textBaseline='middle';
+  c.font='bold 13px KaiTi, "Microsoft YaHei", serif';
+  const ac=p.action,armed=p.counterUntil>t;
+  const reply=armed?p.counterName+' · 出剑':ac?.counter?p.counterName:
+    p.answer?.until>t?p.answer.label:'';
+  // Reserve the hero's caption first. On small screens an archer's lock
+  // can otherwise land directly behind the response prompt.
+  const notes=reply?[[p.x/s,(p.y*DEPTH-79)/s-13,c.measureText(reply).width/2+7]]:[];
+  function mark(label,color,fraction){
+    const w=c.measureText(label).width/2+6;
+    poly(c,[[-w-2,-7],[w-1,-10],[w+2,8],[-w,10]],'#122b2de6');
+    c.fillStyle=color;c.fillText(label,0,0);
+    if(fraction!=null)line(c,[[-w,10],[-w+2*w*clamp(fraction),10]],color,1.8);
+  }
+  for(const e of g.foes){
+    if(e.dead||e.withdraw)continue;
+    const m=e.move,wind=m&&e.state==='wind',broken=e.brokenUntil>t;
+    const debt=posture(e,t);
+    const open=e.elite&&e.state==='recover'&&!g.mark&&(!g.crack||g.crack.spent);
+    const recent=t-e.guardAt<.46;
+    if(!debt&&!broken&&!open&&!recent&&!wind)continue;
+    c.save();c.translate(e.x,e.y*DEPTH+e.r*.7);c.scale(s,s);
+    if(debt&&!broken){
+      line(c,[[-16,3],[16,3]],'#1c292bdb',4);
+      line(c,[[-16,3],[-16+.32*debt,3]],gold,2);
+    }
+    let dy=17;
+    const x=e.x/s,y=(e.y*DEPTH+e.r*.7)/s;
+    const width=broken?44:m?.reverse?27:21;
+    for(let i=0;i<notes.length;i++){
+      const clash=notes.find(([nx,ny,w])=>Math.abs(nx-x)<w+width&&Math.abs(ny-y-dy)<21);
+      if(!clash)break;
+      dy=clash[1]-y-22;
+    }
+    c.translate(0,dy);
+    if(broken||open||recent||wind&&(e.timer<=.33||e.elite||m.kind==='arrow'))notes.push([x,y+dy,width]);
+    if(broken)mark('破势 · 出剑',gold,(e.brokenUntil-t)/1.15);
+    else if(open)mark('追击',jade,e.timer/(e.recoverSpan||1));
+    else if(recent)mark(e.guardNote,e.guardNote==='绕侧'?jade:gold);
+    else if(wind){
+      const label=m.reverse?'回身扫':m.kind==='arrow'?'锁箭':
+        m.kind==='quake'?'震地':m.kind==='charge'?'横闪':m.kind==='sweep'?'横扫':'';
+      const soon=e.timer<=.33;
+      if(label||soon){
+        const action=glanceable(m.kind)?'可弹':'闪';
+        mark(label||action,soon?gold:paper,1-e.timer/m.wind);
+      }
+    }
+    c.restore();
+  }
+  if(p.guardCD>0){
+    c.save();c.translate(p.x,p.y*DEPTH);c.scale(1,DEPTH);c.rotate(p.a);
+    const guarding=ac?.kind==='guard'&&!ac.used&&ac.t<=GUARD;
+    const r=guarding?39:29;
+    arc(c,r,-1.1,1.1,5,'#133536bf');
+    arc(c,r,-1.1,guarding?1.1:-1.1+2.2*(1-p.guardCD/GUARD_CD),guarding?3.3:2,
+      guarding&&ac.t<=PARRY?jade:gold);
+    c.restore();
+  }
+  if(reply){
+    c.save();c.translate(p.x,p.y*DEPTH-79);c.scale(s,s);c.translate(0,-13);
+    mark(reply,armed||ac?.counter||reply.endsWith('反击')?jade:gold,
+      armed?(p.counterUntil-t)/(p.counterName==='极闪'&&p.school===1?1.25:.85):null);
+    c.restore();
   }
   c.restore();
 }

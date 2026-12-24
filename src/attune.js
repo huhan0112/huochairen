@@ -281,7 +281,7 @@ export function progress(c,g,pause=false,touch=false){
   if(!pause&&g.age<5.5&&!g.deathNotice&&!g.stats.downs){
     c.globalAlpha=ease(g.age,5.5,3.8);
     glow(c,0,-36,302,'#102827',.82,.083);
-    text(c,touch?'按住山野挥剑  ·  阵亡清空等级、经验和碎片':'左键挥剑  ·  1 / 2 / 3 换武器  ·  阵亡清空等级、经验和碎片',0,-36,14.5,pearl,numbers);
+    text(c,touch?'按住挥剑  ·  点「弹」格挡  ·  阵亡重置等级和碎片':'左键挥剑  ·  H 弹剑  ·  1 / 2 / 3 换武器  ·  阵亡清空等级、经验和碎片',0,-36,14.5,pearl,numbers);
     c.globalAlpha=1;
   }
   if(g.deathNotice>0){
@@ -294,6 +294,9 @@ export function progress(c,g,pause=false,touch=false){
     c.resetTransform();c.globalAlpha=1;c.fillStyle='#081e22a8';c.fillRect(0,0,w,h);
     c.translate(w/2,h/2);c.scale(s,s);
     text(c,'暂 停',0,-26,58,pearl,brush);
+    text(c,'H / 中键 弹剑    ·    空格 翻滚    ·    Shift 冲刺',0,-159,16,gold,numbers);
+    text(c,'临击闪避或弹剑后出剑反击，敌人破势时再出剑处决',0,-126,15,pearl,numbers);
+    text(c,'冲撞、震地与落枫不可格挡，需避开红印',0,-98,15,pearl,numbers);
     text(c,'P 继续战斗     ·     Esc 保存并返回画卷',0,36,18,gold,numbers);
     text(c,'N 伤害数字     ·     V 减弱特效     ·     M 声音',0,69,15,pearl,numbers);
     text(c,'[ / ] 镜头震动 '+Math.round(g.fx.shakeScale*100)+'%     ·     减弱特效 '+(g.fx.reduced?'开':'关'),0,176,15,pearl,numbers);

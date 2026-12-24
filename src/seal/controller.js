@@ -2,7 +2,7 @@ import {SWORDS} from '../weapons.js';
 import {loadArt} from '../paint.js';
 import {AudioBus} from '../sound.js';
 import {STEP,DEPTH,HERO_SCALE} from '../math.js';
-import {trials,collection,filled,empty,LIMIT,qualities} from './loot.js';
+import {plainSeries,trials,collection,filled,empty,LIMIT,qualities} from './loot.js';
 import {SealTrial} from './trial.js';
 import {advice,title as moveName} from './duel.js';
 import {treasureFlight} from './treasure.js';
@@ -11,7 +11,7 @@ import {Procession,INTRO_SECONDS} from './procession.js';
 import {Book,rewardTile} from './book.js';
 import paper from '../../art/valley-banks.png';
 import icons from '../../art/travel-kit.png';
-import attire from '../../art/attire-atlas.png';
+import {preloadDrops} from '../catalogue-icons.js';
 import font from '../../art/seal.woff2';
 
 import {root} from './root.js';
@@ -20,14 +20,14 @@ import {root} from './root.js';
 // Only the world owner can supply a real traveller or commit a victory.
 export function createSeal(host=null){
 const $=id=>root.getElementById(id);
-const state={book:collection(),gear:empty(),d:0,sword:0};
+const state={book:collection(),gear:empty(),series:plainSeries(),d:0,sword:0};
 const sound=host?.sound||new AudioBus();
 const coarse=matchMedia('(pointer:coarse)').matches;
 let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gameArgs=new URLSearchParams(location.search);
 const manual=gameArgs.has('probe');
 let art,map,atlas,g,view,scene='home',auto=coarse,raf=0,previous=null,carry=0,toastTimer,ready=false;
-let left=false,click=false,mouse=null,evade=null,sword=null,stick=null,move=[0,0],stage=-1;
+let left=false,click=false,parry=false,mouse=null,evade=null,sword=null,stick=null,move=[0,0],stage=-1;
 let guard=0,unsealTime=0,interrupted=false,paintRevision=0,retry=0;
 // This compact battle, unlike the open world, repaints a single full-screen
 // sheet every frame. Keep it in software-backed memory so Edge need not
@@ -36,7 +36,7 @@ const context=()=>$('play').getContext('2d',{alpha:false,willReadFrequently:true
 let procession,scenery,elapsed=0,idle=0,passageRaf=0,lastSceneFrame=null;
 let prior='home',finished=false;
 const keys=new Set(),paperBook=new Book(state,()=>{
-  if(host)host.equip(state.gear,state.travel);
+  if(host)host.equip(state.gear,state.travel,state.series);
   if(procession)procession.cast(state);
   refresh();
 },notice);
@@ -56,7 +56,7 @@ function goBack(){
   exit();
 }
 function enter(travel,type){
-  state.travel=travel;state.book=travel.kit.book;state.sword=travel.sword;state.gear=travel.kit.gear.slice();
+  state.travel=travel;state.book=travel.kit.book;state.sword=travel.sword;state.gear=travel.kit.gear.slice();state.series=travel.kit.series.slice();
   state.d=travel.level>=trials[travel.kit.lastTier??0].level?(travel.kit.lastTier??0):0;finished=false;auto=travel.auto;reduced=travel.reduced;
   $('sound').textContent=sound.muted?'静音':'声音开';$('sound').setAttribute('aria-pressed',!sound.muted);
   if(type){prior='away';setScene(type);paperBook.show(type)}else home();
@@ -70,7 +70,7 @@ function notice(text){
   toastTimer=setTimeout(()=>$('toast').hidden=true,1700);
 }
 function resetInput(){
-  click=left=false;sword=evade=mouse=stick=null;
+  parry=click=left=false;sword=evade=mouse=stick=null;
   keys.clear();move=[0,0];$('stick').firstElementChild.style.transform='';
 }
 function setScene(s){
@@ -95,7 +95,7 @@ function refresh(){
   $('bagCount').textContent=b.earned.reduce((a,b)=>a+b,0)+' 件';
   $('difficulties').innerHTML=trials.map((t,i)=>'<button data-tier="'+i+'" aria-pressed="'+(i===d)+'"'+(state.travel&&t.level>state.travel.level?' disabled':'')+'>'+t.name+'<small>'+t.level+' 级'+(state.travel&&t.level>state.travel.level?'解锁':'')+'</small></button>').join('');
   $('tierNote').textContent=trials[d].copy;
-  $('entryGift').textContent=!b.total?'首胜额外获赠一件白装':d===2?'必得一件　·　'+b.dry+' / '+LIMIT:b.repeat>=2?'下次必补未得部位':'通关必得一件行旅装备';
+  $('entryGift').textContent=!b.total?'首胜额外获赠一件白装':d===2?'必得一件　·　'+b.dry+' / '+LIMIT:b.repeat>=2?'下次必补未得部位':'必得一件装备与一株枫露草';
   const t=state.travel,rest=t?.kit.remaining(t.id)||0;
   $('start').disabled=$('stone').disabled=!ready||!allowed(d);
   $('start').querySelector('span').textContent=!ready?'展卷中':rest?'歇印 '+Math.ceil(rest)+' 秒':allowed(d)?'入谷守印':'十二级开启';
@@ -142,7 +142,8 @@ function hud(){
   const hints=['侧闪狐影，避开短刀','绕开正面，先制弓手','穿过箭道，绕击盾卫'];
   const m=boss?.move;
   $('waveText').textContent=k===1?hints[g.tier]:k===2?'山魈将至，留一次闪避':k===5?'古枫归静':
-    g.mark?'万枫落　·　离开红圈':g.crack?'分叉地裂　·　避开裂纹':
+    g.mark?'万枫落　·　离开红圈':g.crack?(g.crack.spent?'余震已散　·　趁隙追击':'分叉地裂　·　避开裂纹'):
+    m?.reverse?'回身扫　·　绕后或弹剑':
     m?({sweep:'折枝横扫　·　绕至背后',charge:'奔山撞　·　横向闪避',quake:'裂地震岳　·　撤出圆圈'})[m.kind]:
     boss?.state==='recover'?'山魈力竭　·　趁隙追击':'观察山魈起势';
   $('clock').textContent=k===1?String(w.guards):k===2?'破':k===5?'成':Math.ceil(100*boss.hp/boss.maxHp)+'%';
@@ -171,7 +172,7 @@ function renderSummary(won){
   const t=g.time.toFixed(1);
   setScene(won?'won':'lost');
   const title=won?'枫印已成':'此印未成';
-  const note=won?host?'已入行囊 · 此树游历 90 秒后复苏':'已入行囊，点选装备查看。':'失守不消耗首胜和保底。';
+  const note=won?host?'另得枫露草 ×1 · 此树游历 90 秒后复苏':'另得枫露草 ×1 · 点选装备查看。':'失守不消耗首胜和保底。';
   $('result').innerHTML='<span class="serial">丹 枫 谷　/　'+g.rule.name+'</span><h2>'+title+'</h2>'+
     '<p class="summary">'+t+' 秒　·　斩敌 '+g.stats.killed+'　·　受击 '+g.stats.hurt+'　·　闪避 '+(g.stats.rolls+g.stats.dashes)+'</p>'+
     (won?'<div class="treasure">'+items.map(rewardTile).join('')+'</div>':
@@ -196,6 +197,7 @@ function finish(){
   // Save before the very first pickup frame, including the tree's cooldown.
   if(host)host.won(state.travel);
   if(reduced||manual&&!gameArgs.has('reveal'))return renderSummary(true);
+  preloadDrops(g.reward);
   setScene('settling');unsealTime=performance.now();
   function animate(ts){
     if(scene!=='settling')return;
@@ -209,7 +211,8 @@ function pause(){
   if(scene!=='fight')return;
   setScene('paused');
   $('result').innerHTML='<span class="serial">丹 枫 谷　/　'+g.rule.name+'</span><h2>暂歇</h2><p class="summary">击破守卫阵，斩退朱枫山魈。</p>'+
-  '<p class="resNotes">'+(coarse?'左侧摇杆移动，按住战场持续挥剑。<br>点「滚」「冲」闪避，点「换」切换武器。':'WASD 移动　·　鼠标左键挥剑　·　E 自动挥剑<br>空格翻滚　·　Shift 冲刺　·　1 / 2 / 3 切换武器'+(g.gear[5]>=0?'　·　4 素铁剑':''))+'<br>失守或离开不消耗首胜与保底。</p>'+
+  '<p class="resNotes">'+(coarse?'摇杆移动，按住挥剑，点「换」换武器。<br>点「滚」「冲」闪避，点「弹」格挡。':'WASD 移动　·　左键挥剑　·　E 自动　·　H / 中键 弹剑<br>空格翻滚　·　Shift 冲刺　·　1 / 2 / 3 换武器'+(g.gear[5]>=0?'　·　4 '+g.steel.name:''))+
+  '<br>临击闪避或弹剑后出剑反击，破势后再出剑处决。<br>冲撞和地面攻击不可格挡。失守或离开不消耗首胜与保底。</p>'+
   '<div class="endBtns"><button data-home>放弃本次守印</button><button class="red" data-resume>继续守印</button></div>';
 }
 function resume(){
@@ -228,11 +231,11 @@ function input(){
     const ay=(((mouse[1]-innerHeight*.5)/view.scale+f.dy)/f.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
     if(Math.hypot(ax,ay)>10)aim=Math.atan2(ay,ax);
   }
-  const o={mx:x/len,my:y/len,aim,fire:left,auto:!left&&(keys.has('KeyJ')||auto),click,evade,sword};
-  click=false;evade=sword=null;return o;
+  const o={mx:x/len,my:y/len,aim,fire:left,auto:!left&&(keys.has('KeyJ')||auto),click,evade,sword,guard:parry};
+  parry=click=false;evade=sword=null;return o;
 }
 function run(count,controls){
-  for(let i=0;i<count&&g.status==='fighting';i++)g.step(controls?{...controls,evade:i?null:controls.evade,click:i?false:controls.click}:input());
+  for(let i=0;i<count&&g.status==='fighting';i++)g.step(controls?{...controls,evade:i?null:controls.evade,guard:!i&&controls.guard,click:i?false:controls.click}:input());
   draw();
   if(g.status!=='fighting')finish();
 }
@@ -282,10 +285,10 @@ function beginEncounter(){
   cancelAnimationFrame(passageRaf);passageRaf=0;
   resetInput();stage=-1;
   if(host)host.remember(state.d);
-  g=new SealTrial(state.d,{gear:state.gear,sword:state.sword,travel:state.travel,sound:(...args)=>sound.play(...args),reduced});
+  g=new SealTrial(state.d,{gear:state.gear,series:state.series,sword:state.sword,travel:state.travel,sound:(...args)=>sound.play(...args),reduced});
   if(host){g.feedback.visible=state.travel.numbers;g.fx.shakeScale=state.travel.shakeScale}
   view=new SealView(context(),art,g,scenery);
-  $('guide').textContent='WASD 移动　左键 挥剑　空格 翻滚　Shift 冲刺　1–3 切换武器'+(g.gear[5]>=0?'　4 素铁剑':'');
+  $('guide').textContent='WASD 移动　左键 挥剑　H 弹剑　空格 滚　Shift 冲　1–3 换刃'+(g.gear[5]>=0?'　4 '+g.steel.name:'');
   if(coarse)$('guide').textContent='';
   autoLabel();setScene('fight');draw();schedule();
 }
@@ -330,6 +333,8 @@ function bind(){
       if(k==='Escape'||k==='KeyP'||k==='Tab')pause();
       else if(k==='KeyM')toggleSound();
       else if(k==='KeyE')toggleAuto();
+      else if(k==='KeyH')parry=true;
+      else if(k==='KeyJ')click=true;
       else if(k==='Space'||k==='KeyK')evade='roll';
       else if(k==='ShiftLeft'||k==='ShiftRight'||k==='KeyL')evade='dash';
       else if(/^Digit[1234]$/.test(k))sword=+k[5]-1;
@@ -404,6 +409,7 @@ function bind(){
     if(scene!=='fight'||interrupted)return;
     e.preventDefault();canvas.setPointerCapture(e.pointerId);mouse=[e.clientX,e.clientY];
     if(e.button===2)evade='dash';
+    if(e.button===1)parry=true;
     if(e.button===0)left=click=true;
   };
   canvas.onpointermove=e=>{if(scene==='fight')mouse=[e.clientX,e.clientY]};
@@ -420,12 +426,14 @@ function bind(){
   pad.onpointermove=drag;
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(stick===e.pointerId){move=[0,0];stick=null;pad.firstElementChild.style.transform=''}};
   root.querySelectorAll('[data-dodge]').forEach(b=>b.onpointerdown=e=>{e.preventDefault();if(scene==='fight')evade=b.dataset.dodge});
+  $('parry').onpointerdown=e=>{e.preventDefault();if(scene==='fight')parry=true};
+  $('parry').onclick=e=>{if(!e.detail&&scene==='fight')parry=true};
   return keyAction;
 }
 async function open(){
   const fontFace=new FontFace('Maple Ink','url('+font+')');document.fonts.add(fontFace);
   const style=document.createElement('style');
-  style.textContent='.art{background-image:url('+icons+')} .medal.skin .art{background-image:url('+attire+');background-size:400% 300%}';
+  style.textContent='.art{background-image:url('+icons+')}';
   (host?root:document.head).append(style);
   if(host){
     $('gate').querySelector('nav').insertAdjacentHTML('beforeend','<i></i><button data-leave>返回山野</button>');

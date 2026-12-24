@@ -1,15 +1,16 @@
 import alea from 'alea';
-import {slotRect,partFor} from '../attire.js';
-import {qualities,trials,field,collection,slots,settle,filled,pct,LIMIT,goldMean,COOLDOWN,DROUGHT,DUPLICATES,MAX_CLEARS} from './loot.js';
+import {gearIcon} from '../catalogue-icons.js';
+import {slotRect} from '../attire.js';
+import {qualities,trials,field,collection,slots,settle,filled,pct,LIMIT,goldMean,COOLDOWN,DROUGHT,DUPLICATES,MAX_CLEARS,empty,plainSeries,bestOutfit} from './loot.js';
 import {FittingRoom} from './fitting.js';
 import {amount,labels} from '../equipment.js';
 import {root} from './root.js';
 const $=id=>root.getElementById(id);
 const qs=qualities;
 const cssRank=q=>'style="color:'+qs[q].ink+'"';
-export function icon(i,q=-1,style=0){
-  const {x,y,cols,rows}=slotRect(i,style);
-  return '<span class="medal '+(style?'skin ':'')+(q<0?'empty':'')+'" style="--pos:'+(x*100/(cols-1))+'% '+(y*100/(rows-1))+'%;'+(q<0?'':'--tint:'+qs[q].ink+';--glint:'+qs[q].light)+'"><i class="art"></i></span>';
+function icon(i){
+  const {x,y,cols,rows}=slotRect(i);
+  return '<span class="medal empty" style="--pos:'+(x*100/(cols-1))+'% '+(y*100/(rows-1))+'%"><i class="art"></i></span>';
 }
 const stat=(i,q)=>labels[slots[i].stat]+' '+amount(slots[i].stat,slots[i].values[q]);
 const n=v=>v.toLocaleString('zh-CN');
@@ -19,9 +20,9 @@ function oddsRow(t){
   return t.odds.map((r,i)=>'<td '+cssRank(i)+'>'+pct(r)+'</td>').join('');
 }
 export function rewardTile(item,index){
-  const {i,q,pity,force,source,before,upgrade}=item;
-  const reason=pity?'传说保底':force?'补齐缺位':source==='首胜'?'首胜加赠':before<0?'新部位':upgrade?'品质提升':'同款入囊';
-  return `<div><button data-try-item="${index}" aria-label="查看${qs[q].name}${slots[i].name}">${icon(i,q,partFor(q))}<b>${slots[i].name}</b><span ${cssRank(q)}>${qs[q].name} · ${stat(i,q)}</span><em>${reason}</em></button></div>`;
+  const {i,q,pity,force,source,before,upgrade,name,series,duplicate}=item;
+  const reason=pity?'传说保底':force?'补齐缺位':source==='首胜'?'首胜加赠':before<0?'新部位':upgrade?'品质提升':duplicate?'同款入囊':'新款入囊';
+  return `<div><button data-try-item="${index}" aria-label="查看${qs[q].name}${name}">${gearIcon(series,q,i)}<b>${name}</b><span ${cssRank(q)}>${qs[q].name} · ${stat(i,q)}</span><em>${reason}</em></button></div>`;
 }
 // The real tally is read-only. Rolls below use an independent book and RNG.
 function wildProgress(b){
@@ -76,11 +77,11 @@ export class Book{
         '<table class="ledger"><thead><tr><th>难度</th>'+qs.map((q,i)=>'<th><span class="legend" '+cssRank(i)+'><i></i>'+q.name+'</span></th>').join('')+
         '</tr></thead><tbody>'+trials.map((t,i)=>'<tr class="'+(i===s.d?'sel':'')+'"><td>'+t.name+' <small>Lv.'+t.level+'</small></td>'+oddsRow(t)+'</tr>').join('')+
         '</tbody></table><p>表中为基础概率。首次通关再送一件不同部位的白装，三档共用一次。</p>'+
-        '<dl class="details"><dt>补缺</dt><dd>连续两次主奖励都是已有部位，下一件从缺少的部位中等概率抽取。不同品质可混穿成套。</dd>'+
-        '<dt>传说</dt><dd>烬印最多 '+LIMIT+' 次必出传说，出金重计。金装集齐前不重复，换难度保留计数。</dd>'+
+        '<dl class="details"><dt>补缺</dt><dd>连续两次主奖励都是已有部位，下一件从缺少的部位中等概率抽取。三系等概率，可混穿成套。同系三件激活专长，三比三取衣服所属系列。</dd>'+
+        '<dt>传说</dt><dd>烬印最多 '+LIMIT+' 次必出传说，出金重计。金装优先补齐缺金的部位，换难度保留计数。</dd>'+
         '<dt>失守</dt><dd>失败不发装备，保留首胜和保底。'+(s.travel?'':'守印不叠加野外掉落。')+'</dd></dl>'+
         (s.travel?progress(s.book):'')+'<hr><h3>野外偶得'+(s.travel?' · '+s.book.fieldDrops+' 件':'')+'</h3>'+
-        '<p style="margin-top:.5em">普通敌人每次折算 '+pct(field[0].chance)+'，精英 '+pct(field[1].chance)+'。敌人越强，合并的掉落机会越多，单只至多一件。掉装后间隔 '+COOLDOWN+' 秒，累计战斗 '+(DROUGHT/60)+' 分钟未出，下一只精英必掉。守印不计入野外战斗。</p>'+(s.travel?wildProgress(s.book):'')+
+        '<p style="margin-top:.5em">普通敌人每次折算 '+pct(field[0].chance)+'，精英 '+pct(field[1].chance)+'。敌人越强，合并的掉落机会越多，单只至多一件。掉装后间隔 '+COOLDOWN+' 秒，累计战斗 '+(DROUGHT/60)+' 分钟未出，下一只精英必掉。守印不计入野外战斗。每次守印获胜或野外掉装附赠枫露草一株。</p>'+(s.travel?wildProgress(s.book):'')+
         '</section><section id="sim"></section></div>';
       this.updateSim();return;
     }
@@ -88,6 +89,7 @@ export class Book{
   }
   updateSim(){
     const b=this.sim,d=this.sampleTier,last=this.recent;
+    const {series}=bestOutfit(b,empty(),plainSeries());
     $('folio').querySelectorAll('.ledger tbody tr').forEach((row,i)=>row.classList.toggle('sel',i===d));
     $('sim').innerHTML='<div class="sub"><h3>模拟掉落</h3><span>不计入行囊</span></div>'+
       '<div class="switches">'+choose('sample',d)+'</div><p>每次模拟代表一次成功守印，首胜赠礼和保底均按实战规则结算。</p>'+
@@ -95,8 +97,8 @@ export class Book{
       '<div class="sub"><span>共 '+n(b.total)+' 次　·　加赠 '+b.gifts+' 件</span><span>烬印计数 '+b.dry+' / '+LIMIT+'</span></div>'+
       '<div class="simTotals">'+qs.map((q,j)=>'<div '+cssRank(j)+'><b>'+n(b.earned[j])+'</b><small>'+q.name+'</small></div>').join('')+
       '</div><hr><div class="sub"><h3>已得部位</h3><span>'+filled(b.best)+' / 6　·　补缺 '+b.forced+' 次</span></div>'+
-      '<div class="icons">'+b.best.map((q,i)=>icon(i,q)).join('')+'</div><div class="note">展示各部位最高品质。传说保底已生效 '+b.rarePity+' 次。</div>'+
-      '<div class="simList"><b>'+(last?'最近一次':'从零开始收集')+'</b>'+(last?last.map(x=>'<span '+cssRank(x.q)+'>'+qs[x.q].name+' · '+slots[x.i].name+(x.pity?'（保底）':x.force?'（补缺）':x.source==='首胜'?'（首胜）':'')+'</span>').join('　'):'首次通关可得两件，最晚第 '+MAX_CLEARS+' 次集齐六个部位。')+'</div>'+
+      '<div class="icons">'+b.best.map((q,i)=>q<0?icon(i):gearIcon(series[i],q,i)).join('')+'</div><div class="note">展示各部位最高品质。传说保底已生效 '+b.rarePity+' 次。</div>'+
+      '<div class="simList"><b>'+(last?'最近一次':'从零开始收集')+'</b>'+(last?last.map(x=>'<span '+cssRank(x.q)+'>'+qs[x.q].name+' · '+x.name+(x.pity?'（保底）':x.force?'（补缺）':x.source==='首胜'?'（首胜）':'')+'</span>').join('　'):'首次通关可得两件，最晚第 '+MAX_CLEARS+' 次集齐六个部位。')+'</div>'+
       '<p style="margin-top:.6em">'+(this.resultNote||'只打烬印时，计入保底，平均约 '+goldMean().toFixed(1)+' 次通关获得一件传说。')+'</p>';
   }
 }

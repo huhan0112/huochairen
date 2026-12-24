@@ -24,7 +24,8 @@ test('legacy v4 reward, cloth and weapon restore before any tick without a null 
   const g=fresh(),k=g.travel;
   settle(k.book,0,zeros);k.equip(g,k.book.best);k.finish('0,-1');
   const data=copy(g);
-  delete data.kit.fieldTime;delete data.kit.fieldDrops;
+  data.schema=4;Object.assign(data.kit,{piles:k.book.piles,gear:k.gear});
+  for(const key of ['stacks','worn','materials','fieldTime','fieldDrops'])delete data.kit[key];
   const h=restore(data);
   assert.ok(h.p.pose&&h.p.drape&&h.p.silk);
   assert.equal(h.p.look,3);assert.deepEqual(h.run.stats,g.run.stats);

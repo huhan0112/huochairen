@@ -109,24 +109,25 @@ with sync_playwright() as pw:
     before=ev('JSON.stringify([ink.g.travel.gear,ink.g.run.stats,ink.g.travel.book])')
     first=ev('ink.valley.game.reward[0]')
     selected=p.locator('.bagGrid [data-entry][aria-pressed=true]')
-    assert selected.get_attribute('data-entry')==f"gear-{first['i']}-{first['q']}"
+    assert selected.get_attribute('data-entry')==first['id']
     assert ev('ink.g.travel.gear.every(q=>q===-1)')
     assert p.locator('#room [data-skin],#room [data-keep-skin],#room [data-lift]').count()==0
     shot('reward-detail')
     click('[data-filter=all]')
     assert p.locator('.bagGrid > button,.bagGrid > .vacancy').count()==20
-    assert p.locator('.bagGrid [data-entry]').count()==5  # 3 permanent weapons, 2 new drops
+    assert p.locator('.bagGrid [data-entry]').count()==6  # 3 permanent weapons, 2 new drops, 1 herb stack
     assert ev('JSON.stringify([ink.g.travel.gear,ink.g.run.stats,ink.g.travel.book])')==before
     click('[data-best]');shot('equipped')
-    assert ev('ink.g.travel.gear.every((q,i)=>q<0||ink.g.p.parts[i]===(q===0?1:2))')
+    assert ev('ink.g.travel.gear.every((q,i)=>q<0||ink.g.p.parts[i]===1+q+4*ink.g.travel.series[i])')
     kit=ev('ink.g.travel.snapshot()');stats=ev('ink.g.run.stats')
-    assert sum(q>=0 for q in kit['gear'])==2
+    assert sum(item is not None for item in kit['worn'])==2
+    assert kit['materials']==[['maple-herb',1]]
     key('Escape');scene('won');key('f');scene('away')
     key('f');scene('home');assert p.locator('#start').is_disabled()
     key('Escape');key('Escape');p.locator('#gallery').wait_for()
     p.reload();p.locator('.populated').first.wait_for();key('1')
     assert ev('ink.g.travel.snapshot()')==kit
-    assert ev('ink.g.travel.gear.every((q,i)=>q<0||ink.g.p.parts[i]===(q===0?1:2))')
+    assert ev('ink.g.travel.gear.every((q,i)=>q<0||ink.g.p.parts[i]===1+q+4*ink.g.travel.series[i])')
     assert ev('ink.g.run.stats')==stats
     assert ev('[ink.g.p.x,ink.g.p.y,ink.g.time,ink.g.p.hp,ink.g.run.xp]')==anchor
     key('Tab');scene('bag');shot('restored');key('b');scene('away')

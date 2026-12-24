@@ -6,7 +6,7 @@ export function drawFind(c,g,touch=false){
   const drop=g.travel.find;if(!drop)return;
   const t=g.time-drop.when;
   if(t>=4.4){g.travel.find=null;return}
-  const rank=qualities[drop.q],item=slots[drop.i],w=c.canvas.width,h=c.canvas.height;
+  const rank=qualities[drop.q],item=drop.name?drop:slots[drop.i],w=c.canvas.width,h=c.canvas.height;
   const s=Math.min(w/343,Math.max(w/1500,Math.min(h/720,1.8),.95));
   c.save();c.resetTransform();
   const y=h-Math.max(68*s,h*(touch?.255:.13))-(g.fx.reduced?0:12*s*ease(t,0,.27));
@@ -16,7 +16,7 @@ export function drawFind(c,g,touch=false){
   c.fillStyle=wash;c.fillRect(-165,-18,330,36);
   c.fillStyle=rank.light;c.textAlign='center';c.textBaseline='middle';
   c.font='18px KaiTi,serif';c.fillText(rank.name+' · '+item.name,-53,0,161);
-  c.fillStyle='#fff0cc';c.font='15px KaiTi,serif';c.fillText(touch?'已入行囊':'已入行囊 Tab',86,0);
+  c.fillStyle='#fff0cc';c.font='15px KaiTi,serif';c.fillText(touch?'枫露草 ×1':'枫露草 ×1  Tab',86,0);
   c.fillStyle=rank.light;c.fillRect(-113,17,226*clamp(1-t/4.4),1);
   c.restore();
 }
@@ -25,7 +25,8 @@ export function drawSwap(c,g,touch){
   const p=g.p,n=g.swapNotice,pending=p.swap&&p.swap!==p.weapon;
   const wing=g.supportHint!=null&&g.time-g.supportHint<1.34;
   if(p.down||!pending&&!wing&&(!n||g.time-n.at>1.32))return;
-  const text=wing?'侧翼将至　·　留意狐影':pending?p.weapon.name+'　→　'+p.swap.name:n.text;
+  const name=w=>w.id==='plain'&&g.travel?.blade?g.travel.blade.name:w.name;
+  const text=wing?'侧翼将至　·　留意狐影':pending?name(p.weapon)+'　→　'+name(p.swap):n.text;
   const w=c.canvas.width,h=c.canvas.height;
   const s=Math.min(w/332,Math.max(.88,Math.min(h/740,w/1070,1.65)));
   c.save();c.resetTransform();c.translate(w/2,Math.max(70*s,h*(touch?.154:.113)));c.scale(s,s);

@@ -1,4 +1,4 @@
-import {CUTS,BY_ID} from './weapons.js';
+import {CUTS,BY_ID,FINISHERS,REPLIES} from './weapons.js';
 import {RAD,cos,sin,wrap,abs,hypot} from './math.js';
 
 // These preferences belong to a style, not to a specific sword instance.
@@ -47,7 +47,15 @@ function field(p,foes,dir,input){
   };
 }
 
-export function chooseCut(p,foes,dir,input){
+export function chooseCut(p,foes,dir,input,now=Infinity){
+  // A finishing form is an aimed input, never a teleport or an automatic
+  // hit. The same sampled edge must physically reach the broken opponent.
+  const styleKey=p.weapon.art;
+  const exposed=foes.some(e=>!e.dead&&!e.withdraw&&e.brokenUntil>now&&
+    hypot(e.x-p.x,e.y-p.y)-e.r<p.weapon.length+81&&
+    cos(Math.atan2(e.y-p.y,e.x-p.x)-dir)>.88);
+  if(exposed)return FINISHERS[styleKey];
+  if(p.counterUntil>now)return REPLIES[styleKey];
   if(p.special>0)return BY_ID[p.specialKind];
   const f=field(p,foes,dir,input);
   const history=p.formHistory;

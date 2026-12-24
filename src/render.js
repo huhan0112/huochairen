@@ -6,7 +6,7 @@ import {floaters,inkPortrait,inkEdge} from './ink-impact.js';
 import {motes} from './attune.js';
 import {drawHero,heroShadow,costumeSurfaces} from './swordsman.js';
 import {culled,propShadow,warning,prop,spirit,animal,contactMasks} from './entities.js';
-import {tell} from './danger-art.js';
+import {tell,combatSigns} from './danger-art.js';
 import {maskSpirit,arrowTell} from './mask-art.js';
 const danger=(c,e,g,front)=>(e.move.kind==='arrow'?arrowTell:tell)(c,e,g,front);
 import {groundFx,frontFx,slash,flashLayer} from './draw-fx.js';
@@ -169,6 +169,6 @@ export class Renderer{
     if(g.fx.light>.025&&!g.fx.reduced){
       c.globalAlpha=.047*g.fx.light;c.fillStyle='#fff4bc';c.fillRect(0,0,W,H);c.globalAlpha=1;
     }
-    c.setTransform(matrix);floaters(c,g,view,this.battleInk);c.resetTransform();
+    c.setTransform(matrix);floaters(c,g,view,this.battleInk);combatSigns(c,g,this.ratio);c.resetTransform();
   }
 }

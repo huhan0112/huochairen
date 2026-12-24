@@ -45,7 +45,63 @@ with sync_playwright() as pw:
         }).map(e=>e.id)""")
         assert not misses,(w,h,misses)
         if w in (320,844):shot('size-'+str(w))
+    p.set_viewport_size({'width':1280,'height':720})
+    def score(page,word,value):
+        page.wait_for_function("([word,n])=>document.querySelector('#response').textContent.includes(word+' '+n)",
+                               arg=[word,value],timeout=10000)
+    def cue(page):
+        page.wait_for_function("document.querySelector('#hint').textContent.startsWith('现在')",timeout=15000)
+    # Quarter-speed gives real pointer/keyboard input time to reach the
+    # posted prompt without exposing, writing or stepping the game state.
+    select('subject',7);select('sword',0);select('rate',1)
+    assert p.locator('#auto').get_attribute('aria-pressed')=='false'
+    key('q')
+    select('sample',4)
+    cue(p);p.keyboard.down('h');score(p,'弹剑',1)
+    p.keyboard.down('j');score(p,'反击',1);p.keyboard.up('j')
+    p.keyboard.down('h');p.wait_for_timeout(900);p.keyboard.up('h')
+    assert '架剑 1' in p.inner_text('#response')
+    shot('reply')
+    select('sample',3);cue(p);p.mouse.click(742,355,button='middle')
+    score(p,'弹剑',1);score(p,'架剑',1)
+    key('q');select('subject',0);select('sample',5);select('sword',1);select('rate',2)
+    p.locator('#auto').click();score(p,'处决',1);shot('execution')
+    p.locator('#auto').click();key('r')
+    p.keyboard.down('h');score(p,'架剑',1)
+    for _ in range(3):
+        p.wait_for_timeout(350);p.keyboard.down('h')
+    p.keyboard.up('h');assert '架剑 1' in p.inner_text('#response')
+    # Lose focus between keydown and the next render. Neither an armed
+    # guard nor an attack may leak through the pause or its resume.
+    key('r')
+    p.evaluate("""()=>{
+      for(const code of ['KeyH','KeyJ'])window.dispatchEvent(new KeyboardEvent('keydown',{code}));
+      window.dispatchEvent(new Event('blur'));
+    }""")
+    assert p.locator('#veil').is_visible()
+    key('p');p.wait_for_timeout(450)
+    assert '架剑 0' in p.inner_text('#response') and '命中 0' in label()
+    assert p.evaluate('localStorage.length===0&&sessionStorage.length===0')
+    p.close()
+    p=b.new_page(viewport={'width':390,'height':844},offline=True,has_touch=True,
+                 is_mobile=True,reduced_motion='reduce')
+    p.on('pageerror',lambda e:errors.append(str(e)[:160]))
+    p.on('request',lambda r:errors.append(r.url[:80]) if r.url.startswith(('http:','https:','ws:','wss:')) else None)
+    p.goto(game.as_uri());p.wait_for_selector('#scroll[data-ready="1"]',timeout=15000)
+    select('subject',7);select('sample',4);p.locator('#slow').tap()
+    cue(p);p.locator('#guard').tap();score(p,'弹剑',1)
+    p.touchscreen.tap(248,420);score(p,'反击',1);shot('touch-reply')
+    for w,h in [(320,568),(390,844),(568,320),(844,390)]:
+        p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(160)
+        misses=p.evaluate("""()=>[...document.querySelectorAll('nav select,nav button,.actions button,aside button')].filter(e=>{
+          const r=e.getBoundingClientRect();return !r.width||r.x<0||r.y<0||r.right>innerWidth+.5||r.bottom>innerHeight+.5||
+          !e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        }).map(e=>e.id)""")
+        assert not misses,(w,h,misses)
+        assert p.evaluate('document.querySelector("#response").scrollWidth<=innerWidth')
+        if w in (320,568):shot('touch-'+str(w))
     assert p.evaluate('localStorage.length===0&&sessionStorage.length===0')
     assert not errors,errors
-    print(json.dumps({'browser':engine,'targets':7,'layouts':6,'storage':0,'errors':errors}))
+    print(json.dumps({'browser':engine,'targets':8,'samples':6,'layouts':6,'touchLayouts':4,
+                      'guard':['H','middle','touch'],'storage':0,'errors':errors}))
     b.close()

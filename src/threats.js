@@ -1,4 +1,4 @@
-import {openAttack,reserve,prepareMask,cancelMove,finishMove,flight} from './duel.js';
+import {openAttack,reserve,prepareMask,cancelMove,finishMove,flight,returningSweep} from './duel.js';
 import {foeVisible} from './encounter.js';
 // Attack geometry lives in world units. The renderer, hit test and dodging
 // experiments read the same immutable footprint; a wind-up never chases a roll.
@@ -86,10 +86,11 @@ export function tryThreat(g,e,d){
   }
   if(active>=amount||!fox&&large&&l<90&&!(surge&&l>=70))return false;
   const q=ease(l,16,100);
-  const kind=fox?'pounce':l>=27&&(w.moveIndex%3===1||w.moveIndex%8===6)&&d<338+24*q?'charge':
+  const kind=fox?'pounce':e.turnBack&&d<=228+27*q?'sweep':l>=27&&(w.moveIndex%3===1||w.moveIndex%8===6)&&d<338+24*q?'charge':
     l>=21&&w.moveIndex%3===2?'sweep':'quake';
   if(kind==='quake'&&d>195+29*q||kind==='sweep'&&d>228+27*q||fox&&d>198+38*q)return false;
   const m=plan(g,e,kind);
+  if(e.turnBack&&m?.kind==='sweep')returningSweep(m);
   if(!reserve(g,e,m,contains))return false;
   start(g,e,m);
   const gap=surge?.83:w.phase===4?1.39:1;
@@ -173,14 +174,15 @@ export function advanceThreat(g,e,dt){
     if(!m.spent){
       const h=clamp((p.x-m.x)*m.cos+(p.y-m.y)*m.sin,from,to);
       if(hypot(p.x-m.x-h*m.cos,p.y-m.y-h*m.sin)<=m.radius){
-        m.spent=true;g.wound(e,m.power);
+        const before=g.stats.hurt;
+        m.spent=true;g.wound(e,m.power);m.struck=g.stats.hurt>before;
       }
     }
     if(e.smear<=0){
       e.smear=.031;g.fx.stain(e.x,e.y,e.r*.72,'#792720',.32);
     }
   }
-  if(e.timer<=0){
+  if(e.move===m&&e.timer<=0){
     finishMove(g,e,m);
   }
 }
