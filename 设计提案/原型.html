@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>画中行 · 丹枫谷与行囊 | 可交互提案</title><style>/*STYLE*/</style></head>
+<body>
+<div id="book">
+  <section id="valley" aria-label="丹枫谷探索提案">
+    <div class="landscape" id="landscape">
+      <div id="leaves" aria-hidden="true"></div>
+      <button id="seal" title="查看朱枫下的残印" aria-label="查看朱枫下的残印"><i></i><em>枫印</em></button>
+    </div>
+    <header id="title"><div class="kicker">画 中 行　 /　 山 河 志</div><h1>丹枫谷<small class="seal">试绘</small></h1></header>
+    <nav class="covernav"><button class="link" data-action="look">试穿全套</button><i></i><button class="link" data-action="hero"><kbd>Tab</kbd> 侠客</button><i></i><button data-action="bag" class="link">行囊 <span class="arrow">›</span></button></nav>
+    <div class="story">
+      <div class="steps" id="steps"></div>
+      <h2 id="storyName"></h2><p id="storyCopy"></p>
+      <div class="storyButtons"><button id="proceed" class="mainbtn"></button><button class="subtle" data-action="rules">掉落规则</button></div>
+    </div>
+    <button id="artMode" aria-label="隐藏文字赏景" title="赏景 / H"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7V3h5m10 0h5v4M3 19v4h5m10 0h5v-4M3 18l6-7 5 5 3-3 6 5"/><circle cx="17" cy="8" r="2.4"/></svg><span>赏景</span></button>
+  </section>
+  <section id="sheets" aria-label="装备与行囊预览" hidden>
+    <div id="charView" hidden><canvas id="hero" aria-label="侠客待机与装备外观"></canvas><div id="heroSlots"></div></div>
+    <div id="bagView" hidden>
+      <header class="bagHead"><h1>行囊<small class="seal">试装</small></h1><span>拾得寻常物，伴我走千山。</span></header>
+      <div class="bagBody">
+        <section class="figure" aria-label="角色试穿">
+          <div class="actorFrame"><canvas id="actor"></canvas><div id="sockets"></div></div>
+          <div class="equippedName"><span id="blade"></span></div>
+          <div id="tryState" role="status"></div>
+        </section>
+        <section class="items">
+          <div class="subhead"><h2>随身行装</h2><span id="capacity"></span></div>
+          <div class="grid" id="pockets"></div>
+          <div class="underGrid">
+            <div id="bagHint"></div>
+            <button id="pickup" class="textbtn"></button>
+          </div>
+        </section>
+        <article class="item" id="details"></article>
+      </div>
+      <footer>
+        <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>换佩剑</span><kbd>Q</kbd><span>切换书页</span><kbd>Tab</kbd><span>回到谷中</span></div>
+        <div><button class="link" data-action="rules">掉落规则</button><i></i><button class="link" data-action="reset">重置试穿</button></div>
+      </footer>
+    </div>
+    <div class="poseButtons"><button data-action="lift"><kbd>R</kbd> 试剑</button><button data-action="look">试穿全套</button></div>
+    <nav class="papernav"><button data-action="hero">侠客</button><button data-action="bag">行囊</button><i></i><button data-action="home" class="exit">返回谷中 <span>↩</span></button></nav>
+  </section>
+  <dialog id="rules">
+    <div class="ruleTop"><h2>拾遗小笺 <small class="seal">拟定</small></h2><button aria-label="关闭" data-action="close">×</button></div>
+    <p>这里演示白装试穿。<a href="./画中行·丹枫谷守印.html" target="_blank" rel="noopener">打开新版守印试玩与掉落簿 ↗</a></p>
+    <dl>
+      <dt>野外</dt><dd>小怪与狐影每次击败有 0.15% 掉落，精英为 2%。掉落后间隔 45 秒。累计战斗 3 分钟仍没掉装，下一只精英必掉。</dd>
+      <dt>枫印</dt><dd>本页用一次赠剑演示入包。新版守印每次通关必掉一件，首次额外送一件不同部位的白装。</dd>
+      <dt>拾取</dt><dd>走近白色墨光自动收取。物品不分随机词条，同名叠放。行囊共 20 格，满格时新物暂存原地，在地图上留印，可回来再取。</dd>
+      <dt>穿戴</dt><dd>点行囊物品先试穿，确认才生效。卸下回包。素铁剑沿用青溪招式，按 1 / 2 / 3 切回原剑，六件效果随之解除。</dd>
+      <dt>阵亡</dt><dd>建议装备与行囊随画卷保留。等级、经验与碎片照旧清零。四档奖励可以叠加，合计约为一枚普通属性碎片的 87%。</dd>
+    </dl>
+    <div class="ruleFoot"><span>仅供试用，不读取或写入游戏存档。</span><button class="mainbtn" data-action="close">合上</button></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</div><script>/*APP*/</script></body></html>

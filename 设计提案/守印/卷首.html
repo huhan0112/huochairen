@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>画中行 · 丹枫谷守印</title><style>/*STYLE*/</style></head>
+<body>
+<main id="page" data-scene="home">
+  <div class="world"></div><div id="wind" aria-hidden="true"></div>
+  <section id="gate" aria-label="丹枫谷入口">
+    <div class="north">
+      <div class="name"><div class="series">画 中 行 <i></i> 秘 境 壹</div><h1>丹枫谷<small class="seal">守印</small></h1></div>
+      <nav><button data-show="loot">掉落簿</button><i></i><button data-show="bag">行囊 <span id="bagCount">0 / 6</span></button><i></i><button id="viewArt">赏景</button></nav>
+    </div>
+    <button id="stone" title="进入守印" aria-label="从石碑进入守印"><b></b><span>枫印</span></button>
+    <div class="south"><div class="prelude">
+      <div class="purpose"><strong>守印三十秒，斩山魈</strong><span id="tierNote"></span></div>
+      <div id="difficulties" class="ranks" aria-label="选择守印难度"></div>
+    </div>
+    <div class="launch">
+      <div id="entryGift"></div>
+      <button class="red" id="start" disabled><kbd>F</kbd> <span>展卷中</span></button>
+      <div class="hint">独立试玩 · 不写存档</div>
+    </div></div>
+  </section>
+  <button id="returnArt" hidden>返回谷口　<kbd>H</kbd></button>
+  <section id="arena" hidden>
+    <canvas id="play" aria-label="守印战场"></canvas>
+    <div class="headband">
+      <div class="corner"><h2 id="stage"></h2><small id="waveText"></small></div>
+      <div class="clock"><div id="clock"></div><span id="clockLine"></span></div>
+      <div class="pauseKeys"><button id="sound" aria-pressed="true" title="切换声音（M）">声音开</button><button id="pause">暂停 <kbd>Esc</kbd></button></div>
+    </div>
+    <div class="footband">
+      <div class="life"><span id="sword"></span><b id="hp"></b><div><i id="blood"></i></div></div>
+      <div class="guide" id="guide">WASD 移动　左键 挥剑　空格 翻滚　Shift 冲刺　1–3 换剑</div>
+      <button id="auto">自动挥剑 <kbd>E</kbd></button>
+    </div>
+    <div id="bossLife" hidden><span>朱枫山魈</span><div><i></i></div></div>
+    <div class="ann" id="announce" role="status"></div>
+    <div id="touchpad"><div id="stick"><i></i></div><button data-dodge="roll">滚</button><button data-dodge="dash">冲</button></div>
+  </section>
+  <section id="pages" hidden>
+    <article class="paper">
+      <header><div><span class="serial" id="pageKicker"></span><h2 id="pageName"></h2></div>
+        <div class="tabs"><button data-show="loot">掉落簿</button><button data-show="bag">行囊</button><button data-home>返回谷口 <span>↩</span></button></div></header>
+      <div id="folio"></div>
+    </article>
+  </section>
+  <section class="veil" id="veil" hidden><div id="result" role="dialog" aria-modal="true"></div></section>
+  <output id="toast" hidden></output>
+</main>
+<script>/*APP*/</script>
+</body></html>
