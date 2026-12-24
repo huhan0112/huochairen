@@ -35,7 +35,8 @@ with sync_playwright() as p:
         page.locator(s).first.click()
     assert scene()=='home'
     shot('gate')
-    key('h')
+    key('h');assert scene()=='home'
+    click('#viewArt')
     assert scene()=='art'
     key('Escape')
     key('g')
@@ -62,7 +63,10 @@ with sync_playwright() as p:
     page.keyboard.down('a')
     key('Space')
     ev('sealTest.step(11)')
-    assert ev("sealTest.game.p.action.kind==='roll'")
+    assert ev("!sealTest.game.p.action")
+    page.mouse.click(632,386,button='right')
+    ev('sealTest.step(4)')
+    assert ev("sealTest.game.p.action.kind==='guard'")
     page.keyboard.up('a')
     ev('sealTest.step(73)')
     key('Shift')

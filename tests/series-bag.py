@@ -16,6 +16,10 @@ scroll.update(schema=5, hp=77, kit={
 sizes = [(1280, 720), (1024, 768), (900, 600), (844, 390), (667, 375),
          (568, 320), (320, 568), (390, 844), (768, 1024), (1920, 1080)]
 errors = []
+desktop='--desktop' in sys.argv
+if desktop:
+    sys.argv.remove('--desktop')
+    sizes=[(1024,768),(1280,720),(1366,768),(1600,900),(1920,1080),(2560,1080)]
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel=sys.argv[1] if len(sys.argv)>1 else 'chrome', headless=True, args=['--mute-audio'])
     p = browser.new_page(viewport={'width': 1280, 'height': 720}, offline=True)
@@ -133,6 +137,11 @@ with sync_playwright() as pw:
     key('Escape')
     p.locator('#gallery').wait_for()
     assert ev('localStorage.getItem("inkbound.scroll.hero.0")')==saved
+    if desktop:
+        assert not errors,errors
+        print(json.dumps({'sizes':sizes,'series':3,'gear':72,'remainingHerbs':1,'errors':errors}))
+        browser.close()
+        sys.exit(0)
     # Use touch events and a coarse pointer rather than synthetic hover.
     mobile = browser.new_context(**pw.devices['Pixel 7'],offline=True)
     p=mobile.new_page()

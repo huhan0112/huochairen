@@ -21,7 +21,7 @@ export const experimentNotes=[
 // At quarter speed a 150 ms window stays on screen for about 600 ms.
 export function lesson(g,touch=false){
   const {p,foes,time}=g,e=foes.find(f=>!f.dead);
-  const parry=touch?'点「弹」':'按 H 或中键';
+  const parry=touch?'点「弹」':'按鼠标右键';
   if(p.counterUntil>time)return p.counterName+'成功，'+(touch?'点按对手':'左键或 J')+'出剑反击';
   if(e?.brokenUntil>time)return '破势！再出一剑，命中即可处决';
   if(p.answer?.until>time)return p.answer.label==='格挡'?'格挡减伤，下次稍晚一点':'已命中 · '+p.answer.label;

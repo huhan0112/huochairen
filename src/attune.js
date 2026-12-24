@@ -263,7 +263,7 @@ export function progress(c,g,pause=false,touch=false){
   }else{
     glow(c,0,0,extent+138,'#152f2d',.54,.115);
     const start=-extent+54,end=extent-67;
-    const total=g.run.xp+' / '+ceiling;
+    const total=level===10&&g.passage&&!g.passage.done&&amount>=1?'圆满 · 开脉':g.run.xp+' / '+ceiling;
     const lx=-extent+14,rx=extent-9;
     glow(c,lx,0,59,'#0e2827',.68,.38);glow(c,rx,0,80,'#0e2827',.69,.29);
     c.shadowColor='#102320';c.shadowBlur=3*s;
@@ -281,7 +281,7 @@ export function progress(c,g,pause=false,touch=false){
   if(!pause&&g.age<5.5&&!g.deathNotice&&!g.stats.downs){
     c.globalAlpha=ease(g.age,5.5,3.8);
     glow(c,0,-36,302,'#102827',.82,.083);
-    text(c,touch?'按住挥剑  ·  点「弹」格挡  ·  阵亡重置等级和碎片':'左键挥剑  ·  H 弹剑  ·  1 / 2 / 3 换武器  ·  阵亡清空等级、经验和碎片',0,-36,14.5,pearl,numbers);
+    text(c,touch?'按住挥剑  ·  点「弹」格挡  ·  阵亡重置等级和碎片':'左键挥剑  ·  右键弹反  ·  Shift 闪避  ·  T 山河图  ·  1 / 2 / 3 换武器',0,-36,14.5,pearl,numbers);
     c.globalAlpha=1;
   }
   if(g.deathNotice>0){
@@ -294,13 +294,13 @@ export function progress(c,g,pause=false,touch=false){
     c.resetTransform();c.globalAlpha=1;c.fillStyle='#081e22a8';c.fillRect(0,0,w,h);
     c.translate(w/2,h/2);c.scale(s,s);
     text(c,'暂 停',0,-26,58,pearl,brush);
-    text(c,'H / 中键 弹剑    ·    空格 翻滚    ·    Shift 冲刺',0,-159,16,gold,numbers);
+    text(c,'鼠标右键 弹反    ·    Shift 闪避    ·    T 山河图',0,-159,16,gold,numbers);
     text(c,'临击闪避或弹剑后出剑反击，敌人破势时再出剑处决',0,-126,15,pearl,numbers);
     text(c,'冲撞、震地与落枫不可格挡，需避开红印',0,-98,15,pearl,numbers);
     text(c,'P 继续战斗     ·     Esc 保存并返回画卷',0,36,18,gold,numbers);
     text(c,'N 伤害数字     ·     V 减弱特效     ·     M 声音',0,69,15,pearl,numbers);
     text(c,'[ / ] 镜头震动 '+Math.round(g.fx.shakeScale*100)+'%     ·     减弱特效 '+(g.fx.reduced?'开':'关'),0,176,15,pearl,numbers);
-    text(c,'G 寻枫     ·     古枫旁 F 触印     ·     Tab 行囊',0,142,15,pearl,numbers);
+    text(c,'G 追踪已发现地点    ·    F 交互    ·    Tab 行囊',0,142,15,pearl,numbers);
     text(c,'阵亡清空等级、经验与碎片，保留行囊和地图',0,108,15,gold,numbers);
   }
   c.restore();

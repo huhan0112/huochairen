@@ -51,8 +51,9 @@ function hat(c,s,t,small){
     c.save();c.scale(j,1);stitch(c,4,42,-40,1.31,.21);stitch(c,4,67,-31,.75,.17);c.restore();
   }
 }
-function lion(c,t){
-  c.save();c.translate(0,-42);c.rotate(-.1);
+function lion(c,t,m){
+  const bounce=m?.lift||0;
+  c.save();c.translate(0,-42+14*bounce);c.rotate(-.1+.16*bounce);
   cut(c,'M-69 3 Q-88 -31 -42 -34 Q-20 -58 34 -44 Q86 -32 70 3 Q88 25 60 36 Q0 -20 -58 31 Q-77 35 -69 3Z','#b22213');
   for(const j of [-1,1]){
     c.save();c.scale(j,1);
@@ -63,22 +64,22 @@ function lion(c,t){
     c.restore();
   }
   bead(c,0,-44,13,gold);bead(c,0,-44,8,red);
-  c.save();c.translate(0,-57);c.rotate(.19*sin(3.4*t));bead(c,0,-8,17,red);
+  c.save();c.translate(0,-57);c.rotate(.19*sin(3.4*t)+.42*bounce);bead(c,0,-8,17,red);
   for(let i=-3;i<=3;i++)spear(c,0,0,i*6,-26+Math.abs(i)*3,3.9,'#e84224');c.restore();
   cut(c,'M-65 15 Q-53 -1 -35 2 Q-17 -13 0 -9 Q22 -14 35 4 Q60 3 68 20 Q66 39 47 24 Q0 -17 -46 25 Q-66 38 -65 15Z',paper);
   seam(c,'M-56 23 Q-4 -26 58 22','#d09a58',3.3);
   cut(c,'M-15 -9 Q0 -27 15 -9 L1 -3Z',red);
   tie(c,65,11,red,t,.73);c.restore();
 }
-function mask(c,s,t){
-  if(s===8){lion(c,t);return}
+function mask(c,s,t,m){
+  if(s===8){lion(c,t,m);return}
   c.save();c.translate(30,-37);c.rotate(s===7?-.35:.31);
   const {base,detail,silk}=dyes[s],rabbit=s===5;
   tie(c,28,-2,silk,t);
   for(const j of [-1,1]){
     c.save();c.scale(j,1);
     if(rabbit){
-      c.translate(12,-11);c.rotate(.046*sin(2.7*t+j));
+      c.translate(12,-11);c.rotate(.046*sin(2.7*t+j)+(m?.lift||0)*(.18*j+.12*sin(t*11+j)));
       cut(c,'M-10 0 Q-29 -41 4 -73 Q21 -52 12 -28 Q11 -11 5 0Z',paper,ink,2.8);
       cut(c,'M-5 -6 Q-10 -37 3 -56 Q9 -36 -5 -6Z',red,null);
     }else{
@@ -146,8 +147,9 @@ function machine(c,s,t){
   bead(c,0,-21,14,metal(c));if(s===11)flower(c,0,-21,12);else bead(c,0,-21,9,gold);
   c.restore();
 }
-export function headwear(c,s,t,small=false){
+export function headwear(c,s,t,small=false,m=null){
+  if(m?.id===1)c.rotate(-.115*m.lift);
   if(s<=4)hat(c,s,t,small);
-  else if(s<=8)mask(c,s,t);
+  else if(s<=8)mask(c,s,t,m);
   else machine(c,s,t);
 }

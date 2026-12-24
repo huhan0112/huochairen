@@ -1,10 +1,13 @@
+// Remain self-contained for browser tests that inject this policy as a script.
+// Policy 4 receives the release build's warnAt function as s.warnAt.
+// Policy 4 follows the visible warning. Keep 3 fixed for historical comparisons.
 // Uses only moves a player can perform. Observe once per 8 simulation ticks.
 // Policy 0 stands still; policy 1 repositions without invulnerability;
 // Policy 2 also rolls or dashes in response to committed attacks. Policy 3
 // looks for the same openings 330 ms before release to measure input delay.
 export function duelInput(g,mode,s){
   s.cue=null;
-  const cue=mode===3;if(cue)mode=2;
+  const visible=mode===4,cue=mode===3||visible;if(cue)mode=2;
   const {sin,cos,hypot,atan2,PI}=Math,p=g.p,t=g.time;
   if(mode===0)return {auto:true,mx:0,my:0};
   let evade=null;
@@ -22,7 +25,7 @@ export function duelInput(g,mode,s){
     if(mode===2&&g.mark.hit-t<.36&&!p.dashCD&&p.immune<.045){evade='dash';s.cue=g.mark;s.until=t+.23;s.heading=a}
   }
   if(mode===2&&p.immune<.055&&p.dodgeBuffer<=0){
-    const threat=enemies.find(e=>e.move&&e.state==='wind'&&e.timer<(cue?.33:.18)&&e.timer>.057&&near(e)<=e.move.radius+(e.move.line?e.move.length:36));
+    const threat=enemies.find(e=>e.move&&e.state==='wind'&&e.timer<(visible?s.warnAt(e.move):cue?.33:.18)&&e.timer>.057&&near(e)<=e.move.radius+(e.move.line?e.move.length:36));
     if(threat){
       const m=threat.move;
       const dir=atan2(-p.y,-p.x);

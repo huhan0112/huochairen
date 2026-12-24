@@ -2,7 +2,8 @@
 // comparison. The field receives one atomic loadout on confirmation.
 import {gearIcon,materialIcon} from '../catalogue-icons.js';
 import {piece,SERIES,SCHOOL,LOOKS} from '../catalogue.js';
-import {dressParts} from '../attire.js';
+import {dressAppearance,appearance} from '../glamour.js';
+import {Atelier} from './atelier.js';
 import {inventory,bagPage} from '../inventory.js';
 import {weaponIcon} from './armory-icons.js';
 import {SWORDS} from '../weapons.js';
@@ -25,7 +26,9 @@ const backdrop=new Image();backdrop.src=paper;
 class Model {
   constructor(canvas,reduced){
     this.canvas=canvas;this.c=canvas.getContext('2d',{willReadFrequently:true});
-    this.reduced=reduced??matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.weak=!!reduced;
+    canvas.onclick=()=>this.perform();
     this.time=0;this.frame=0;
     this.observer=new ResizeObserver(()=>this.size());this.observer.observe(canvas);
     canvas.oncontextlost=()=>this.stop();
@@ -41,18 +44,25 @@ class Model {
     el.width=Math.round(el.clientWidth*dpr);el.height=Math.round(el.clientHeight*dpr);
     this.scale=Math.min(el.width/780,el.height/721);
     this.paper=null;
-    this.actor=new Portrait(this.scale,dressFigure);this.paint();this.run();
+    const motion=this.actor?.motion;
+    this.actor=new Portrait(this.scale,dressFigure);
+    if(motion)this.actor.motion=motion;
+    this.paint();this.run();
   }
-  wear(gear,sword,starter,series){
-    const key=gear.join('/')+'|'+series.join('/')+'|'+sword+'|'+starter;
+  perform(){
+    if(!this.reduced&&this.actor&&this.hero)this.actor.perform(this.time);
+  }
+  wear(gear,sword,series,ids){
+    const key=gear.join('/')+'|'+series.join('/')+'|'+sword+'|'+(ids?.join('/')??'');
     if(this.current===key)return;
     this.current=key;
-    this.hero=player(gear.map((q,i)=>q>=0||starter&&i<5),sword);
-    dressParts(this.hero,gear,series);
+    const {visible,styles}=appearance(gear,series,ids);
+    this.hero=player(visible.map((q,i)=>i===5?gear[i]>=0:q>=0),sword);
+    dressAppearance(this.hero,gear,series,ids);
     this.hero.school=schoolOf(gear,series);
     if(gear[5]>=0)this.hero.weapon={...this.hero.weapon,name:piece(series[5],gear[5],5).name};
     this.canvas.setAttribute('aria-label','侠客 · '+this.hero.weapon.name+' · '+
-      (starter?'行旅便装':gear.slice(0,5).map((q,i)=>q<0?'':piece(series[i],q,i).name).filter(Boolean).join('、')||'未穿戴防具'));
+      (visible.slice(0,5).map((q,i)=>q<0?'':piece(styles[i],q,i).name).filter(Boolean).join('、')||'未穿戴防具'));
     this.paint();this.run();
   }
   paint(){
@@ -74,7 +84,15 @@ class Model {
     c.resetTransform();c.clearRect(0,0,w,h);
     if(this.paper)c.drawImage(this.paper,0,0);
     c.save();c.setTransform(s,0,0,s,x,y);
-    this.actor.draw(c,this.hero,this.time,.72,this.reduced,true);
+    this.actor.draw(c,this.hero,this.time,.72,this.reduced,true,this.weak);
+    const button=$('perform');
+    const name=this.actor.performanceName(this.hero);
+    if(button&&this.gesture!==name){
+      this.gesture=name;button.hidden=this.reduced;
+      button.innerHTML='<i aria-hidden="true">▷</i> '+name;
+      button.title='演示待机动作 · '+name+'（空格）';
+      this.canvas.title=button.title;
+    }
     c.restore();
   }
   run(){
@@ -95,7 +113,7 @@ class Model {
   stop(){cancelAnimationFrame(this.frame);this.frame=0;this.last=this.next=null}
   close(){
     this.stop();this.observer.disconnect();document.removeEventListener('visibilitychange',this.onVisibility);
-    this.canvas.oncontextlost=this.canvas.oncontextrestored=null;
+    this.canvas.onclick=this.canvas.oncontextlost=this.canvas.oncontextrestored=null;
     this.canvas=this.actor=this.c=this.paper=null;
   }
 }
@@ -142,7 +160,7 @@ export class FittingRoom {
     folio.innerHTML=`<div class="room" id="room">
       <section class="mirror" aria-label="当前穿戴">
         <div class="portrait"><canvas id="figure" role="img"></canvas>
-          <div id="sockets"></div><span id="modelTag"></span></div>
+          <div id="sockets"></div><span id="modelTag"></span><button id="perform" hidden data-perform aria-keyshortcuts="Space"></button></div>
         <div id="statsGrid" class="statsGrid" aria-live="polite"></div>
       </section>
       <section class="wardrobe" aria-label="随身物品">
@@ -150,14 +168,15 @@ export class FittingRoom {
         <div class="pocketBar"><nav id="filters" aria-label="物品分类"></nav><button data-sort id="sort" aria-label="更换排序"></button></div>
         <div id="pockets" class="bagGrid" role="group" aria-label="背包格"></div>
         <div class="pagination" id="pagination"></div>
-        <div class="bulk"><button data-best title="穿上每个部位已获得的最高品质装备">一键穿戴</button><i></i><button data-clear>全部卸下</button></div>
+        <div class="bulk"><button data-best title="穿上每个部位已获得的最高品质装备">一键穿戴</button><i></i><button data-clear>全部卸下</button><i></i><button data-forge id="forgeJump">分解 / 兑换</button></div>
       </section>
       <section class="fitting" id="fitting" aria-label="物品详情" aria-live="polite"></section>
       </div><footer class="roomFoot"><div class="keys"><span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 选物品</span><span><kbd>Q</kbd> <kbd>E</kbd> 分类</span><span><kbd>R</kbd> 系列</span><span><kbd>Enter</kbd> 穿脱 / 使用</span><span><kbd>Tab</kbd> 返回</span></div><span id="roomNote"></span></footer>`;
     if(travel?.showcase)folio.querySelector('.keys').insertAdjacentHTML('afterbegin','<span><kbd>A</kbd> <kbd>D</kbd> 换整套</span>');
     this.model=new Model($('figure'),travel?.reduced);
+    this.atelier=new Atelier(this);
     // A selection made on a wide screen must not hide the grid on rotation.
-    this.reflow=()=>{if(this.model)this.render(false,false)};
+    this.reflow=()=>{if(this.model)this.atelier.active?this.atelier.paint():this.render(false,false)};
     if(stacked.addEventListener)stacked.addEventListener('change',this.reflow);
     else stacked.addListener(this.reflow);
     this.collect();
@@ -170,6 +189,7 @@ export class FittingRoom {
     if(stacked.removeEventListener)stacked.removeEventListener('change',this.reflow);
     else stacked.removeListener(this.reflow);
     const bar=$('pageKicker');bar.onclick=null;bar.classList.remove('lookNav');bar.replaceChildren();
+    this.atelier.dispose();this.atelier=null;
     this.model.close();this.model=this.base=this.all=this.showing=null;$('folio').replaceChildren();
   }
   collect(){
@@ -195,6 +215,9 @@ export class FittingRoom {
   changeLook(delta){
     if(this.state.travel?.showcase!==true)return;
     const row=(this.look+delta+LOOKS.length)%LOOKS.length;
+    // The temporary twelve-look carousel always shows the requested outfit.
+    // Formal scrolls never enter this path or lose their cosmetic overrides.
+    if(this.state.book.glamour)delete this.state.book.glamour;
     const s=Math.floor(row/4),q=row%4;
     const pieces=plainSeries().map((_,i)=>piece(s,q,i));
     if(!pieces.every(x=>owned(this.state.book,x)))return;
@@ -209,6 +232,9 @@ export class FittingRoom {
     this.page=0;this.focusItem=null;this.render();
   }
   key(k){
+    if(k==='Space'&&!this.atelier.pending){this.model.perform();return true}
+    if(this.atelier.active)return this.atelier.key(k);
+    if(k==='KeyC'){this.atelier.toggle();return true}
     if(this.state.travel?.showcase&&(k==='KeyA'||k==='KeyD')){
       this.changeLook(k==='KeyA'?-1:1);this.focusEntry();return true;
     }
@@ -266,6 +292,9 @@ export class FittingRoom {
   }
   command(btn){
     const k=btn.dataset,byKey=btn.matches(':focus-visible');
+    if('perform'in k)return this.model.perform();
+    if(this.atelier.active)return this.atelier.command(k);
+    if('forge'in k)return this.atelier.toggle(this.focusItem);
     if('slot'in k){
       const slot=+k.slot;
       if(this.slot===slot){this.changeFilter('all');return}
@@ -299,20 +328,19 @@ export class FittingRoom {
     const next=gear.slice(),styles=series.slice(),check=preview&&e&&!e.worn&&e.kind!=='item';
     if(check){next[e.i]=e.q;styles[e.i]=e.series??0}
     const blade=check&&e.kind==='weapon'?e.s:this.weapon;
-    const starter=travel?.kit.fitted===false&&!next.some(x=>x>=0);
-    this.model.wear(next,blade,starter,styles);
+    this.model.wear(next,blade,styles,book.glamour);
     const hero=this.model.hero;
     const sword=hero.weapon;
     const room=$('room');room.classList.toggle('detail',showDetail&&stacked.matches);
-    $('modelTag').innerHTML=`<b>${sword.name}</b><small>${classOf(sword)}${check?' · 预览':''}</small>`;
+    $('modelTag').innerHTML=`<b>${sword.name}</b><small>${classOf(sword)}${check?' · 预览':''}${book.glamour?' · 幻化':''}</small>`;
     const active=e?.i??this.slot;
     if($('fitting').dataset.entry!==e?.id)$('fitting').scrollTop=0;
     $('fitting').dataset.entry=e?.id??'';
     $('sockets').innerHTML=slots.map((slot,i)=>{
       const worn=this.all.find(row=>row.i===i&&row.worn),on=i===active;
-      const label=slotLabel(i),title=label+' · '+(worn?worn.name:'未穿戴');
+      const label=slotLabel(i),title=label+' · '+(worn?worn.name:'未穿戴')+(book.glamour?.[i]?' · 已幻化':'');
       return `<button id="slot-${i}" data-slot="${i}" title="${title}" aria-label="${title}"${selected(on)} class="socket ${worn?'occupied':'vacant'}">
-        ${worn?this.artwork(worn):this.icon(i)}<small>${label}</small></button>`;
+        ${worn?this.artwork(worn):this.icon(i)}<small>${book.glamour?.[i]?'幻 · ':''}${label}</small></button>`;
     }).join('');
     const now=dressed(this.base,gear),after=dressed(this.base,next);
     $('statsGrid').innerHTML=fields.map(([name,title],i)=>{
@@ -339,6 +367,8 @@ export class FittingRoom {
     best.title=this.family<0?'穿上每个部位已获得的最高品质装备，同品质保留当前款':'选用本系列各部位的最高品质装备，缺少的部位保留现装';
     room.querySelector('[data-clear]').disabled=!filled(gear);
     $('roomNote').textContent=travel?.guest?'临时游历 · 不写入画卷':travel?'守印 '+book.total+' 次　·　山野拾得 '+book.fieldDrops+' 件':'独立守印 · 本次有效';
+    const extra=this.all.reduce((n,x)=>n+(x.kind==='gear'?x.count-1:0),0);
+    $('forgeJump').textContent=extra?'分解重复 ×'+num(extra):book.crystals?'墨晶 '+num(book.crystals):'分解 / 兑换';
     this.detail(e,now);
   }
 
@@ -380,12 +410,15 @@ export class FittingRoom {
     const passive=isWeapon?'':`<div class="passive ${school===e.series?'on':''}">
       <strong>${SERIES[e.series]} · ${SCHOOL[e.series].name}</strong><span>${stateLabel}</span>
       <p>${SCHOOL[e.series].desc}${competing?'三件对三件，优先衣袍所属系列。':''}</p></div>`;
-    const sets=`<div class="setInfo"><div><h4>行装 · 混穿</h4><span>${count} / 6</span></div>${bonus.map(([n,k,v])=>{
-      const on=count>=n,then=after>=n;
+    const uniform=count===6&&gear.every((v,j)=>v===gear[0]&&series[j]===series[0]);
+    const setName=uniform?piece(series[0],gear[0],0).look+' · 成套':count&&gear.every((v,j)=>v<0||series[j]===series[gear.findIndex(q=>q>=0)])?'同系行装':count?'混搭行装':'行装加成';
+    const sets=`<div class="setInfo"><div><h4>${setName}</h4><span>${count} / 6</span></div>${bonus.map(([n,k,v])=>{
+      const on=count>=n,then=worn?on:after>=n;
       return `<div class="setLine ${on===then?on?'on':'':then?'gain':'loss'}"><i>${on?'◆':'◇'}</i><span>${n} 件</span><span>${labels[k]} ${amount(k,v)}</span><em>${on===then?on?'生效':'未齐':then?'将激活':'卸下失效'}</em></div>`
     }).join('')}</div>`;
     const diffs=fields.filter(([key])=>before[key]!==target[key]).map(([key,title])=>
       `<span class="${flag(before[key],target[key])}">${title} ${fmt(before[key])}${unit(key)} → ${fmt(target[key])}${unit(key)}</span>`);
+    if(worn&&!isWeapon&&after<count&&bonus.some(([n])=>n===count))diffs.push('<span>失去'+count+'件加成</span>');
     if(i===5&&(!worn||!isWeapon)){
       const current=gear[5]>=0?piece(series[5],gear[5],5).name:SWORDS[this.weapon].name;
       const future=worn?SWORDS[this.weapon].name:e.name;
@@ -395,7 +428,7 @@ export class FittingRoom {
     if(!isWeapon&&!worn&&i!==5&&gear[i]>=0&&series[i]!==e.series)diffs.unshift('<span>'+piece(series[i],gear[i],i).name+' → '+e.name+'</span>');
     const activeSchool=school>=0?' · '+SCHOOL[school].name:'';
     const tip=worn&&isWeapon?'按 1–3 切换武器'+activeSchool:diffs.length?(worn?'卸下后　':'')+diffs.join(' '):'属性不变'+activeSchool;
-    const body=isWeapon?`<div class="weaponNote"><h4>${['单手直剑','双手重剑','双持弯刀'][e.s]}</h4><p>${['单手运剑，横斩、上挑与突刺衔接流畅。','长刃横扫，落星从高处劈下。出招较慢，留好收势的距离。','双飞先左后右，两刀各有一次命中机会。断水用左刀回切。'][e.s]}</p></div>`:sets;
+    const body=isWeapon?`<div class="weaponNote"><h4>${['单手直剑','双手重剑','双持弯刀'][e.s]}</h4><p>${['截流、断水、掠影与归燕可更早收剑，转为格挡或闪避。','长刃横扫，落星从高处劈下。出招较慢，留好收势的距离。','双飞先左后右，两刀各有一次命中机会。断水用左刀回切。'][e.s]}</p></div>`:sets;
     area.innerHTML=back+itemTitle+`<p class="flavor">${isWeapon?notes[e.s]:e.flavor}</p>`+row+passive+body+
       `<div class="decision"><div class="delta">${tip}</div><div class="fitActions"><span>${isWeapon?'快捷键　'+(e.s+1):worn?'卸下后保留在行囊':'穿戴前可查看变化'}</span>
        <button id="apply" class="red" data-apply${disabled(isWeapon&&worn)}>${action}</button></div></div>`;

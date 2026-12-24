@@ -1,4 +1,6 @@
 import alea from 'alea';
+import {SERIES} from '../catalogue.js';
+import {WISH_RATE} from '../workshop.js';
 import {gearIcon} from '../catalogue-icons.js';
 import {slotRect} from '../attire.js';
 import {qualities,trials,field,collection,slots,settle,filled,pct,LIMIT,goldMean,COOLDOWN,DROUGHT,DUPLICATES,MAX_CLEARS,empty,plainSeries,bestOutfit} from './loot.js';
@@ -33,8 +35,7 @@ function wildProgress(b){
 function progress(b){
   const next=!b.total?'首胜可再得一件白装':filled(b.best)===6?`传说 ${b.best.filter(q=>q===3).length} / 6 部位`:
     b.repeat>=DUPLICATES?'下次必补未得部位':`连续重复 ${b.repeat} / ${DUPLICATES} 次`;
-  return `<hr><div class="sub"><h3>本卷守印</h3><span>通关 ${n(b.total)} 次</span></div>
-    <p style="margin-top:.5em">已得 ${filled(b.best)} / 6 部位　·　${next}<br>烬印保底进度 ${b.dry} / ${LIMIT}</p>`;
+  return `<div class="folioCount"><strong>本卷守印 ${n(b.total)} 次</strong>　${filled(b.best)} / 6 部位　·　${next}<br>烬印保底 ${b.dry} / ${LIMIT}　·　墨晶 ${n(b.crystals)}</div>`;
 }
 export class Book{
   constructor(state,refresh,notify){
@@ -58,12 +59,12 @@ export class Book{
       this.updateSim();
     }
     if('sample' in k){this.sampleTier=+k.sample;this.updateSim()}
-    if('resetSim' in k){this.sim=collection();this.recent=null;this.resultNote='';this.updateSim()}
+    if('resetSim' in k){this.sim=collection();this.sim.wish=this.state.book.wish;this.recent=null;this.resultNote='';this.updateSim()}
   }
   show(type,reward){
     this.room.close();
     const s=this.state,pages=$('pages');
-    this.sampleTier=s.d;
+    this.sampleTier=s.d;this.sim.wish=s.book.wish;
     pages.querySelector('.paper').scrollTop=0;
     const back=pages.querySelector('[data-home]');
     if(back)back.firstChild.nodeValue=`返回${s.travel?.where??'谷口'} `;
@@ -76,12 +77,13 @@ export class Book{
       paper.innerHTML='<div class="bookCols"><section><h3>每次守印，必得一件</h3>'+
         '<table class="ledger"><thead><tr><th>难度</th>'+qs.map((q,i)=>'<th><span class="legend" '+cssRank(i)+'><i></i>'+q.name+'</span></th>').join('')+
         '</tr></thead><tbody>'+trials.map((t,i)=>'<tr class="'+(i===s.d?'sel':'')+'"><td>'+t.name+' <small>Lv.'+t.level+'</small></td>'+oddsRow(t)+'</tr>').join('')+
-        '</tbody></table><p>表中为基础概率。首次通关再送一件不同部位的白装，三档共用一次。</p>'+
-        '<dl class="details"><dt>补缺</dt><dd>连续两次主奖励都是已有部位，下一件从缺少的部位中等概率抽取。三系等概率，可混穿成套。同系三件激活专长，三比三取衣服所属系列。</dd>'+
-        '<dt>传说</dt><dd>烬印最多 '+LIMIT+' 次必出传说，出金重计。金装优先补齐缺金的部位，换难度保留计数。</dd>'+
-        '<dt>失守</dt><dd>失败不发装备，保留首胜和保底。'+(s.travel?'':'守印不叠加野外掉落。')+'</dd></dl>'+
+        '</tbody></table><p>首胜加赠不同部位的普通行装，三档共用一次。</p>'+
+        '<dl class="details"><dt>补缺</dt><dd>主奖励连续两次重复部位后，优先补齐空位。</dd>'+
+        '<dt>祈愿</dt><dd>'+(s.book.wish<0?'三系均等':'已选'+SERIES[s.book.wish])+'。行囊的图鉴工坊可把目标系列占比从 1/3 提至 '+Math.round(100*WISH_RATE)+'%，适用于守印和野外，品质不变。</dd>'+
+        '<dt>传说</dt><dd>烬印最多 '+LIMIT+' 胜必出，优先补缺金部位。出金重计，换档保留。</dd>'+
+        '<dt>失守</dt><dd>不发装备，保留首胜和保底。</dd></dl>'+
         (s.travel?progress(s.book):'')+'<hr><h3>野外偶得'+(s.travel?' · '+s.book.fieldDrops+' 件':'')+'</h3>'+
-        '<p style="margin-top:.5em">普通敌人每次折算 '+pct(field[0].chance)+'，精英 '+pct(field[1].chance)+'。敌人越强，合并的掉落机会越多，单只至多一件。掉装后间隔 '+COOLDOWN+' 秒，累计战斗 '+(DROUGHT/60)+' 分钟未出，下一只精英必掉。守印不计入野外战斗。每次守印获胜或野外掉装附赠枫露草一株。</p>'+(s.travel?wildProgress(s.book):'')+
+        '<p style="margin-top:.5em">每次机会普通 '+pct(field[0].chance)+'、精英 '+pct(field[1].chance)+'。强敌合并多次机会，最多一件。掉装后冷却 '+COOLDOWN+' 秒，累计交战 '+(DROUGHT/60)+' 分钟未出则下只精英必掉。野外掉装或守印获胜另送枫露草一株。</p>'+(s.travel?wildProgress(s.book):'')+
         '</section><section id="sim"></section></div>';
       this.updateSim();return;
     }
@@ -92,7 +94,7 @@ export class Book{
     const {series}=bestOutfit(b,empty(),plainSeries());
     $('folio').querySelectorAll('.ledger tbody tr').forEach((row,i)=>row.classList.toggle('sel',i===d));
     $('sim').innerHTML='<div class="sub"><h3>模拟掉落</h3><span>不计入行囊</span></div>'+
-      '<div class="switches">'+choose('sample',d)+'</div><p>每次模拟代表一次成功守印，首胜赠礼和保底均按实战规则结算。</p>'+
+      '<div class="switches">'+choose('sample',d)+'</div><p>每次模拟代表一次胜利，首胜、保底与祈愿按实战规则结算。</p>'+
       '<div class="buttons"><button class="red" data-roll="1">一次</button><button class="red" data-roll="10">十次</button><button class="red" data-roll="1000">千次</button><button data-reset-sim>重置</button></div>'+
       '<div class="sub"><span>共 '+n(b.total)+' 次　·　加赠 '+b.gifts+' 件</span><span>烬印计数 '+b.dry+' / '+LIMIT+'</span></div>'+
       '<div class="simTotals">'+qs.map((q,j)=>'<div '+cssRank(j)+'><b>'+n(b.earned[j])+'</b><small>'+q.name+'</small></div>').join('')+

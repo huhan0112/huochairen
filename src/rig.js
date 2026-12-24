@@ -1,6 +1,7 @@
 import {PI, TAU, RAD, add, sub, mul, unit, offset, blend, local, lift, v3, aim3, mix, clamp, norm, smooth, ease, sin, cos, abs, keyframe, twoBone, frac, angleMix, decay, hypot, wrap} from './math.js';
 
 import {swingFrame,resistance} from './inertia.js';
+import {actingControls} from './motion.js';
 import {mountSword} from './outfit.js';
 import {leftCut} from './technique.js';
 import {UPPER,FORE,ARM,release} from './release.js';
@@ -242,6 +243,9 @@ function arm(c,neck,sign,braced) {
   let target;
   if(sign>0){
     target=add(shoulder,local(c.arm,c.reach,0,c.handZ));
+    // The longer pommel needs wrist clearance as the player rises from a slam.
+    // Apply it before IK, so grip, hand and sword remain a single chain.
+    if(c.grip>0)target[2]=Math.max(target[2],5.2*c.grip);
     // Keep wrist turns from flipping the elbow during cross-body cuts.
     pole=add(pole,local(c.arm,-.48,.16,-.38));
   } else {
@@ -260,6 +264,12 @@ function arm(c,neck,sign,braced) {
     target=add(shoulder,local(counter,dir[0],dir[1],z));
     pole=local(counter,dir[2],-15,-dir[0]);
     if(c.crouch)target=blend(target,add(shoulder,local(c.chest,6,-6,-24)),c.crouch);
+    if(!braced&&(c.collar||c.clutch)){
+      const tuck=c.collar||c.clutch;
+      const grip=c.collar?local(c.face,5,-5-6*tuck,-1.5):local(c.chest,8,3,-20);
+      target=blend(target,add(neck,grip),tuck);
+      pole=blend(pole,local(c.chest,1,-14,-17),tuck);
+    }
   }
   return twoBone(shoulder,target,pole,UPPER,FORE);
 }
@@ -281,10 +291,14 @@ function pairPose(p,pose){
   const lateral=c.chest-.18*run;
   const chamber=cross?ease(t,.407,.605)*ease(t,1,.796):0;
   const bind=ac?.kind==='guard'?start*ease(ac.t/ac.dur,1,.76):0;
-  const guardYaw=lateral-1.08-.8*run-.14*gait*run-.28*c.crouch-.57*chamber+1.32*bind;
-  const guardPitch=-.245+.052*sin(p.clock*3.35)-.09*run+.17*c.crouch+.42*chamber+1.03*bind;
+  // Extend only the resting blade. The left/right action windows and the
+  // actual striking wrist retain their authored curves on both passes.
+  const fan=c.fan||0,curl=c.curl||0;
+  const carry=cross?ease(t,.54,.68)*ease(t,.94,.75):0;
+  const guardYaw=lateral-.78*fan+.39*carry-1.08-.8*run-.14*gait*run-.28*c.crouch-.57*chamber+1.32*bind;
+  const guardPitch=-.245+.76*fan+curl-.31*carry+.052*sin(p.clock*3.35)-.09*run+.17*c.crouch+.42*chamber+1.03*bind;
   const shoulder=add(pose.left[0],local(c.arm,3.4*c.open*lead,0,1.05*c.open*lead));
-  const hold=local(lateral,13-21*run+3.5*run*gait-9*chamber+10*bind,-14-5*run,-21+4*run*gait+6*c.crouch+10*chamber+8*bind);
+  const hold=local(lateral,13-21*run+3.5*run*gait-9*chamber+10*bind+7*carry,-14-5*run-7*fan,-21+4*run*gait+6*c.crouch+10*chamber+8*bind+13*fan-7*carry);
   const strike=local(c.arm,c.reach,0,c.handZ);
   const target=add(shoulder,blend(hold,strike,lead));
   const pole=local(lateral,-1,-1.34,-1.26);
@@ -321,8 +335,8 @@ function roll(pose,a,phi,q){
   for(const group of groups)for(const pt of group)pt[2]+=adjust;
 }
 export function poseAt(p) {
+  if(!p.silk&&p.motion)p.motion=null; // Fresh rig after rebirth.
   const c=controls(p);
-  const hip=v3(c.shiftX,c.shiftY,49-c.drop);
   const feet=[foot(p,c,-1),foot(p,c,1)];
   if(p.feet)for(let i=0;i<2;i++){
     const d=sub(feet[i],p.feet[i]),l=hypot(...d);
@@ -337,6 +351,14 @@ export function poseAt(p) {
     }
   }
   p.feet=feet;
+  const pose=solve(p,c,feet),acting=actingControls(p,c);
+  // Keep a single set of world-space foot locks. A cosmetic lean or wrist
+  // turn must never change either the next combo or a live blade sample.
+  if(acting)pose.display=solve(p,acting,feet);
+  return pose;
+}
+function solve(p,c,feet){
+  const hip=v3(c.shiftX,c.shiftY,49-c.drop);
   for(let i=0;i<2;i++){
     const base=add(hip,local(c.hip,0,i===0?-4:4)),goal=feet[i];
     const d=hypot(goal[0]-base[0],goal[1]-base[1]);
@@ -345,7 +367,8 @@ export function poseAt(p) {
   }
   const leanLen=Math.min(31,hypot(c.leanX,c.leanY)),spine=33-6*c.crouch;
   const neck=add(hip,v3(c.leanX,c.leanY,Math.sqrt(Math.max(9,spine*spine-leanLen*leanLen))));
-  const head=add(neck,local(c.face,3+10*c.crouch,0,16-14*c.crouch));
+  const nod=c.nod||0;
+  const head=add(neck,local(c.face,3+10*c.crouch+4*nod,0,16-14*c.crouch-3.8*nod));
   const pose={hip,neck,head,c,L:leg(p,c,hip,-1,feet[0]),R:leg(p,c,hip,1,feet[1]),
     left:arm(c,neck,-1,p.weapon.twoHanded),right:arm(c,neck,1,p.weapon.twoHanded)};
   const pair=p.weapon.dual?pairPose(p,pose):null;
@@ -376,6 +399,7 @@ export function poseAt(p) {
         const delta=sub(lower,left[0]),excess=hypot(...delta)-(ARM-.06);
         if(excess<=.0001)break;
         const target=offset(hand,unit(delta),-excess*ease(c.grip,.8,1));
+        target[2]=Math.max(target[2],5.2*c.grip);
         pose.right=twoBone(right[0],target,pole,UPPER,FORE);
         hand=pose.right[2];
         c.pitch=Math.max(c.pitch,Math.asin(clamp((Math.min(2.3,hand[2])-hand[2])/(6.9+w.length),-1,0)));
@@ -413,17 +437,26 @@ export function mountIdle(p){
 }
 // Verlet scarf in world space. A second shorter tail is derived from this line.
 export function cloth(p,dt){
-  swordKnot(p,dt,p.pose.blade,'knot');
-  if(p.pose.offBlade)swordKnot(p,dt,p.pose.offBlade,'offKnot');
+  const q=p.pose.display||p.pose;
+  swordKnot(p,dt,q.blade,'knot');
+  if(q.offBlade)swordKnot(p,dt,q.offBlade,'offKnot');
   else p.offKnot=null;
-  const neck=p.pose.neck, pin=[p.x+neck[0],p.y+neck[1],neck[2]+1];
-  const a=p.pose.c.face;
+  if(q!==p.pose){
+    // Keep rig inspection and paused equipment views self-contained too.
+    for(const key of q.offBlade?['blade','offBlade']:['blade']){
+      const delta=sub(p.pose[key].pommel,q[key].pommel);
+      p.pose[key].knot=q[key].knot.map(pt=>add(pt,delta));
+    }
+  }
+  const neck=q.neck, pin=[p.x+neck[0],p.y+neck[1],neck[2]+1];
+  const a=q.c.face;
   if(!p.silk){
     p.silk=Array.from({length:13},(_,i)=>add(pin,local(a,-i*5,-i*.3,-i*.56)));
     p.oldSilk=p.silk.map(t=>t.slice());
   }
   const pts=p.silk;
   pts[0]=pin;
+  const pull=q.c.collar||0;
   const fast=clamp(hypot(p.vx,p.vy)/330);
   for(let i=1;i<pts.length;i++){
     const cur=pts[i],old=p.oldSilk[i],f=i/12;
@@ -436,6 +469,11 @@ export function cloth(p,dt){
     const chase=p.action?.kind==='dash'?4770:0;
     pts[i]=[cur[0]+vx+(flow-(drag+chase)*cos(a)-4*p.vx)*dt*dt,cur[1]+vy+
        (295*sin(i*.36-p.clock*4)-(drag+chase)*sin(a)-4*p.vy)*dt*dt,Math.max(3,cur[2]+vz+lift*dt*dt)];
+  }
+  if(pull){
+    // Catch the scarf close to its knot. Release before the elbow drops.
+    const hand=q.left[2],grip=[p.x+hand[0],p.y+hand[1],hand[2]];
+    pts[2]=blend(pts[2],grip,pull*.61);
   }
   for(let n=0;n<6;n++){
     for(let i=1;i<pts.length;i++){

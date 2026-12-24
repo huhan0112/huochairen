@@ -1,4 +1,9 @@
 import {init,GameLoop} from 'kontra';
+import {loadLandscape,drawFerry} from './landscape.js';
+import {Passage,distance,landmarkKey} from './passage.js';
+import {need} from './growth.js';
+import {ferryTour} from './tide-tour.js';
+import {Expedition} from './expedition.js';
 import {Game,NEUTRAL} from './game.js';
 import {SWORDS,FORMS} from './weapons.js';
 import {DEPTH,STEP,HERO_SCALE,CAMERA_LIFT,WIDE_ZOOM,atan2,hypot,clamp} from './math.js';
@@ -12,7 +17,6 @@ import {Ceremony,loadShards,progress} from './attune.js';
 import {Archive,restore,snapshot} from './archive.js';
 import {example} from './seal/trial.js';
 import {gallery,prepare} from './gallery.js';
-import {FULL_LOOK,setLook} from './drape.js';
 import {fieldTouch} from './field-touch.js';
 import {drawFind,drawSwap} from './find.js';
 import {FieldKit} from './field-kit.js';
@@ -23,7 +27,8 @@ async function boot(){
   const {canvas,context}=init('scroll');
   const q=new URLSearchParams(location.search),manual=q.has('probe');
   const sound=new AudioBus();
-  let [art,shards]=await Promise.all([loadArt(),loadShards(),prepare()]);
+  let [art,shards,landscape]=await Promise.all([loadArt(),loadShards(),loadLandscape(),prepare()]);
+  art.landscape=landscape;art.drawFerry=drawFerry;
   let g=null,renderer=null,ceremony=null;
   let interrupted=false,revision=0,retry=0;
   let keys=new Set(),mx=null,my=null,left=false,auto=false,pause=false;
@@ -42,8 +47,23 @@ async function boot(){
     canvas.inert=false;canvas.style.cursor='crosshair';
     sound.pause(pause||document.hidden||interrupted);draw();
   });
+  const expedition=new Expedition({sound,save,leave({ascended,auto:setting,fromBag,entered}){
+    if(entered||ascended)pause=false;
+    tracking=!!g.passage.focus;auto=setting;
+    flush();renderer.prevTime=g.time;canvas.inert=false;canvas.style.cursor='crosshair';
+    sound.pause(pause||document.hidden||interrupted);
+    if(ascended)beginChoice();
+    else if(fromBag){browse('bag');return}
+    draw();
+  }});
+  function openBook(type,fromBag=false){
+    if(!g||interrupted||road.active||expedition.active||ceremony||g.p.down)return;
+    flush();menu.dismiss();save();canvas.inert=true;touch?.update(false,false,false,false);
+    expedition.open(g,art,type,{auto,fromBag,paused:pause,guest:book.slot===null,shrine:()=>browse()});
+  }
+  road.openMaterials=()=>openBook('goods',true);
   function browse(type=null){
-    if(!g||interrupted||road.active||ceremony||g.p.down||pause&&!type)return;
+    if(!g||interrupted||road.active||expedition.active||ceremony||g.p.down||pause&&!type)return;
     if(!type&&!atShrine(g))return;
     flush();menu.dismiss();save();canvas.inert=true;
     touch?.update(false,false,false,false);
@@ -51,11 +71,11 @@ async function boot(){
   }
   const menu=gallery(book,play,sound,preview);
   const touch=fieldTouch(command=>{
-    if(!g||interrupted||pause||ceremony||road.active||g.p.down)return;
+    if(!g||interrupted||pause||ceremony||road.active||expedition.active||g.p.down)return;
     sound.unlock();
     if(command==='shrine'){
       if(atShrine(g))return browse();
-      tracking=!tracking;
+      tracking=g.passage.toggle(g);
     }
     else if(command==='leave')return back(false);
     else if(command==='bag')return browse('bag');
@@ -68,7 +88,7 @@ async function boot(){
     draw();
   });
   function showPad(){
-    if(touch)touch.update(!!g&&!road.active&&!ceremony&&!pause&&!interrupted&&!g.p.down,
+    if(touch)touch.update(!!g&&!road.active&&!expedition.active&&!ceremony&&!pause&&!interrupted&&!g.p.down,
       !!g&&atShrine(g),!!tracking,!!auto);
   }
   // Only deterministic pigments are prepared. No game, RNG state, archive
@@ -85,7 +105,8 @@ async function boot(){
     cancelAnimationFrame(warming);
     const fill=()=>{
       if(g)return;
-      if(paper?.land.seed!==seed)paper=new Paper(art,context,new Land(seed));
+      const wide=!data||data.passage?.layout===2;
+      if(paper?.land.seed!==seed||paper.land.atlas.wide!==wide)paper=new Paper(art,context,new Land(seed,wide));
       const {W,H,baseScale}=viewport();
       if(!paper.warm(data?.x||0,((data?.y||0)-CAMERA_LIFT)*DEPTH,W/baseScale/WIDE_ZOOM,H/baseScale/WIDE_ZOOM,null)){
         warming=requestAnimationFrame(fill);
@@ -113,6 +134,7 @@ async function boot(){
     flush();auto=!!touch;pause=false;saveFailed=false;
     // A guest runs the very same overworld and challenge, without a slot.
     if(file.showcase)file={data:tourData(),raw:null,showcase:true};
+    if(file.ferry)file={data:ferryTour(),raw:null,ferry:true};
     if(file.visit){
       const guest=new Game({seed:'Jade',quiet:true}),tree=nearest(guest);
       guest.run=example(1);guest.p.hp=guest.p.maxHP=guest.run.stats.life;
@@ -121,11 +143,17 @@ async function boot(){
     }
     const seed=seedFor(file.data);
     const next=file.data?restore(file.data,playSound):
-      new Game({seed,sound:playSound,quiet:manual&&q.has('quiet')});
+      new Game({seed,sound:playSound,wide:true,quiet:manual&&q.has('quiet')});
     if(!next.travel)new FieldKit().attach(next);
-    if(!next.travel.fitted)setLook(next.p,FULL_LOOK);
+    next.passage??=new Passage(next);
+    if(!next.travel.fitted)next.travel.restyle(next.p);
     next.showcase=!!file.showcase;
-    tracking=!!file.visit||next.showcase;next.openedAt=next.time;
+    if(file.visit||next.showcase){
+      const tree={...nearest(next),kind:'maple'};
+      next.passage.reveal(tree.x,tree.y);
+      next.passage.focus=landmarkKey(tree);next.passage.known.set(next.passage.focus,tree);
+    }
+    tracking=!!next.passage.focus;next.openedAt=next.time;next.notedLevel=next.run.level;
     const view=new Renderer(context,art,next,paper,touch?.88:WIDE_ZOOM);
     cancelAnimationFrame(warming);paper=freshSeed=null;
     book.open(i,file.raw);g=next;renderer=view;g.fx.reduced=reduced;g.fx.shakeScale=shakeScale;
@@ -136,6 +164,7 @@ async function boot(){
     if(!file.data)save();
     lastSave=g.time;draw();
     if(next.showcase)browse('bag');
+    if(file.ferry)openBook('gate');
   }
   // Rebuild resource objects and captured frames only. Restarting the Game
   // here would lose queued choices, the current combo and unsaved world edits.
@@ -153,7 +182,7 @@ async function boot(){
     try{
       const fresh=await Promise.all([loadArt(),loadShards()]);
       if(id!==revision||context.isContextLost?.())return;
-      [art,shards]=fresh;paper=null;
+      [art,shards]=fresh;art.landscape=landscape;art.drawFerry=drawFerry;paper=null;
       if(g){
         const {zoom,goalZoom}=renderer;
         renderer=new Renderer(context,art,g,null,zoom);
@@ -164,7 +193,7 @@ async function boot(){
       }
       interrupted=false;flush();draw();
       if(!g)menu.show();
-      sound.pause(!g||pause||document.hidden||road.active&&road.screen.scene!=='fight');
+      sound.pause(!g||pause||document.hidden||expedition.active&&!expedition.fighting||road.active&&road.screen.scene!=='fight');
       menu.toast('画面已恢复');
     }catch(error){
       if(id!==revision)return;
@@ -207,7 +236,7 @@ async function boot(){
   }
   function flush(){touch?.reset();keys.clear();left=guard=click=false;evade=null;sword=null;mx=my=null;heldCard=-1}
   function pointer(e){
-    if(interrupted||road.active)return;
+    if(interrupted||road.active||expedition.active)return;
     mx=e.clientX;my=e.clientY;
     if(ceremony){
       ceremony.hover=ceremony.at(mx,my);
@@ -217,20 +246,29 @@ async function boot(){
   canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('pointermove',pointer);
   canvas.addEventListener('pointerdown',e=>{
-    if(interrupted||road.active)return;
+    if(interrupted||road.active||expedition.active)return;
     if(e.pointerType==='touch')canvas.setPointerCapture(e.pointerId);
     if(!g||pause)return;
-    e.preventDefault();sound.unlock();pointer(e);
+    // Cancelled mouse pointerdown suppresses the compatibility events used
+      // for pressing the second button while the first one is still held.
+      if(e.pointerType!=='mouse')e.preventDefault();
+      sound.unlock();pointer(e);
     if(ceremony){
       heldCard=e.button===0&&ceremony.ready()?ceremony.hover:-1;
       return;
     }
     if(e.button===0)left=click=true;
-    if(e.button===1)guard=true;
-    if(e.button===2)evade='dash';
+    if(e.button===2)guard=true;
   });
+  // Chorded mouse buttons only fire pointerdown for the first button.
+  canvas.addEventListener('mousedown',e=>{
+    if(!g||interrupted||road.active||expedition.active||pause||ceremony)return;
+    if(e.button===2&&(e.buttons&1)){e.preventDefault();pointer(e);guard=true}
+    if(e.button===0&&(e.buttons&2)){pointer(e);left=click=true}
+  });
+  window.addEventListener('mouseup',e=>{if(e.button===0)left=false});
   window.addEventListener('pointerup',e=>{
-    if(interrupted||road.active||e.composedPath()[0]!==canvas&&e.pointerType==='touch')return;
+    if(interrupted||road.active||expedition.active||e.composedPath()[0]!==canvas&&e.pointerType==='touch')return;
     if(e.button!==0)return;
     left=false;
     if(ceremony&&heldCard>=0&&ceremony.at(e.clientX,e.clientY)===heldCard)choose(heldCard);
@@ -238,11 +276,12 @@ async function boot(){
   });
   window.addEventListener('pointercancel',flush);
   window.addEventListener('blur',()=>{flush();save();sound.pause(true)});
-  window.addEventListener('focus',()=>sound.pause(interrupted||pause||road.active&&road.screen.scene!=='fight'));
+  window.addEventListener('focus',()=>sound.pause(interrupted||pause||expedition.active&&!expedition.fighting||road.active&&road.screen.scene!=='fight'));
   window.addEventListener('pagehide',()=>save());
   document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();save()}});
   window.addEventListener('keydown',e=>{
     if(interrupted||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(expedition.active){expedition.key(e);return}
     if(road.active){road.key(e);return}
     const k=e.code;
     if(g&&k==='Tab')e.preventDefault();
@@ -252,6 +291,7 @@ async function boot(){
       return;
     }
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
+    if(k==='KeyT'&&!ceremony&&!pause){e.preventDefault();openBook('map');return}
     if(k==='Tab'||k==='KeyB'){e.preventDefault();browse('bag');return}
     sound.unlock();
     if(k==='Escape'){
@@ -260,6 +300,7 @@ async function boot(){
     }
     if(k==='KeyM'){sound.mute();return}
     if(k==='KeyF'){
+      if(!pause&&!ceremony&&!g.p.down&&distance(g.p,g.passage.gate)<=150){e.preventDefault();openBook('gate');return}
       if(!pause&&!ceremony&&!g.p.down&&atShrine(g)){e.preventDefault();browse();return}
       if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
       else if(document.documentElement.requestFullscreen){
@@ -285,26 +326,29 @@ async function boot(){
     if(k==='KeyP'){pause=!pause;flush();sound.pause(pause);if(pause)save();draw();return}
     if(pause)return;
     keys.add(k);
-    if(k==='Space'||k==='KeyK')evade='roll';
-    if(k==='ShiftLeft'||k==='ShiftRight'||k==='KeyL')evade='dash';
+    if(k==='ShiftLeft'||k==='ShiftRight')evade='dash';
     if(k==='KeyJ')click=true;
-    if(k==='KeyH')guard=true;
     if(k==='KeyE')auto=!auto;
-    if(k==='KeyG'){tracking=!tracking;draw()}
+    if(k==='KeyG'){
+      tracking=g.passage.toggle(g);
+      if(!tracking)menu.toast(g.passage.known.size?'已取消追踪':'尚未发现地标 · T 查看山河图');
+      draw();
+    }
     if(k==='Digit4'&&g.travel.quickSword())sword=3;
     if(/^Digit[1-9]$/.test(k)&&SWORDS[+k[5]-1])sword=+k[5]-1;
   });
   canvas.addEventListener('wheel',e=>{
-    if(interrupted||road.active||e.ctrlKey||e.metaKey||!g||pause||ceremony)return;
+    if(interrupted||road.active||expedition.active||e.ctrlKey||e.metaKey||!g||pause||ceremony)return;
     e.preventDefault();renderer.setZoom(e.deltaY*(e.deltaMode===1?26:1));
   },{passive:false});
   window.addEventListener('keyup',e=>keys.delete(e.code));
   window.addEventListener('resize',()=>{
     if(!g||interrupted)return;
-    renderer.resize();if(ceremony)ceremony.capture();draw();
+    renderer.resize();if(expedition.active)expedition.resize();if(ceremony)ceremony.capture();draw();
   });
   function step(dt,controls=null){
     if(!g||road.active||interrupted||document.hidden)return;
+    if(expedition.active){expedition.step(dt,controls);return}
     if(pause)return;
     if(ceremony){
       const ready=ceremony.ready();
@@ -315,16 +359,26 @@ async function boot(){
       }else if(!ready&&ceremony.ready()&&ceremony.hover>=0)canvas.style.cursor='pointer';
       return;
     }
-    const before=g.stats.downs,finds=g.travel.book.fieldDrops;
+    const before=g.stats.downs,finds=g.travel.book.fieldDrops,epoch=g.passage.epoch;
     const action=controls||input();
     g.tick(dt,action);
+    if(!g.run.choices&&g.notedLevel!==g.run.level){
+      g.notedLevel=g.run.level;
+      if(g.run.level===5)menu.toast('丹枫谷初印已开 · T 查看山河图');
+      if(g.run.level===10&&!g.passage.done&&!g.passage.hasFerry)menu.toast('十级已至 · T 打开山河图，循声寻渡');
+    }
+    if(g.passage.message){menu.toast(g.passage.message);g.passage.message=''}
+    const full=g.run.level===10&&!g.run.choices&&g.run.xp>=need(10)&&!g.passage.done;
+    if(full&&!g.notedCap)menu.toast(g.passage.ready(g.run)?'材料齐备 · Tab 行囊中鸣钟开脉':'十级圆满 · 经验保留，按 T 查看沉钟渡线索');
+    g.notedCap=full;
     if(!g.p.down&&g.travel.rest.size&&(action.mx||action.my||g.p.action||g.time-g.lastCombat<1.5))g.travel.advance(dt);
     if(g.run.choices)beginChoice();
-    else if(before!==g.stats.downs||finds!==g.travel.book.fieldDrops||g.time-lastSave>=5)save();
+    else if(before!==g.stats.downs||epoch!==g.passage.epoch||finds!==g.travel.book.fieldDrops||g.time-lastSave>=5)save();
   }
   function draw(){
     showPad();
     if(!g||road.active||interrupted)return;
+    if(expedition.active){expedition.paint();return}
     if(ceremony)ceremony.draw();
     else {renderer.draw();progress(context,g,pause,!!touch);if(!pause){waymark(context,g,tracking,!!touch);drawFind(context,g,!!touch);drawSwap(context,g,!!touch)}}
   }
@@ -333,12 +387,12 @@ async function boot(){
   let changed=false;
   const loop=GameLoop({fps:120,clearCanvas:false,context,
     update:dt=>{step(dt);changed=true},render:()=>{
-      if(changed&&!pause)draw();
+      if(changed&&(!pause||expedition.fighting))draw();
       changed=false;
     }
   });
   if(manual||q.has('inspect')){
-    window.ink={get shrine(){return g&&nearest(g)},get valley(){return road.screen},get tracking(){return tracking},forms:FORMS,get g(){return g},get renderer(){return renderer},get ceremony(){return ceremony},sound,input,loop,draw,
+    window.ink={get expedition(){return expedition},get shrine(){return g&&nearest(g)},get valley(){return road.screen},get tracking(){return tracking},forms:FORMS,get g(){return g},get renderer(){return renderer},get ceremony(){return ceremony},sound,input,loop,draw,
       step(n,controls=null,render=true){
         for(let i=0;i<n;i++)step(STEP,controls===null?null:{...NEUTRAL,...controls,evade:i===0?controls.evade:null,guard:i===0&&controls.guard,click:i===0?controls.click:false});
         if(render)draw();

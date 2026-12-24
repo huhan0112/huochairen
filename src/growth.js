@@ -1,7 +1,7 @@
 // Each of the 99 choices is stored as a compact pair. Recompute stats on load,
 // so fractional bonuses cannot drift across repeated saves or be applied twice.
 export const MAX_LEVEL=100;
-// Fewer reinforcements and real exploration breaks. Existing archives keep
+// Denser waves leave per-enemy payouts unchanged. Existing archives keep
 // their exact XP and thresholds. Only damage-confirmed kills give points.
 export {killXP} from './encounter.js';
 export const RANKS=[
@@ -112,7 +112,7 @@ export class Journey {
 export function pressure(age,level){
   const l=(level-1)/99;
   const q=.91*l+.09*Math.min(1,age/7200);
-  const band=level<10?[1,3,.02]:level<30?[2,4,.06]:level<60?[3,5,.10]:[3,6,.16];
+  const band=level<10?[5,9,.02]:level<30?[8,12,.06]:level<60?[11,16,.10]:[12,19,.16];
   return {hp:[1+1.1*q,1+4.25*q,1+11*q],damage:1+1.55*q,resolve:q,
     big:1/band[2],density:band[0],floor:band[0],cap:band[1],tempo:1+.52*q};
 }

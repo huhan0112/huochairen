@@ -186,3 +186,7 @@ export function advanceThreat(g,e,dt){
     finishMove(g,e,m);
   }
 }
+
+// Gold means the impact is close. This is a visual signal, not the
+// beginning of invulnerability. Keep it independent of the attack wind-up.
+export const warnAt=move=>move?.kind==='quake' ? .375 : .33;

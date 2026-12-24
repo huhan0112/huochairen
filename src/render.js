@@ -37,7 +37,7 @@ export function viewport(){
 export class Renderer{
   constructor(c,art,g,paper,zoom=WIDE_ZOOM){
     this.c=c;this.art=art;this.game=g;
-    this.ground=paper?.land.seed===g.land.seed?paper:new Paper(art,c,g.land);
+    this.ground=paper?.land.seed===g.land.seed&&paper.land.atlas?.wide===g.land.atlas?.wide?paper:new Paper(art,c,g.land);
     this.ground.land=g.land;
     this.inkEdge=inkEdge();this.costumes=costumeSurfaces();
     this.zoom=this.goalZoom=zoom;this.prevTime=0;
@@ -106,6 +106,7 @@ export class Renderer{
     for(const e of props){
       if(e.kind==='pit'||e.kind==='lotus')prop(c,e,g,art);else queue.push(e);
     }
+    if(g.passage)art.drawFerry?.(c,g,art,g.passage.gate);
     groundFx(c,g,art);
     for(const e of g.land.animals)if(!culled(e)&&abs(e.x-cam.x)<cam.halfW+86&&abs(e.y-cam.y)<cam.halfH+118)queue.push(e);
     for(const e of g.foes){

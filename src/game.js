@@ -1,17 +1,19 @@
 import {switchLabel} from './seal/loot.js';
 import {covered,defend,ROLES} from './encounter.js';
 import {cancelMove} from './duel.js';
+import {advanceMotion} from './motion.js';
 import {guard,slip,deflect,press,specialHit} from './riposte.js';
 import {Land} from './world.js';
 import {nearbyShrines} from './maple-shrine.js';
 import {Waves} from './waves.js';
+import {Passage} from './passage.js';
 import {massOf,resist,impactTime} from './inertia.js';
 import {poseAt,changePose,cloth} from './rig.js';
 import {advanceDrape} from './drape.js';
 import {Effects} from './effects.js';
 import {Feedback} from './feedback.js';
 import {SWORDS} from './weapons.js';
-import {chooseCut,passBounds,passAt} from './technique.js';
+import {chooseCut,passBounds,passAt,defencePoint} from './technique.js';
 import {PI,TAU,STEP,DEPTH,HERO_SCALE,CAMERA_LIFT,wrap,mix,clamp,cos,sin,hypot,angleMix,decay,exp,atan2,dist,toward,segmentT,max,min,abs,ease,blend,rand} from './math.js';
 import {spawn,swarm} from './spirits.js';
 import {healInterval,primed} from './threats.js';
@@ -40,21 +42,22 @@ export function fighter(){
   return p;
 }
 export class Game{
-  constructor({seed='paint',sound=()=>{},quiet=false}={}){
+  constructor({seed='paint',sound=()=>{},quiet=false,wide=false}={}){
     this.p=fighter();
     this.run=new Journey();
     this.waves=new Waves(seed);this.lastCombat=-10;this.flow=0;
     this.difficulty=pressure(0,1);
     this.lights=[];this.lastChime=-1;this.lastEarn=-1;
     this.chime=0;this.deathNotice=0;this.editRev=0;
-    this.land=new Land(seed);this.land.stream(0,0);
+    this.land=new Land(seed,wide);this.land.stream(0,0);
     this.cam={x:0,y:-CAMERA_LIFT,halfW:710,halfH:562};
     this.fx=new Effects();this.feedback=new Feedback();this.sound=sound;
     this.time=0;this.age=0;this.started=false;this.quiet=quiet;
     this.foes=[];this.changed=new Set();
-    this.hurtFlash=0;this.spawnIn=1.2;this.seq=0;this.killsToHeal=0;
+    this.hurtFlash=0;this.spawnIn=.28;this.seq=0;this.killsToHeal=0;
     this.stats={killed:0,broken:0,cut:0,strikes:0,hits:0,dashes:0,rolls:0,downs:0,hurt:0,blocked:0,
       perfect:0,parries:0,counters:0,breaks:0,executions:0};
+    if(wide)this.passage=new Passage(this);
     if(!quiet){
       spawn(this,315,38,0,true);
     }
@@ -66,8 +69,14 @@ export class Game{
     if(this.travel?.fitted)this.run.stats=this.travel.attributes(this.run);
     this.p.maxHP=this.run.stats.life;
     this.p.hp+=this.p.maxHP-old.life;
-    this.run.advance();
+    this.advanceLevel();
     return true;
+  }
+  advanceLevel(){
+    // Once an old, higher-level scroll has crossed this gate it never loses
+    // the unlock. A fresh level ten retains surplus XP until the ritual.
+    if(this.passage&&!this.passage.done&&this.run.level===10)return false;
+    return this.run.advance();
   }
   grant(e){
     // At the level cap loot still applies. Trials override grant.
@@ -113,7 +122,13 @@ export class Game{
     else this.player(dt,input);
     this.land.wildlife(p,dt);
     if(this.started&&!this.quiet&&!p.down)swarm(this,dt);
-    if(!p.down)this.run.advance();
+    if(!p.down){
+      this.advanceLevel();
+      if(this.passage){
+        if(this.started)this.passage.advance(dt);
+        this.passage.observe(this);
+      }
+    }
     if(!this.started)for(const e of this.foes)e.anim+=dt*2.6;
     const speed=hypot(p.vx,p.vy);
     const follow=decay(speed>410?14:9,dt);
@@ -198,7 +213,7 @@ export class Game{
     changePose(p,(cut.dash?.038:cut.turn||cut.brace?.085:cut.low?.057:.067)/w.speed/Math.pow(rate,.86));
     p.a=a;
     // An outfit changed between frames cannot change a blade already in motion.
-    p.action={kind:'attack',cut,sample:this.practice?.group||0,power:this.run.stats.power,crit:this.run.stats.crit,t:0,dur:cut.dur/w.speed,rate,elapsed:0,dir:a,entry:a,pass:0,window:passBounds(cut,0),hit:new Set(),
+    p.action={kind:'attack',cut,rootX:p.x,rootY:p.y,sample:this.practice?.group||0,power:this.run.stats.power,crit:this.run.stats.crit,t:0,dur:cut.dur/w.speed,rate,elapsed:0,dir:a,entry:a,pass:0,window:passBounds(cut,0),hit:new Set(),
       confirmed:false,swung:false,prev:null,trail:null,school:p.school,counter:p.counterUntil>this.time};
     p.counterUntil=0;
     p.queued=0;p.special=0;p.wait=0;
@@ -223,7 +238,7 @@ export class Game{
     else if(input.sword===3&&this.travel?.quickSword())p.swap=this.travel.quickSword();
     const evade=p.dodgeBuffer>0?p.evade:null;
     const progress=old?old.t/old.dur:0;
-    const ready=!old||old.kind==='attack'&&(progress<.17||progress>=.41)||
+    const ready=!old||old.kind==='attack'&&(progress<.17||progress>=defencePoint(p.weapon,old.cut))||
       old.kind==='dash'&&progress>.74||old.kind==='roll'&&progress>.86||
       old.kind==='guard'&&(old.used||progress>=.79);
     if(evade&&ready&&p[evade+'CD']<=0)this.startEvade(evade,this.aim(input,true));
@@ -332,6 +347,7 @@ export class Game{
     // would leave the rear foot anchored well beyond its physical reach.
     const push=normal&&moving&&ac?.kind==='attack'?(distance-stride)*ease(p.run,.28,.81):0;
     const cycle=dt*(stride+push)/p.strideLength;
+    advanceMotion(this,dt,input);
     // Resample the actual rig inside fast strokes. Both wind ribbons and
     // contact footprints consume these poses, including the edge of a turn.
     // Footfalls, scarf physics and sound continue to run once per world tick.
@@ -432,7 +448,8 @@ export class Game{
           const u=j/slices,ax=mix(prev.from[0],from[0],u),ay=mix(prev.from[1],from[1],u);
           // A slower retreat may move the root over a foe behind the back.
           // The round cap at the hilt must never turn that step into a hit.
-          if(cut.counter&&(e.x-ax)*cos(ac.dir)+(e.y-ay)*sin(ac.dir)<0)continue;
+          if(cut.counter&&((e.x-ax)*cos(ac.dir)+(e.y-ay)*sin(ac.dir)<0||
+              (e.x-ac.rootX)*cos(ac.entry)+(e.y-ac.rootY)*sin(ac.entry)<-e.r))continue;
           const bx=mix(prev.outer[0],outer[0],u),by=mix(prev.outer[1],outer[1],u);
           const s=segmentT(e.x,e.y,ax,ay,bx,by),tx=mix(ax,bx,s),ty=mix(ay,by,s);
           const tolerance=e.r+(cut.thrust?19:cut.turn?16:11);

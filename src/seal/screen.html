@@ -25,7 +25,7 @@
       <div class="hint">独立试玩 · 不写存档</div>
     </div></div>
   </section>
-  <button id="returnArt" hidden>返回谷口　<kbd>H</kbd></button>
+  <button id="returnArt" hidden>返回谷口　<kbd>Esc</kbd></button>
   <section id="arena" hidden>
     <canvas id="play" aria-label="守印战场"></canvas>
     <div class="headband">
@@ -35,7 +35,7 @@
     </div>
     <div class="footband">
       <div class="life"><span id="sword"></span><b id="hp"></b><div><i id="blood"></i></div></div>
-      <div class="guide" id="guide">WASD 移动　左键 挥剑　H 弹剑　空格 滚　Shift 冲　1–3 换刃</div>
+      <div class="guide" id="guide">WASD 移动　左键 挥剑　右键 弹反　Shift 闪避　1–3 换刃</div>
       <button id="auto">自动挥剑 <kbd>E</kbd></button>
     </div>
     <div id="bossLife" hidden><span>朱枫山魈</span><div><i></i></div></div>
@@ -45,7 +45,7 @@
   <section id="pages" hidden>
     <article class="paper">
       <header><div><span class="serial" id="pageKicker"></span><h2 id="pageName"></h2></div>
-        <div class="tabs"><button data-show="loot">掉落簿</button><button data-show="bag">行囊</button><button data-home>返回谷口 <span>↩</span></button></div></header>
+        <div class="tabs"><button id="openMaterials" hidden>开脉</button><button data-show="loot">掉落簿</button><button data-show="bag">行囊</button><button data-home>返回谷口 <span>↩</span></button></div></header>
       <div id="folio"></div>
     </article>
   </section>

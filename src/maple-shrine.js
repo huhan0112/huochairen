@@ -40,7 +40,10 @@ export function nearbyShrines(land,x,y){
         }
         if(r>=2&&list.length)break;
       }
-      if(!list.length)list.push(site(land,land.atlas.cell(0,-1)));
+      if(!list.length){
+        const cell=land.atlas.wide?[...land.atlas.opening].find(([,type])=>type==='maple')[0].split(',').map(Number):[0,-1];
+        list.push(site(land,land.atlas.cell(...cell)));
+      }
       area={key,u,v,list};areas.set(land,area);
     }
   }

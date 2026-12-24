@@ -1,10 +1,12 @@
 // All durable rewards belong to one scroll. Derived stats, the actor and the
 // current encounter never go into storage. Legacy wardrobe choices are
-// checked on import, then retired. Equipment alone determines the outfit.
+// checked on import, then retired. New cosmetic overrides never affect stats.
 import {CATALOGUE,piece,byId,SERIES} from './catalogue.js';
 import {owned,addPiece,schoolOf,plainSeries,HERB,collection,empty,dressed,trials,LIMIT,DROUGHT,fieldKill} from './seal/loot.js';
 import {player} from './equipment.js';
-import {canWear,dressParts} from './attire.js';
+import {canWear} from './attire.js';
+import {applyGlamour,dressAppearance} from './glamour.js';
+import {workshopSnapshot,restoreWorkshop} from './workshop.js';
 import {SWORDS} from './weapons.js';
 import {mountIdle} from './rig.js';
 import {setLook} from './drape.js';
@@ -23,6 +25,7 @@ const check=v=>{if(!v)throw Error('行囊记录不完整')};
 // import can never turn an unowned or simulated item into a usable one.
 function readKit(t,schema){
   check(t&&list(t.runs,3,count));
+  check(schema===6||t.workshop===undefined&&t.glamour===undefined);
   const b=collection(),gear=empty(),series=plainSeries();
   b.runs=t.runs.slice();b.total=sum(t.runs);b.gifts=+!!b.total;
   if(schema===4){
@@ -32,7 +35,7 @@ function readKit(t,schema){
     check(list(t.gear,6,(q,i)=>Number.isInteger(q)&&q>=-1&&q<4&&(q<0||b.piles[i][q]>0)));
     t.gear.forEach((q,i)=>gear[i]=q);
   }else{
-    check(schema===5&&t.piles===undefined&&t.gear===undefined);
+    check((schema===5||schema===6)&&t.piles===undefined&&t.gear===undefined);
     check(Array.isArray(t.stacks)&&t.stacks.length<=CATALOGUE.length);
     for(const row of t.stacks){
       check(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&count(row[1])&&row[1]>0);
@@ -54,6 +57,10 @@ function readKit(t,schema){
       b.herbs=row[1];
     }
   }
+  if(schema===6){
+    restoreWorkshop(b,t.workshop);
+    if(t.glamour!==undefined)applyGlamour(b,t.glamour);
+  }
   // Legacy v4 counts only trial rewards. A fresh slot may already have
   // accrued combat time or equipment before its first shrine victory.
   const wild=schema===4&&t.fieldDrops===undefined?0:t.fieldDrops;
@@ -72,7 +79,7 @@ function readKit(t,schema){
   return {book:b,gear,series};
 }
 export class FieldKit {
-  constructor(data,schema=data?.stacks===undefined?4:5){
+  constructor(data,schema=data?.stacks===undefined?4:data.workshop||data.glamour?6:5){
     this.lastTier=data?.lastTier??0;const legacy=data?.style??0;
     check(Number.isInteger(this.lastTier)&&this.lastTier>=0&&this.lastTier<3);
     check(Number.isInteger(legacy)&&legacy>=0&&legacy<3);
@@ -83,10 +90,11 @@ export class FieldKit {
   }
   snapshot(){
     const {herbs,runs,repeat,dry,rarePity,forced,total,fieldTime,fieldDrops}=this.book;
-    if(!total&&!fieldDrops&&!fieldTime&&!this.lastTier)return null;
+    const workshop=workshopSnapshot(this.book),glamour=this.book.glamour?.slice();
+    if(!total&&!fieldDrops&&!fieldTime&&!this.lastTier&&!workshop&&!glamour)return null;
     const stacks=CATALOGUE.filter(x=>owned(this.book,x)).map(x=>[x.id,owned(this.book,x)]);
     const worn=this.gear.map((q,i)=>q<0?null:piece(this.series[i],q,i).id);
-    return {...(this.lastTier?{lastTier:this.lastTier}:{}),stacks,worn,materials:herbs?[[HERB.id,herbs]]:[],
+    return {...(workshop?{workshop}:{}),...(glamour?{glamour}:{}),...(this.lastTier?{lastTier:this.lastTier}:{}),stacks,worn,materials:herbs?[[HERB.id,herbs]]:[],
       ...(this.blade&&!worn[5]?{blade:this.blade.id}:{}),runs:runs.slice(),repeat,dry,rarePity,forced,fieldTime,fieldDrops,
       fitted:this.fitted,rest:[...this.rest]};
   }
@@ -115,18 +123,25 @@ export class FieldKit {
     this.book.herbs--;g.p.hp+=healed;return healed;
   }
   dress(p){
-    dressParts(p,this.gear,this.series);p.school=schoolOf(this.gear,this.series);
+    const mask=dressAppearance(p,this.gear,this.series,this.book.glamour);
+    p.school=schoolOf(this.gear,this.series);
+    return mask;
+  }
+  restyle(p){
+    const mask=this.dress(p);
+    setLook(p,mask);
   }
   attach(g,refresh=true){
     g.travel=this;this.dress(g.p);this.sword=Math.max(0,SWORDS.indexOf(g.p.weapon));
     if(this.fitted){if(this.gear[5]>=0)g.p.weapon=STEEL;if(refresh)this.refresh(g)}
+    else if(refresh)this.restyle(g.p);
   }
   attributes(run,card){const base=baseOf(run);return dressed(card?apply(base,card):base,this.gear)}
   refresh(g){
     const {p,run}=g;
     run.stats=this.attributes(run);p.maxHP=run.stats.life;
     p.hp=Math.min(p.maxHP,p.hp); // swapping a jacket never heals
-    if(this.fitted){this.dress(p);setLook(p,maskOf(this.gear))}
+    if(this.fitted||this.book.glamour)this.restyle(p);
   }
   equip(g,next,sword=this.sword,series){
     check(Number.isInteger(sword)&&!!SWORDS[sword]);
@@ -138,7 +153,7 @@ export class FieldKit {
     const previous=g.p.weapon;
     this.sword=sword;this.gear=next.slice();this.series=series.map((s,i)=>next[i]<0?0:s);
     if(next[5]>=0)this.blade=piece(this.series[5],next[5],5);
-    // Changing the permanent blade alone must not strip a new traveller.
+    // Switching among the three base blades does not equip an armour slot.
     if(!this.fitted&&!next.some(q=>q>=0)){
       if(g.p.action&&g.p.weapon!==SWORDS[sword])g.p.swap=SWORDS[sword];
       else {g.p.weapon=SWORDS[sword];g.p.swap=null}

@@ -1,3 +1,5 @@
+import {PortraitMotion,gestures,signature} from './portrait-motion.js';
+import {costumeWipe} from './portrait-flourish.js';
 import {cos,sin,ease,keyframe} from './math.js';
 import {line,oval,poly,spear,glow,offscreen} from './paint.js';
 import {bladeLook} from './attire.js';
@@ -17,7 +19,7 @@ function gaze(c,q,t,reduced,covered){
   const peek=Math.max(0,Math.min(1,q.tip));
   const open=reduced?1:.05+.95*q.blink;
   c.save();
-  c.translate(1.5+6.7*peek+q.glance*2.7,covered?12.3-3.7*peek:4-4*peek);
+  c.translate(1.5+6.7*peek+q.glance*2.7-3.1*(q.motion?.look||0),(covered?12.3-3.7*peek:4-4*peek)+4*(q.motion?.dip||0));
   c.rotate(-.102*peek+.019*q.breath);
   for(const side of [-1,1]){
     c.save();
@@ -146,7 +148,9 @@ function fist(c,pos,right,q){
 // Mirror only the off-hand's local steel and knot. Both blades point down
 // at rest, with matching outer cutting edges and separately moving wrists.
 function weapons(c,p,q,t){
-  const w=bladeLook(p.weapon,p.parts?.[5]??p.style),view={project:xy,scale:q.scale,sway:q.sway,raised:q.raised};
+  if(q.action?.swap)p=q.action.shown;
+  const w=bladeLook(p.weapon,p.parts?.[5]??p.style,p.glamourBlade),view={project:xy,scale:q.scale,sway:q.sway,raised:q.raised};
+  c.save();c.globalAlpha*=q.action?.steel??1;
   if(q.offBlade){
     c.save();c.scale(-1,1);
     drawSword(c,{blade:q.offBlade},w,t+.48,null,false,
@@ -154,7 +158,8 @@ function weapons(c,p,q,t){
     c.restore();
   }
   drawSword(c,q,w,t,null,false,view);
-  if(q.twoHanded||q.offBlade)fist(c,q.left[2],false,q);
+  c.restore();
+  if((q.twoHanded||q.offBlade)&&!q.free)fist(c,q.left[2],false,q);
   fist(c,q.right[2],true,q);
 }
 function figure(c,p,q,t,span,reduced){
@@ -179,20 +184,25 @@ function figure(c,p,q,t,span,reduced){
 export const portraitInk={tuft,gaze,pennant,wrapNeck,limb,fist,weapons};
 export class Portrait{
   constructor(scale,paintFigure=figure){
+    this.motion=new PortraitMotion();
     this.basePainter=figure;this.paintFigure=paintFigure;
     this.s=Math.max(.68,Math.min(1.85,scale*1.13));
     this.canvas=offscreen(842*this.s,698*this.s);
     this.c=this.canvas.getContext('2d');
   }
-  draw(c,p,time,span=1,reduced=false,compact=false){
+  perform(time){return this.motion.perform(time)}
+  performanceName(p=this.motion.current){return gestures[signature(p)]}
+  draw(c,p,time,span=1,reduced=false,compact=false,weak=false){
     const a=this.c,s=this.s,t=reduced?0:time;
-    const q=this.pose=portraitPose(t,p.weapon,reduced,compact);
+    const action=this.paintFigure===figure?null:this.motion.sample(p,t,reduced,weak);
+    const q=this.pose=portraitPose(t,action?.shown?.weapon??p.weapon,reduced,compact,action);
     a.resetTransform();a.clearRect(0,0,this.canvas.width,this.canvas.height);
     // Solver x increases towards the actor's right. In a frontal view the
     // sword hand appears on the viewer's left. Mirror the actor only, never
     // the painted scene, the labels or the crossed lapels.
     a.setTransform(-s,0,0,s,(1672-420)*s,0);
-    this.paintFigure(a,p,q,t,span,reduced);
+    if(action?.before)costumeWipe(a,p,q,look=>this.paintFigure(a,look,q,t,span,reduced));
+    else this.paintFigure(a,p,q,t,span,reduced);
     // The same drawing supplies the reflection. Compress the vertical axis
     // and refract horizontal strips independently, anchored to both ankles.
     c.save();

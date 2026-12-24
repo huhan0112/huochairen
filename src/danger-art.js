@@ -1,7 +1,7 @@
 import {TAU,PI,cos,sin,clamp,min,max,mix,ease,DEPTH} from './math.js';
 import {glow,gleam,oval,line,poly,spear,sprite,offscreen} from './paint.js';
 import {pigment,vermilion} from './brush-pigment.js';
-import {committed} from './threats.js';
+import {committed,warnAt,contains} from './threats.js';
 import {posture,PARRY,GUARD,GUARD_CD,glanceable} from './riposte.js';
 
 // Like the rest of the terrain, the ink seal is projected once, after rotation.
@@ -115,6 +115,16 @@ export function tell(c,e,g,front){
   if(wind||m.line){
     // Keep the exact hit edge readable over trees and dense crowds. The
     // bright advancing inner stroke reaches the end only on the release tick.
+    if(wind&&m.kind==='quake'&&e.timer<=warnAt(m)){
+      const u=clamp(1-e.timer/warnAt(m));
+      // The second line closes against the actual hit boundary at impact.
+      // Keep the true outer radius stationary, including in reduced mode.
+      const a=r-9-22*(1-u);
+      for(let i=0;i<6;i++){
+        const start=TAU*(i+.04)/6,end=TAU*(i+.96)/6;
+        arc(c,a,start,end,5.5,'#79361bc2');arc(c,a,start,end,2.7,'#ffeb99');
+      }
+    }
     if(wind&&m.line&&!reduced)vermilion(c,m,r,m.length);
     contour(c,m,r,advance);
     c.fillStyle=wind?'#d52a0e13':'#f93a1829';c.fill();
@@ -201,21 +211,21 @@ export function combatSigns(c,g,ratio){
     }
     let dy=17;
     const x=e.x/s,y=(e.y*DEPTH+e.r*.7)/s;
-    const width=broken?44:m?.reverse?27:21;
+    const width=broken?44:m?.kind==='quake'?43:m?.reverse?27:21;
     for(let i=0;i<notes.length;i++){
       const clash=notes.find(([nx,ny,w])=>Math.abs(nx-x)<w+width&&Math.abs(ny-y-dy)<21);
       if(!clash)break;
       dy=clash[1]-y-22;
     }
     c.translate(0,dy);
-    if(broken||open||recent||wind&&(e.timer<=.33||e.elite||m.kind==='arrow'))notes.push([x,y+dy,width]);
+    if(broken||open||recent||wind&&(e.timer<=warnAt(m)||e.elite||m.kind==='arrow'))notes.push([x,y+dy,width]);
     if(broken)mark('破势 · 出剑',gold,(e.brokenUntil-t)/1.15);
     else if(open)mark('追击',jade,e.timer/(e.recoverSpan||1));
     else if(recent)mark(e.guardNote,e.guardNote==='绕侧'?jade:gold);
     else if(wind){
       const label=m.reverse?'回身扫':m.kind==='arrow'?'锁箭':
-        m.kind==='quake'?'震地':m.kind==='charge'?'横闪':m.kind==='sweep'?'横扫':'';
-      const soon=e.timer<=.33;
+        m.kind==='quake'?(e.timer<=warnAt(m)&&contains(m,p.x,p.y)?'震地 · 闪避':'震地'):m.kind==='charge'?'横闪':m.kind==='sweep'?'横扫':'';
+      const soon=e.timer<=warnAt(m);
       if(label||soon){
         const action=glanceable(m.kind)?'可弹':'闪';
         mark(label||action,soon?gold:paper,1-e.timer/m.wind);

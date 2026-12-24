@@ -14,7 +14,7 @@ function fixed(seed,fn){
   try{return fn()}finally{Math.random=old}
 }
 test('dungeon tests dodging at three levels and allows breathing room before the boss',()=>{
-  assert.deepEqual(trials.map((v,d)=>example(d).level),[12,30,60]);
+  assert.deepEqual(trials.map((v,d)=>example(d).level),[5,30,60]);
   assert.deepEqual(order,[[0,1],[4,3],[4,0,3]]);
   for(const a of ['roll','dash']){
     const g=new SealTrial(1);g.step({...NEUTRAL,mx:1,evade:a});

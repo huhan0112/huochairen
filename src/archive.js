@@ -1,3 +1,4 @@
+import {Passage,checkPassage} from './passage.js';
 import {FieldKit} from './field-kit.js';
 import {Game} from './game.js';
 import {Journey,pressure,need,oldCost} from './growth.js';
@@ -83,7 +84,7 @@ function verifyWaves(w){
 }
 export function snapshot(g,world=pack(g.land.edits)){
   const p=g.p,kit=g.travel?.snapshot();
-  return {schema:kit?5:3,...(kit?{kit}:{}),updated:Date.now(),seed:g.land.seed,
+  return {...(g.passage?{passage:g.passage.snapshot()}:{}),schema:g.passage?7:kit?(kit.workshop||kit.glamour?6:5):3,...(kit?{kit}:{}),updated:Date.now(),seed:g.land.seed,
     forming:[...g.land.growing].filter(e=>e.hp<e.maxHp).map(e=>[e.id,Math.min(e.span,Math.max(0,g.time-e.germ))]),
     until:clocks(g.land),legacy:[...g.land.legacy],waves:g.waves.snapshot(),
     x:p.x,y:p.y,angle:p.a,hp:p.down?p.maxHP:p.hp,sword:g.travel?SWORDS[g.travel.sword].id:p.weapon.id,
@@ -91,7 +92,9 @@ export function snapshot(g,world=pack(g.land.edits)){
     kills:g.stats.killed,downs:g.stats.downs,heal:g.killsToHeal};
 }
 export function validate(data){
-  check((data?.schema===2||data?.schema===3||data?.schema===4||data?.schema===5)&&finite(data.updated,9e14)&&typeof data.seed==='string'&&data.seed.length>0&&data.seed.length<=128);
+  check((data?.schema===2||data?.schema===3||data?.schema===4||data?.schema===5||data?.schema===6||data?.schema===7)&&finite(data.updated,9e14)&&typeof data.seed==='string'&&data.seed.length>0&&data.seed.length<=128);
+  if(data.schema===7)checkPassage(data.passage);
+  else check(data.passage===undefined);
   if(data.schema>=3){
     check(Array.isArray(data.until)&&data.until.length<=150000);
     check(Array.isArray(data.legacy)&&data.legacy.length<=150000&&data.legacy.every(validTile));
@@ -105,23 +108,25 @@ export function validate(data){
   for(const n of [data.kills,data.downs,data.heal,data.age,data.elapsed])check(finite(n)&&n>=0);
   const r=data.run;
   check(r&&Array.isArray(r.history)&&r.history.length<=99&&r.history.every(validChoice));
-  check(Number.isInteger(r.xp)&&r.xp>=0&&r.xp<=1e6);
+  check(Number.isSafeInteger(r.xp)&&r.xp>=0&&r.xp<=(data.schema===7?1e12:1e6));
   check(r.choices===null||(r.history.length<99&&Array.isArray(r.choices)&&r.choices.length===3&&
     r.choices.every(validChoice)&&new Set(r.choices.map(a=>a[0])).size===3));
   const j=new Journey(r);
   let life=j.stats.life;
-  if(data.schema>=4){
+  if(data.schema>=4&&(data.schema!==7||data.kit!==undefined)){
     check(data.kit);
-    const kit=new FieldKit(data.kit,data.schema);life=kit.attributes(j).life;
+    const kit=new FieldKit(data.kit,Math.min(6,data.schema));life=kit.attributes(j).life;
   }else check(data.kit===undefined);
   check(data.hp<=life+.0001);
-  check(j.level===100?r.xp===0:r.choices||r.xp<(data.schema===2?oldCost:need)(j.level));
+  const held=data.schema===7&&j.level===10&&data.passage.stage<4;
+  if(data.schema===7&&j.level>10)check(data.passage.stage===4);
+  check(j.level===100?r.xp===0:r.choices||held||r.xp<(data.schema===2?oldCost:need)(j.level));
   check(Array.isArray(data.world));
   return data;
 }
 export function restore(data,sound=()=>{}){
   validate(data);
-  const g=new Game({seed:data.seed,sound,quiet:true});
+  const g=new Game({seed:data.seed,sound,quiet:true,wide:data.passage?.layout===2});
   g.quiet=false;
   g.run=new Journey(data.run);
   g.land.edits=unpack(data.world);g.land.time=data.elapsed;
@@ -151,14 +156,15 @@ export function restore(data,sound=()=>{}){
   Object.assign(p,{x:data.x,y:data.y,a:data.angle,hp:data.hp,maxHP:g.run.stats.life,
     weapon:SWORDS.find(w=>w.id===data.sword),immune:1.25,silk:null,feet:null,pose:null});
   // Bind the correct weapon and joints before setLook seeds the cloth.
-  const kit=data.schema>=4?new FieldKit(data.kit,data.schema):null;
+  const kit=data.schema>=4?new FieldKit(data.kit,Math.min(6,data.schema)):null;
   if(kit)kit.attach(g,false);
   p.pose=poseAt(p);cloth(p,STEP);
-  if(kit?.fitted)kit.refresh(g);
+  if(kit?.fitted||kit?.book.glamour)kit.refresh(g);
   g.cam.x=p.x;g.cam.y=p.y-CAMERA_LIFT;
   g.time=data.elapsed;g.age=data.age;
   g.difficulty=pressure(g.age,g.run.level);
   g.stats.killed=data.kills;g.stats.downs=data.downs;g.killsToHeal=data.heal;
+  if(data.schema===7)g.passage=new Passage(g,data.passage);
   g.spawnIn=.03;
   return g;
 }

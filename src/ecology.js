@@ -9,26 +9,48 @@ export const ZONES={
   maple:{name:'丹枫谷',color:[205,95,52],density:1.16,fox:.3,elite:1,trees:['maple','maple','maple','gold'],leaves:['lily','grass','lily','fern']},
   water:{name:'浅溪',color:[68,159,161],density:.64,fox:.13,elite:.6}
 };
-const ids=Object.keys(ZONES).slice(0,6),span=2680;
+const ids=Object.keys(ZONES).slice(0,6);
+const ring=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]];
+// One maple valley in each 3x3 group. The home group has its own shuffled
+// palette so all six landscapes are reachable and none owns a compass point.
+function opening(seed){
+  const rng=alea(seed,'mountains-2'),palette=ids.slice(0,5);
+  const shuffle=a=>{
+    for(let k=a.length-1;k>0;k--){const j=Math.floor(rng()*(k+1));[a[k],a[j]]=[a[j],a[k]]}
+    return a;
+  };
+  const [home,...others]=shuffle(palette);
+  const next=shuffle(['maple',...others,...shuffle(others.slice()).slice(0,3)]);
+  const cells=new Map([['0,0',home]]);
+  ring.forEach(([x,y],k)=>cells.set(x+','+y,next[k]));
+  return cells;
+}
 export class Atlas{
-  constructor(seed,noise){
+  constructor(seed,noise,wide=false){
+    this.wide=wide;this.span=wide?5760:2680;this.opening=wide?opening(seed):null;
     this.seed=seed;this.noise=noise;this.cache=new Map();
   }
   cell(i,j){
     const k=i+','+j;
     if(this.cache.has(k))return this.cache.get(k);
-    const rng=alea(this.seed,'biomes',k);
+    const span=this.span,rng=alea(this.seed,'biomes',k);
     const x=(i+(rng()-.5)*.43)*span,y=(j+(rng()-.5)*.43)*span;
     // Adjacent first regions always offer different landscapes. Rotate the
     // outer palette between seeds. Boundaries curve with the underlying wash.
     const first={'0,0':'field','1,0':'forest','-1,0':'hills','0,1':'bowl','0,-1':'maple','1,-1':'bamboo'};
-    const type=first[k]||ids[Math.floor(rng()*ids.length)];
+    let type;
+    if(this.wide){
+      const gx=Math.floor((i+1)/3),gy=Math.floor((j+1)/3);
+      const r=alea(this.seed,'maple-2',gx,gy);
+      const maple=i===3*gx+Math.floor(r()*3)-1&&j===3*gy+Math.floor(r()*3)-1;
+      type=this.opening.get(k)||(maple?'maple':ids[Math.floor(rng()*5)]);
+    }else type=first[k]||ids[Math.floor(rng()*ids.length)];
     const a={x,y,type,key:k,...ZONES[type]};
     if(this.cache.size>240)this.cache.clear();
     this.cache.set(k,a);return a;
   }
   sample(x,y){
-    const n=this.noise;
+    const n=this.noise,span=this.span;
     const u=x+158*n(x/1490+99,y/1310),v=y+193*n(x/1530,y/1520+79);
     const i=Math.round(u/span),j=Math.round(v/span);
     let d=Infinity,b=Infinity,main,next;

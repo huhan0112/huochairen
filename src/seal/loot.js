@@ -7,11 +7,11 @@ import {RANKS} from '../growth.js';
 export const qualities=RANKS.map((r,i)=>({...r,ink:['#5f5646','#206589','#7b4784','#ad5514'][i],
   light:['#fff7e3','#86dcff','#efacff','#ffcb70'][i],pigment:['白','蓝','紫','金'][i]}));
 export const trials=[
-  {name:'初印',level:12,odds:[8200,1700,100,0],boss:148,
+  {name:'初印',level:5,odds:[8200,1700,100,0],boss:148,
     copy:'短刀与狐影守关，避开山魈的震地与冲撞。'},
   {name:'深印',level:30,odds:[5800,3400,750,50],boss:349,
     copy:'弓盾夹击，提防山魈折枝横扫。'},
-  {name:'烬印',level:60,odds:[3000,4800,2000,200],boss:1185,
+  {name:'烬印',level:60,odds:[2600,4800,2000,600],boss:1185,
     copy:'刀盾弓三人阵，接连落枫与地裂。'}
 ];
 export const field=[
@@ -19,6 +19,7 @@ export const field=[
   {name:'野外精英',chance:200,odds:[7800,2000,190,10]}
 ];
 export const LIMIT=60, COOLDOWN=45, DROUGHT=180, DUPLICATES=2;
+export const WISH_RATE=.8;
 export const MAX_CLEARS=1+(kit.length-2)*(DUPLICATES+1);
 export const slots=kit.map((k,i)=>({...k,values:[k.value,...[
   [3,5,7],[10,16,24],[2,3,4],[2,3,5],[2,3,4],[5,8,12]
@@ -29,7 +30,8 @@ export const empty=()=>six(()=>-1);
 export const filled=best=>best.reduce((v,x)=>v+(x>=0),0);
 export function collection(){
   return {best:empty(),variants:{},herbs:0,piles:six(()=>[0,0,0,0]),runs:[0,0,0],total:0,repeat:0,dry:0,
-    gifts:0,rarePity:0,earned:[0,0,0,0],forced:0,fieldTime:0,fieldDrops:0};
+    gifts:0,rarePity:0,earned:[0,0,0,0],forced:0,fieldTime:0,fieldDrops:0,
+    wish:-1,crystals:0,salvaged:[0,0,0,0],redeemed:[]};
 }
 export function quality(odds,random){
   let x=Math.floor(random()*10000);
@@ -40,11 +42,11 @@ export function quality(odds,random){
 // Only stable IDs cross the save boundary. Never count supplies as equipment.
 export const HERB={id:'maple-herb',name:'枫露草',heal:15,description:'入谷守印获胜或山野拾到装备时，随附一株。在行囊中服用可恢复 15 点山野生命。'};
 export const owned=(book,x)=>x.series===0?book.piles[x.i][x.q]:book.variants[x.id]??0;
-export function addPiece(book,x,n=1){
+export function addPiece(book,x,n=1,reward=true){
   if(x.series===0)book.piles[x.i][x.q]+=n;
   else book.variants[x.id]=owned(book,x)+n;
   book.best[x.i]=Math.max(book.best[x.i],x.q);
-  book.earned[x.q]+=n;
+  if(reward)book.earned[x.q]+=n;
 }
 export const plainSeries=()=>six(()=>0);
 export function schoolOf(gear,series){
@@ -70,6 +72,14 @@ export function bestOutfit(book,gear,series,only=-1){
   return {gear:next,series:styles};
 }
 const all=[0,1,2,3,4,5];
+// Reuse the fractional slot draw. A wish changes neither quality nor the
+// number of RNG calls, including on a first-clear gift or a forced drop.
+function rollSeries(wish,r){
+  if(!(wish>=0))return Math.floor(r*SERIES.length);
+  if(r<WISH_RATE)return wish;
+  const other=Math.floor((r-WISH_RATE)/(1-WISH_RATE)*(SERIES.length-1));
+  return other>=wish?other+1:other;
+}
 function receive(b,q,source,rng,pity=false,except=-1){
   const missing=all.filter(i=>b.best[i]===-1);
   const main=source==='守印',gift=source==='首胜';
@@ -78,10 +88,8 @@ function receive(b,q,source,rng,pity=false,except=-1){
   // itself eligible for that rule, so both protections can fire together.
   const gold=q===3?all.filter(i=>b.best[i]<3):[];
   const pool=(gift||force)&&missing.length?missing:gold.length?gold:gift?all.filter(i=>i!==except):all;
-  // Subdivide each slot's interval into three equal series intervals. This
-  // preserves the original slot, rarity, pity and RNG sequence exactly.
-  const draw=rng()*pool.length,slot=Math.floor(draw),i=pool[slot],before=b.best[i];
-  const x=piece(Math.floor((draw-slot)*SERIES.length),q,i),duplicate=owned(b,x)>0;
+  const draw=rng()*pool.length,slot=Math.floor(draw),series=rollSeries(b.wish,draw-slot);
+  const i=pool[slot],before=b.best[i],x=piece(series,q,i),duplicate=owned(b,x)>0;
   addPiece(b,x);
   if(!gift)b.herbs++;
   if(main){

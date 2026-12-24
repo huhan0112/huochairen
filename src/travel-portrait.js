@@ -6,7 +6,8 @@ import {dyes} from './attire.js';
 import {headwear} from './headwear.js';
 import {backPiece} from './mechanism.js';
 import {oval,line,spear} from './paint.js';
-import {clamp} from './math.js';
+import {clamp,mix,ease} from './math.js';
+import {flourish} from './portrait-flourish.js';
 import {cut,seam,bead,metal,stitch,wash,ring,tassel,pendant,ink,paper,red,gold} from './attire-ink.js';
 const {sin,cos,atan2,hypot}=Math;
 const {pennant,wrapNeck,weapons,tuft,gaze}=portraitInk;
@@ -19,7 +20,8 @@ function axis(c,a,b){
 // Evaluate a travelling wave at successively delayed times. This keeps the
 // lining, pendants and strings moving continuously across a preview change.
 function clothMotion(t,q){
-  const wind=lag=>sin(2.19*t-lag)+.44*sin(3.83*t-lag*1.36)+q.weight*.63;
+  const gust=q.action?.id===-1?lag=>2.2*sin(10*q.action.u-lag)*q.motion.flick:()=>0;
+  const wind=lag=>sin(2.19*t-lag)+.44*sin(3.83*t-lag*1.36)+q.weight*.63+gust(lag);
   return {flap:wind(.6)*.061,lining:wind(1.36)*.086,cord:wind(1.6)*.13,
     tail:wind(2.4)*.16,plume:wind(.91)*.035};
 }
@@ -224,7 +226,7 @@ export function dressFigure(c,p,q,t,span,reduced){
   c.save();c.translate(1672,0);c.scale(-1,1);
   if(o.body){
     const lean=atan2(n[0]-h[0],h[1]-n[1]);
-    c.save();c.translate(...n);c.rotate(.78*lean+m.flap*.2);backPiece(c,s,t);c.restore();
+    c.save();c.translate(...n);c.rotate(.78*lean+m.flap*.2);backPiece(c,s,t,false,q.prop?.id===s?q.prop:null);c.restore();
   }
   for(const [leg,side] of [[q.R,-1],[q.L,1]]){
     const [a,b,d]=leg.map(screen);
@@ -236,23 +238,34 @@ export function dressFigure(c,p,q,t,span,reduced){
     }
   }
   line(c,[h,n,head],'#131315',13.2);
-  function arm(chain,side){
+  function arm(chain,side,forearm=false){
     const a=chain.map(screen);
-    line(c,a,'#121215',8.8);
-    if(o.body)sleeve(c,chain,s,side,m,q.twoHanded);
+    const reaching=side===1&&q.free;
+    line(c,forearm?a.slice(1):reaching?a.slice(0,2):a,'#121215',8.8);
+    if(!forearm&&o.body)sleeve(c,chain,s,side,m,q.twoHanded);
+    if(reaching&&!forearm)return;
     if(o.arms)cuff(c,chain,style(2));
-    if(side===1&&!q.twoHanded&&!q.offBlade){
-      c.save();c.translate(...a[2]);c.rotate(-.45+m.flap-q.release*.56);
-      oval(c,0,0,12.8-q.release*2,13.3,'#131215');
-      oval(c,-8,-3+q.release*3,5,7,'#161517',-.2);
-      for(const j of [-1,0,1])line(c,[[j*5,4],[j*(5+2*q.release),8+(13-Math.abs(j)*3)*q.release]],'#131215',6.8);
+    if(side===1&&(!q.twoHanded&&!q.offBlade||q.free)){
+      const open=mix(q.release,q.motion?.open??0,ease(q.free,0,.88));
+      c.save();c.translate(...a[2]);c.rotate(mix(-.45+m.flap-q.release*.56,q.motion?.turn??0,q.free));
+      oval(c,0,0,12.8-open*2,13.3,'#131215');
+      oval(c,-8,-3+open*3,5,7,'#161517',-.2);
+      for(const j of [-1,0,1])line(c,[[j*5,4],[j*(5+2*open),8+(13-Math.abs(j)*3)*open]],'#131215',6.8);
       c.restore();
     }
   }
-  if(!q.twoHanded)arm(q.left,1);
+  if(!q.twoHanded||q.free)arm(q.left,1);
   if(o.body){tunic(c,n,h,s,q,m);shoulder(c,n,s,m)}
   if(o.charm)jewelry(c,n,h,style(4),!!o.body,t,m);
-  if(q.twoHanded)arm(q.left,1);
+  if(q.offBlade&&q.motion?.brace){
+    const seat=q.motion.brace;
+    c.save();c.globalAlpha*=seat*(q.action?.steel??1);
+    c.translate(h[0]+21,h[1]-15);
+    const loop=[[0,-4],[19,-4],[29,3],[26,9],[8,3],[0,1]];
+    line(c,loop,ink,6);line(c,loop,'#87442e',3.6);
+    bead(c,6,-2,3.7,gold);ring(c,28,4,7,10,3.3,gold,.68);c.restore();
+  }
+  if(q.twoHanded&&!q.free)arm(q.left,1);
   arm(q.right,-1);
   c.restore();
   if(o.head){
@@ -264,8 +277,14 @@ export function dressFigure(c,p,q,t,span,reduced){
     c.scale(-1,1);c.rotate(m.plume*.48);
     if(hat<=4)c.translate(0,-2.6);
     if(hat===5||hat===6)c.translate(2,-4);
-    headwear(c,hat,t);c.restore();
+    headwear(c,hat,t,false,q.prop?.id===hat?q.prop:null);c.restore();
   }else tuft(c,xy(q.head),q,t,reduced?0:1);
   c.save();c.translate(...xy(q.neck));c.scale(1.13,.94);wrapNeck(c,[0,0],t);c.restore();
+  if(q.free){
+    c.save();c.translate(1672,0);c.scale(-1,1);
+    arm(q.left,1,true);
+    flourish(c,q,screen(q.left[2]),n);
+    c.restore();
+  }
   weapons(c,p,q,t);c.restore();
 }

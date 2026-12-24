@@ -8,7 +8,7 @@ import css from './room.css';
 import alea from 'alea';
 const $=id=>document.getElementById(id);
 const canvas=$('scroll'),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
-canvas.setAttribute('aria-label','练剑场。左键挥剑，方向键移动，空格翻滚，H 或鼠标中键弹剑。');
+canvas.setAttribute('aria-label','练剑场。左键挥剑，方向键移动，Shift 闪避，右键弹反。');
 const sheet=document.createElement('style');sheet.textContent=css;document.head.append(sheet);
 const list=(k,label,options)=>'<label>'+label+' <select id="'+k+'">'+options.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')+'</select></label>';
 const trials='<label>试样 <select id="sample"><optgroup label="对照 · 无正式专长">'+
@@ -21,7 +21,7 @@ ui.innerHTML='<header><h1>练剑场<small>隔离试招　·　不读写画卷</s
   '<button id="reset">重置</button></nav><div id="hint"></div></header>'+
   '<output id="veil">展卷中…</output>'+
   '<footer><strong id="count"></strong><section id="response"></section>'+
-  '<section id="help">WASD 移动　左键 / J 挥剑　H / 中键 弹剑　空格 滚　Shift 冲　1–3 换刃　V 弱动效　R 重置</section>'+
+  '<section id="help">WASD 移动　左键 / J 挥剑　右键 弹反　Shift 闪避　1–3 换刃　V 弱动效　R 重置</section>'+
   '<div class="actions"><button id="auto">自动挥剑</button><button id="slow">慢放</button><button id="still">暂停</button></div>'+
   '<aside><button id="guard" aria-label="弹剑格挡">弹</button><button id="roll">滚</button><button id="dash">冲</button></aside></footer><div id="pad" hidden></div>';
 document.body.append(ui);
@@ -110,7 +110,7 @@ addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.code;
   if(e.target.matches?.('select')&&k.startsWith('Arrow'))return;
-  if(k==='Space'||k==='KeyH'||k.startsWith('Arrow'))e.preventDefault();
+  if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
   if(e.repeat)return;
   if(k==='KeyP'||k==='Escape')return toggle();
   if(k==='KeyR')return play();
@@ -120,9 +120,7 @@ addEventListener('keydown',e=>{
   if(/^Digit[123]$/.test(k)){sword=+k[5]-1;$('sword').value=String(sword)}
   if(!ready())return;
   keys.add(k);
-  if(k==='KeyH')guard=true;
   if(k==='KeyJ')click=true;
-  if(k==='Space')evade='roll';
   if(k.startsWith('Shift'))evade='dash';
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -135,11 +133,11 @@ canvas.onpointerdown=e=>{
     const pad=$('pad');pad.hidden=false;pad.style.left=touch.x+'px';pad.style.top=touch.y+'px';
   }else{pointer=e.pointerId;left=click=true;aim=[e.clientX,e.clientY]}
 };
-// A mouse pressing the wheel while already holding the left button sends
+// A mouse pressing the right button while already holding the left button sends
 // mousedown without another pointerdown. Catch that chord exactly once.
 canvas.onmousedown=e=>{
-  if(e.button===1||e.button===2){
-    e.preventDefault();aim=[e.clientX,e.clientY];defend(e.button===1?'guard':'dash');
+  if(e.button===2){
+    e.preventDefault();aim=[e.clientX,e.clientY];defend('guard');
   }
 };
 canvas.onauxclick=e=>e.preventDefault();

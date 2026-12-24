@@ -69,8 +69,8 @@ export function swingFrame(p,ac,t){
       q[2]-=8*brake;q[3]-=5*brake;q[5]-=7.5*brake;
       q[6]+=10*brake;q[7]+=23*brake;q[8]+=28*brake;q[10]-=6*brake;
     }else if(!ac.confirmed){
-      q[1]-=8*brake;q[2]+=4*brake;q[3]+=5*brake;
-      q[6]-=4.5*brake;q[7]-=(cut.brace?5:16)*brake;q[8]-=7*brake;
+      q[1]-=8*brake;q[2]+=4*brake;q[3]+=7.8*brake;
+      q[6]-=6.6*brake;q[7]-=(cut.brace?5:16)*brake;q[8]-=7*brake;
     }
   }else if(p.weapon.art==='speed'&&cut.twin){
     // The returning point leads the wrist during the unarmed crossover.

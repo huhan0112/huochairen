@@ -1,6 +1,6 @@
 import {fmt} from './growth.js';
 import {SLOTS,equipped} from './outfit.js';
-import {piece} from './catalogue.js';
+import {piece,byId} from './catalogue.js';
 import {TRAVEL} from './drape.js';
 import {min,max,clamp} from './math.js';
 import {qualities} from './seal/loot.js';
@@ -13,11 +13,11 @@ export function characterData(g){
   return {
     level:g.run.level,sword:blade,fraction:clamp(p.hp/p.maxHP),
     gear:SLOTS.map((slot,i)=>{
-      const item=equipped(p,slot);
+      const item=equipped(p,slot),skin=byId(g.travel?.book.glamour?.[i]);
       if(kit&&i<5){
         const q=kit.gear[i];
         return {key:slot.key,title:slot.label,value:q>=0?piece(kit.series[i],q,i).name:'空位',
-          lines:[q>=0?qualities[q].name+' · '+(p.look?'已穿戴':'外观已隐藏'):'尚未穿戴','点击打开行囊']};
+          lines:[q>=0?qualities[q].name+' · '+(p.look?'已穿戴':'外观已隐藏'):'尚未穿戴',skin?'幻化 · '+skin.name:'点击打开行囊']};
       }
       return {key:slot.key,title:slot.label,value:i===5&&w.id==='plain'?blade:item?.name||'空位',lines:slot.key==='weapon'?
         ['长度　'+w.length,'攻击倍率　×'+fmt(w.power),'出招速度　×'+fmt(w.speed),g.travel?.quickSword()?'1–3 切换武器 · 4 行装剑':'战斗中按 1、2、3 切换武器']:

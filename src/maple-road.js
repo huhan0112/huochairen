@@ -1,3 +1,4 @@
+import {fmtTime,distance} from './passage.js';
 import {DEPTH,dist} from './math.js';
 import {baseOf,REACH} from './field-kit.js';
 import {nearbyShrines} from './maple-shrine.js';
@@ -41,6 +42,10 @@ export function mapleRoad(sound,save,leave){
       field.travel.equip(field,gear,t.sword,series);
       t.look=field.p.look;t.hp=field.p.hp;save();
     },
+    archiveKit(t){
+      field.travel.restyle(field.p);t.look=field.p.look;
+      return save();
+    },
     remember(d){if(field.travel.lastTier!==d){field.travel.lastTier=d;save()}},
     won(t){t.kit.finish(t.id);save()},
     leave(finished,settings){
@@ -56,13 +61,15 @@ export function mapleRoad(sound,save,leave){
 // arrow use the same foreshortening as the world. No persistent minimap.
 export function waymark(c,g,tracking,touch=false){
   const p=g.p;if(p.down)return;
-  const sites=nearbyShrines(g.land,p.x,p.y),target=sites[0],near=dist(p,target)<=REACH;
-  const t=g.travel,rest=t.remaining(target.id),intro=g.time<6||g.run.level>=12&&g.time-g.openedAt<5;
-  if(!near&&!tracking&&!intro&&dist(p,target)>550)return;
-  const aim=near?target:tracking?sites.find(a=>!t.remaining(a.id))||target:target;
-  const angle=Math.atan2((aim.y-p.y)*DEPTH,aim.x-p.x),distance= Math.ceil(dist(aim,p)/10);
-  const hint=near?(rest?'歇印 '+Math.ceil(rest)+' 秒':g.run.level<12?'十二级开启':'触印'):
-    (tracking?distance+' 步':'寻枫');
+  const pass=g.passage,tree=nearbyShrines(g.land,p.x,p.y)[0];
+  const gate=pass?.gate,here=gate&&distance(p,gate)<525?gate:dist(p,tree)<525?tree:null;
+  const aim=here||tracking&&pass?.focusSite();
+  if(!aim)return;
+  const bell=aim.kind==='bell',near=dist(p,aim)<=(bell?150:REACH);
+  const rest=bell?0:g.travel.remaining(aim.id);
+  const angle=Math.atan2((aim.y-p.y)*DEPTH,aim.x-p.x),steps=Math.ceil(dist(aim,p)/10);
+  const hint=near?(bell?(pass.done?'已开脉':g.run.level<10?'十级开启':pass.stage===3?'查看材料':pass.open?'入渡 '+fmtTime(pass.remaining):'开渡 '+fmtTime(pass.remaining)):
+    rest?'歇印 '+Math.ceil(rest)+' 秒':g.run.level<5?'五级开启':'触印'):steps+' 步';
   const key=near?'F':'G',w=c.canvas.width,h=c.canvas.height;
   const s=Math.min(w/348,Math.max(w/1750,Math.min(h/765,1.7),.84));
   const size=near?1.07:1,unit=s*size;
@@ -78,7 +85,7 @@ export function waymark(c,g,tracking,touch=false){
   if(!near){c.rotate(angle);c.beginPath();c.moveTo(12,0);c.lineTo(-8,-7);c.lineTo(-4,0);c.lineTo(-8,7);c.fill()}
   else {c.rotate(Math.PI/4);c.strokeStyle='#efbe7d';c.strokeRect(-6,-6,12,12);c.fillRect(-3.5,-3.5,7,7)}
   c.restore();
-  c.textAlign='left';c.fillStyle='#ffe5ae';c.font='20px "Maple Ink",KaiTi,serif';c.fillText(near?'古枫印':'丹枫谷',-hw+42,1);
+  c.textAlign='left';c.fillStyle='#ffe5ae';c.font='20px "Maple Ink",KaiTi,serif';c.fillText(bell?'沉钟渡':near?'古枫印':'丹枫谷',-hw+42,1);
   if(!touch){
     c.strokeStyle='#d7caaaab';c.strokeRect(-hw+117,-9.7,19,19);c.textAlign='center';
     c.font='bold 14px Georgia,serif';c.fillStyle='#fff9e6';c.fillText(key,-hw+126.5,.8);

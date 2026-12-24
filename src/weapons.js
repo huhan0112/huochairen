@@ -1,13 +1,13 @@
 // A hand mounts at the guard. A long hilt adds a second grip below it,
 // whereas paired sabres use one independent mount on each wrist.
 export const SWORDS = [
-  { id:'stream', art:'flow', name:'青溪', length:91, width:6.1, guard:11, grip:19,
+  { id:'stream', art:'flow', name:'青溪', length:91, width:8.24, guard:11, grip:19,
     speed:1, power:1, wind:24, curve:0, color:'#167876', edge:'#73fff1', steel:'#d6f7ef',
     spine:'#387c83', hilt:'#142933', trim:'#ffc067', tassel:'#d93422', profile:'jian' },
-  { id:'sun', art:'weight', name:'落日', twoHanded:true,gripGap:14, length:128, width:15, guard:17, grip:33,
-    speed:.68, power:1.52, wind:30, curve:0, color:'#993117', edge:'#ffbc43', steel:'#bd8256',
+  { id:'sun', art:'weight', name:'落日', twoHanded:true,gripGap:14, length:140.8, width:18.75, guard:19, grip:33,
+    speed:.578, power:1.52, wind:30, curve:0, color:'#993117', edge:'#ffbc43', steel:'#bd8256',
     spine:'#33222c', hilt:'#37212a', trim:'#ffd891', tassel:'#ffb944', profile:'heavy' },
-  { id:'moon', art:'speed', name:'寒月', dual:true, length:76, width:6.2, guard:8, grip:16,
+  { id:'moon', art:'speed', name:'寒月', dual:true, length:66.88, width:5.46, guard:7.04, grip:16,
     speed:1.18, power:.90, wind:23, curve:5.8, color:'#295aa0', edge:'#b6daff', steel:'#ecf3ff',
     spine:'#5053a3', hilt:'#222449', trim:'#faf3bc', tassel:'#5158d5', profile:'saber' }
 ];

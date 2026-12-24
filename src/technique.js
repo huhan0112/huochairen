@@ -3,6 +3,10 @@ import {RAD,cos,sin,wrap,abs,hypot} from './math.js';
 
 // These preferences belong to a style, not to a specific sword instance.
 // Changes to one profile never rewrite hit windows or move the grip.
+const lightFlow=new Set(['cut','return','skim','retreat']);
+// Short one-handed strokes can recover their guard earlier. Lunges,
+// uppercuts, finishers and both other weapon styles keep their commitment.
+export const defencePoint=(weapon,cut)=>(weapon.art==='flow'&&lightFlow.has(cut?.id)) ? .31 : .41;
 const styles={
   flow:  {cut:1.22,rise:1.12,return:1.12,skim:.45,fall:.64,wheel:.32},
   weight:{break:2.48,fall:1.98,wheel:1.19,cut:.48,return:.38,skim:-.64,cross:-.35,thrust:-.1},

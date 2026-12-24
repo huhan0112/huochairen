@@ -41,4 +41,4 @@ const blades=dyes.map(({silk,shadow,detail},i)=>{
     steel:['#fff8e9','#e5ffff','#ffe4ff','#ffdd7c'][q],color:detail,
     edge:['#fffdf8','#acffff','#f4c6ff','#fff3a5'][q],attire:i};
 });
-export const bladeLook=(w,s)=>w.id==='plain'&&s&&blades[s]?{...w,...blades[s]}:w;
+export const bladeLook=(w,s,paint=false)=>(w.id==='plain'||paint)&&s&&blades[s]?{...w,...blades[s]}:w;

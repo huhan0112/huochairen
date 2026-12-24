@@ -1,4 +1,4 @@
-import {dressParts} from '../attire.js';
+import {dressAppearance} from '../glamour.js';
 // Six-second passage into the seal. This small stage has its own clock,
 // skeleton and cloth. There is no encounter, damage or gameplay RNG here.
 import {fighter} from '../game.js';
@@ -95,9 +95,10 @@ export class Procession{
   }
   cast(state){
     this.p=fighter();
-    const p=this.p;dressParts(p,state.gear,state.series);p.weapon=state.gear[5]>=0?STEEL:SWORDS[state.travel?.sword??state.sword??0];
+    const p=this.p,mask=dressAppearance(p,state.gear,state.series,state.book?.glamour);
+    p.weapon=state.gear[5]>=0?STEEL:SWORDS[state.travel?.sword??state.sword??0];
     p.a=p.moveA=-.493;p.pose=null;p.silk=null;p.feet=null;p.pose=poseAt(p);
-    cloth(p,STEP);setLook(p,state.travel?.look??state.gear.slice(0,5).reduce((m,q,i)=>q<0?m:m|(1<<i),0));
+    cloth(p,STEP);setLook(p,state.travel?.look??mask);
     this.actorTime=0;this.walkSpan=undefined;this.drawn=false;
   }
   actor(t,pathX,pathY){

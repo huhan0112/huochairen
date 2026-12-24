@@ -55,6 +55,12 @@ with sync_playwright() as pw:
     assert second['same'] and second['auto'] and second['zoom']==first['zoom']
     assert p.locator('#room [data-skin],#room [data-lift],#room [data-keep-skin]').count()==0
     result['frozen']={'before':first,'whileOpen':second}
+    # C now opens the catalogue. Looking at a locked item, demonstrating
+    # its action and going back still leave the field completely frozen.
+    assert p.locator('#collectionBook').is_visible()
+    assert p.locator('#room [data-view-slot]').count()==6
+    press('c');assert not p.locator('#collectionBook').is_visible()
+    assert p.evaluate('sig()===before')
     assert p.locator('#room [data-slot]').count()==6
     for i in range(6):
         slot=p.locator(f'#room [data-slot="{i}"]')

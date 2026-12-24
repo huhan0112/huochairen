@@ -321,7 +321,7 @@ export function travelBody(c,p,ghost,limb){
 // during a somersault. If we see the underside, the head occludes it.
 function hatFrame(q){
   const a=dressAxes(q.c,q.c.face),tuck=q.c.crouch;
-  const tilt=.24-.1*tuck-.19*q.c.dash;
+  const tilt=.24-.1*tuck-.19*q.c.dash-.29*(q.c.nod||0);
   const normal=offset(a.up,a.front,-tilt);
   const axis=proj(normal),r=20.7-tuck*3.5;
   const centre=proj(offset(q.head,normal,11.65-3.2*tuck));

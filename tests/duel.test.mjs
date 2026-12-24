@@ -38,7 +38,7 @@ function strike(g,e,cut=BY_ID.cut,a=0){
   return before-e.hp;
 }
 test('field caps include distant, arriving, retreating and camp enemies but exclude corpses',()=>{
-  for(const [level,cap] of [[1,3],[9,3],[10,4],[29,4],[30,5],[59,5],[60,6],[100,6]]){
+  for(const [level,cap] of [[1,9],[9,9],[10,12],[29,12],[30,16],[59,16],[60,19],[100,19]]){
     const g=room(level),w=g.waves;
     const group=type=>w.group(g,spawn,alea('cap',level,type),{fox:.3},type,18,800,150);
     assert.equal(g.difficulty.cap,cap);
@@ -52,18 +52,17 @@ test('field caps include distant, arriving, retreating and camp enemies but excl
     assert.equal(g.foes.filter(e=>!e.dead).length,cap);
   }
 });
-test('a pack never refills on partial loss; a single visible support call respects the shared cap',()=>{
+test('flanking groups trickle in on a cooldown, share the cap and pause after a clear',()=>{
   const g=room(60),w=g.waves;g.spawnIn=0;w.phase=3;w.left=13;
   w.update(g,STEP,spawn);const n=g.foes.length;
-  assert.ok(n>=3&&n<=5&&w.supportAt>0);
-  g.foes.pop();g.age+=1.3;w.update(g,STEP,spawn);
+  assert.ok(n>=g.difficulty.floor&&n<=g.difficulty.floor+3);
+  g.foes.pop();w.update(g,1.3,spawn);
   assert.equal(g.foes.length,n-1);assert.equal(g.supportHint,undefined);
-  g.age+=1.4;w.update(g,STEP,spawn);assert.equal(g.supportHint,g.time);
-  g.age+=1;w.update(g,STEP,spawn);
-  assert.equal(g.foes.length,n);assert.equal(w.supportAt,0);
-  g.age+=12;w.update(g,STEP,spawn);assert.equal(g.foes.length,n);
-  g.foes=[];w.update(g,STEP,spawn);assert.ok(w.lull>=4&&w.lull<=7);
-  const start=w.lull;w.left=0;w.update(g,STEP,spawn);
+  w.update(g,1,spawn);assert.equal(g.supportHint,g.time);
+  assert.ok(g.foes.length>n&&g.foes.length<=g.difficulty.cap);
+  const total=g.foes.length;w.update(g,STEP,spawn);assert.equal(g.foes.length,total);
+  g.foes=[];w.update(g,STEP,spawn);assert.ok(w.lull>=.28&&w.lull<=.6);
+  const start=w.lull;w.update(g,STEP,spawn);
   near(w.lull,start-STEP);assert.equal(g.foes.length,0);
   const a=restore(snapshot(g));near(a.waves.lull,w.lull);assert.equal(a.foes.length,0);
 });

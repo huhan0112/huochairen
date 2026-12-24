@@ -6,6 +6,7 @@ import {TAU, sin, cos, hypot, atan2, clamp, mix, abs, min, max, decay, angleMix}
 
 import {TILE} from './world-scale.js';
 import {site} from './maple-shrine.js';
+import {localFerry} from './passage.js';
 export {TILE};
 // width and height are the visible image, radius is the footprint.
 export const TYPES={
@@ -40,20 +41,32 @@ const OPEN=[
   ['hare',-139,-151,1.02],['deer',216,-158,.99],['hare',278,261,.96]
 ];
 export class Land {
-  constructor(seed){
+  constructor(seed,wide=false){
     this.seed=seed;
     this.noise=createNoise2D(alea(seed,'valley'));
-    this.atlas=new Atlas(seed,this.noise);
+    this.atlas=new Atlas(seed,this.noise,wide);
+    const channel=alea(seed,'river-course');
+    this.pitch=wide?2810+channel()*1120:2240;
+    this.drift=wide?(channel()-.5)*1.46:0;
+    this.bank=wide?(channel()<.5?1:-1)*(607+channel()*468):507;
+    this.phase=channel()*6.2831853;
     this.growing=new Set();this.legacy=new Set();this.due=new Map();this.sleepers=new Map();this.time=0;this.nextWake=0;this.nextPurge=0;
     this.chunks=new Map();this.edits=new Map();this.tree=new RBush();
     this.props=[];this.animals=[];this.revision=0;
   }
   // Signed distance to a shallow brushstroke of water. Positive = water.
-  river(x,y){
+  bend(x,y){
     const n=this.noise;
-    const bend=155*sin(y*.0038)+96*n(x/1030,y/833)+27*n(x/289,y/284);
-    const band=(x+507+bend+1120);
-    const d=abs(band-2240*Math.floor(band/2240)-1120);
+    return 155*sin(y*.0038)+96*n(x/1030,y/833)+27*n(x/289,y/284);
+  }
+  riverShift(y){
+    if(!this.atlas.wide)return 507;
+    return this.bank+this.drift*y+335*(sin(y/1350+this.phase)-sin(this.phase));
+  }
+  river(x,y){
+    const n=this.noise,bend=this.bend(x,y);
+    const band=x+this.riverShift(y)+bend+this.pitch/2;
+    const d=abs(band-this.pitch*Math.floor(band/this.pitch)-this.pitch/2);
     return 89+63*n(x/626+48,y/420)+13*n(x/129-27,y/169)-d;
   }
   biome(x,y){return this.noise(x/1260+31.1,y/932-9.45)}
@@ -81,10 +94,15 @@ export class Land {
       items.push(e);
       return e;
     };
-    for(const o of OPEN)if(Math.round(o[1]/TILE)===i && Math.round(o[2]/TILE)===j)add(...o,true);
+    for(const o of OPEN)if(Math.round(o[1]/TILE)===i && Math.round(o[2]/TILE)===j){
+      if(this.atlas.wide&&TYPES[o[0]].mat==='tree'){
+        const trees=this.atlas.cell(0,0).trees;
+        add(trees[Math.abs(Math.trunc(o[1]))%trees.length],o[1],o[2],o[3],true);
+      }else add(...o,true);
+    }
     const nearOrigin=abs(i)<2 && abs(j)<2;
     const grove=this.biome(ox,oy);
-    const legacy=nearOrigin||this.legacy.has(id);
+    const legacy=nearOrigin&&!this.atlas.wide||this.legacy.has(id);
     const {zone,rim}=this.atlas.sample(ox,oy);
     const [blocks,wild,plants]=counts(zone.type,rim);
     for(let k=0;k<(legacy?14:blocks);k++){
@@ -122,9 +140,10 @@ export class Land {
     // IDs or existing damaged/sleeping scenery from a legacy scroll.
     if(!nearOrigin&&!this.legacy.has(id)){
       const sites=[];
+      if(this.atlas.wide)sites.push(localFerry(this,ox,oy));
       for(const sx of [-1,1])for(const sy of [-1,1]){
         const cell=this.atlas.sample(ox+sx*TILE*.5,oy+sy*TILE*.5).zone;
-        if(cell.type!=='maple'||sites.some(s=>s.id===cell.key))continue;
+        if(cell.type!=='maple'||sites.some(s=>s.kind!=='bell'&&s.id===cell.key))continue;
         const shrine=site(this,cell);
         if(shrine)sites.push(shrine);
       }

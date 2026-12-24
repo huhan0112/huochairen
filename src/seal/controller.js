@@ -1,8 +1,10 @@
 import {SWORDS} from '../weapons.js';
+import {warnAt,contains} from '../threats.js';
+import {CATALOGUE} from '../catalogue.js';
 import {loadArt} from '../paint.js';
 import {AudioBus} from '../sound.js';
 import {STEP,DEPTH,HERO_SCALE} from '../math.js';
-import {plainSeries,trials,collection,filled,empty,LIMIT,qualities} from './loot.js';
+import {owned,plainSeries,trials,collection,filled,empty,LIMIT,qualities} from './loot.js';
 import {SealTrial} from './trial.js';
 import {advice,title as moveName} from './duel.js';
 import {treasureFlight} from './treasure.js';
@@ -35,10 +37,14 @@ let guard=0,unsealTime=0,interrupted=false,paintRevision=0,retry=0;
 const context=()=>$('play').getContext('2d',{alpha:false,willReadFrequently:true});
 let procession,scenery,elapsed=0,idle=0,passageRaf=0,lastSceneFrame=null;
 let prior='home',finished=false;
-const keys=new Set(),paperBook=new Book(state,()=>{
-  if(host)host.equip(state.gear,state.travel,state.series);
+const keys=new Set(),paperBook=new Book(state,(onlyBook=false)=>{
+  let saved=true;
+  if(host){
+    if(onlyBook)saved=host.archiveKit(state.travel);
+    else host.equip(state.gear,state.travel,state.series);
+  }
   if(procession)procession.cast(state);
-  refresh();
+  refresh();return saved;
 },notice);
 const active=()=>!host||host.active;
 function exit(){
@@ -59,6 +65,7 @@ function enter(travel,type){
   state.travel=travel;state.book=travel.kit.book;state.sword=travel.sword;state.gear=travel.kit.gear.slice();state.series=travel.kit.series.slice();
   state.d=travel.level>=trials[travel.kit.lastTier??0].level?(travel.kit.lastTier??0):0;finished=false;auto=travel.auto;reduced=travel.reduced;
   $('sound').textContent=sound.muted?'静音':'声音开';$('sound').setAttribute('aria-pressed',!sound.muted);
+  $('openMaterials').hidden=!host?.openMaterials||travel.showcase||type!=='bag';
   if(type){prior='away';setScene(type);paperBook.show(type)}else home();
 }
 function allowed(d){
@@ -92,17 +99,17 @@ function setScene(s){
 }
 function refresh(){
   const {d,book:b}=state;
-  $('bagCount').textContent=b.earned.reduce((a,b)=>a+b,0)+' 件';
+  $('bagCount').textContent=CATALOGUE.reduce((n,x)=>n+owned(b,x),0)+' 件';
   $('difficulties').innerHTML=trials.map((t,i)=>'<button data-tier="'+i+'" aria-pressed="'+(i===d)+'"'+(state.travel&&t.level>state.travel.level?' disabled':'')+'>'+t.name+'<small>'+t.level+' 级'+(state.travel&&t.level>state.travel.level?'解锁':'')+'</small></button>').join('');
   $('tierNote').textContent=trials[d].copy;
   $('entryGift').textContent=!b.total?'首胜额外获赠一件白装':d===2?'必得一件　·　'+b.dry+' / '+LIMIT:b.repeat>=2?'下次必补未得部位':'必得一件装备与一株枫露草';
   const t=state.travel,rest=t?.kit.remaining(t.id)||0;
   $('start').disabled=$('stone').disabled=!ready||!allowed(d);
-  $('start').querySelector('span').textContent=!ready?'展卷中':rest?'歇印 '+Math.ceil(rest)+' 秒':allowed(d)?'入谷守印':'十二级开启';
+  $('start').querySelector('span').textContent=!ready?'展卷中':rest?'歇印 '+Math.ceil(rest)+' 秒':allowed(d)?'入谷守印':'五级开启';
   if(t){
     $('gate').querySelector('.hint').textContent=t.level+' 级 · '+(t.guest?'临时游玩':'随画卷保存');
     if(rest)$('tierNote').textContent='回到山野游历，枫印才会复苏。';
-    else if(t.level<trials[0].level)$('tierNote').textContent='初印十二级开启，可先赏景、翻看掉落簿。';
+    else if(t.level<trials[0].level)$('tierNote').textContent='初印五级开启，可先赏景、翻看掉落簿。';
   }
 }
 function home(){
@@ -144,7 +151,7 @@ function hud(){
   $('waveText').textContent=k===1?hints[g.tier]:k===2?'山魈将至，留一次闪避':k===5?'古枫归静':
     g.mark?'万枫落　·　离开红圈':g.crack?(g.crack.spent?'余震已散　·　趁隙追击':'分叉地裂　·　避开裂纹'):
     m?.reverse?'回身扫　·　绕后或弹剑':
-    m?({sweep:'折枝横扫　·　绕至背后',charge:'奔山撞　·　横向闪避',quake:'裂地震岳　·　撤出圆圈'})[m.kind]:
+    m?({sweep:'折枝横扫　·　绕至背后',charge:'奔山撞　·　横向闪避',quake:!contains(m,p.x,p.y)?'已出震圈　·　留意余招':boss.state==='wind'&&boss.timer<=warnAt(m)?'金环将合　·　Shift 闪避':'震地不可弹　·　撤出圆圈'})[m.kind]:
     boss?.state==='recover'?'山魈力竭　·　趁隙追击':'观察山魈起势';
   $('clock').textContent=k===1?String(w.guards):k===2?'破':k===5?'成':Math.ceil(100*boss.hp/boss.maxHp)+'%';
   $('clockLine').textContent=k===1?'守卫余数':k===2?'古印':k===5?'枫印':'山魈气血';
@@ -211,7 +218,7 @@ function pause(){
   if(scene!=='fight')return;
   setScene('paused');
   $('result').innerHTML='<span class="serial">丹 枫 谷　/　'+g.rule.name+'</span><h2>暂歇</h2><p class="summary">击破守卫阵，斩退朱枫山魈。</p>'+
-  '<p class="resNotes">'+(coarse?'摇杆移动，按住挥剑，点「换」换武器。<br>点「滚」「冲」闪避，点「弹」格挡。':'WASD 移动　·　左键挥剑　·　E 自动　·　H / 中键 弹剑<br>空格翻滚　·　Shift 冲刺　·　1 / 2 / 3 换武器'+(g.gear[5]>=0?'　·　4 '+g.steel.name:''))+
+  '<p class="resNotes">'+(coarse?'摇杆移动，按住挥剑，点「换」换武器。<br>点「滚」「冲」闪避，点「弹」格挡。':'WASD 移动　·　左键挥剑　·　E 自动　·　右键 弹反<br>Shift 闪避　·　1 / 2 / 3 换武器'+(g.gear[5]>=0?'　·　4 '+g.steel.name:''))+
   '<br>临击闪避或弹剑后出剑反击，破势后再出剑处决。<br>冲撞和地面攻击不可格挡。失守或离开不消耗首胜与保底。</p>'+
   '<div class="endBtns"><button data-home>放弃本次守印</button><button class="red" data-resume>继续守印</button></div>';
 }
@@ -285,10 +292,10 @@ function beginEncounter(){
   cancelAnimationFrame(passageRaf);passageRaf=0;
   resetInput();stage=-1;
   if(host)host.remember(state.d);
-  g=new SealTrial(state.d,{gear:state.gear,series:state.series,sword:state.sword,travel:state.travel,sound:(...args)=>sound.play(...args),reduced});
+  g=new SealTrial(state.d,{gear:state.gear,series:state.series,sword:state.sword,travel:state.travel,glamour:state.book.glamour,sound:(...args)=>sound.play(...args),reduced});
   if(host){g.feedback.visible=state.travel.numbers;g.fx.shakeScale=state.travel.shakeScale}
   view=new SealView(context(),art,g,scenery);
-  $('guide').textContent='WASD 移动　左键 挥剑　H 弹剑　空格 滚　Shift 冲　1–3 换刃'+(g.gear[5]>=0?'　4 '+g.steel.name:'');
+  $('guide').textContent='WASD 移动　左键 挥剑　右键 弹反　Shift 闪避　1–3 换刃'+(g.gear[5]>=0?'　4 '+g.steel.name:'');
   if(coarse)$('guide').textContent='';
   autoLabel();setScene('fight');draw();schedule();
 }
@@ -297,6 +304,7 @@ function bind(){
   $('page').addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b||b.disabled)return;
     const k=b.dataset;
+    if(b.id==='openMaterials'&&host?.openMaterials){exit();host.openMaterials();return}
     if('tier' in k)select(+k.tier);
     else if('home' in k){if(scene==='paused'||scene==='lost')home();else goBack()}
     else if('leave' in k)exit();
@@ -333,10 +341,8 @@ function bind(){
       if(k==='Escape'||k==='KeyP'||k==='Tab')pause();
       else if(k==='KeyM')toggleSound();
       else if(k==='KeyE')toggleAuto();
-      else if(k==='KeyH')parry=true;
       else if(k==='KeyJ')click=true;
-      else if(k==='Space'||k==='KeyK')evade='roll';
-      else if(k==='ShiftLeft'||k==='ShiftRight'||k==='KeyL')evade='dash';
+      else if(k==='ShiftLeft'||k==='ShiftRight')evade='dash';
       else if(/^Digit[1234]$/.test(k))sword=+k[5]-1;
       else if(k==='KeyV'){
         reduced=g.fx.reduced=!g.fx.reduced;$('page').classList.toggle('quiet',reduced);
@@ -354,7 +360,6 @@ function bind(){
     if(k==='Escape'||k==='Tab'&&['bag','loot'].includes(scene)){e.preventDefault();goBack();return}
     if(host&&scene==='won'&&k==='KeyF'){e.preventDefault();exit();return}
     if(k==='KeyF'&&['home','won','lost'].includes(scene)){e.preventDefault();start();return}
-    if(k==='KeyH'&&['home','art'].includes(scene)){if(scene==='art')home();else setScene('art');return}
     if((k==='KeyB'||k==='Tab')&&scene!=='art'){e.preventDefault();if(scene==='bag')goBack();else sheet('bag');return}
     if(k==='KeyG'&&scene!=='art'){if(scene==='loot')goBack();else sheet('loot');return}
     if(scene==='home'){
@@ -407,13 +412,18 @@ function bind(){
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
     if(scene!=='fight'||interrupted)return;
-    e.preventDefault();canvas.setPointerCapture(e.pointerId);mouse=[e.clientX,e.clientY];
-    if(e.button===2)evade='dash';
-    if(e.button===1)parry=true;
+    if(e.pointerType!=='mouse')e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);mouse=[e.clientX,e.clientY];
+    if(e.button===2)parry=true;
     if(e.button===0)left=click=true;
   };
   canvas.onpointermove=e=>{if(scene==='fight')mouse=[e.clientX,e.clientY]};
-  canvas.onpointerup=e=>{if(e.button===0)left=false};
+  canvas.onmousedown=e=>{
+    if(scene!=='fight'||interrupted)return;
+    if(e.button===2&&(e.buttons&1)){e.preventDefault();mouse=[e.clientX,e.clientY];parry=true}
+    if(e.button===0&&(e.buttons&2))left=click=true;
+  };
+  canvas.onmouseup=canvas.onpointerup=e=>{if(e.button===0)left=false};
   canvas.onpointercancel=()=>{left=false;mouse=null};
   function drag(e){
     if(stick!==e.pointerId)return;

@@ -57,25 +57,28 @@ with sync_playwright() as pw:
     assert p.locator('#auto').get_attribute('aria-pressed')=='false'
     key('q')
     select('sample',4)
-    cue(p);p.keyboard.down('h');score(p,'弹剑',1)
+    cue(p);p.mouse.move(742,355);p.mouse.down(button='right');score(p,'弹剑',1)
     p.keyboard.down('j');score(p,'反击',1);p.keyboard.up('j')
-    p.keyboard.down('h');p.wait_for_timeout(900);p.keyboard.up('h')
+    p.wait_for_timeout(900);p.mouse.up(button='right')
     assert '架剑 1' in p.inner_text('#response')
     shot('reply')
-    select('sample',3);cue(p);p.mouse.click(742,355,button='middle')
+    select('sample',3);cue(p);p.mouse.click(742,355,button='right')
     score(p,'弹剑',1);score(p,'架剑',1)
     key('q');select('subject',0);select('sample',5);select('sword',1);select('rate',2)
     p.locator('#auto').click();score(p,'处决',1);shot('execution')
     p.locator('#auto').click();key('r')
-    p.keyboard.down('h');score(p,'架剑',1)
+    key('h');p.mouse.click(742,355,button='middle');p.wait_for_timeout(120)
+    assert '架剑 0' in p.inner_text('#response')
+    p.mouse.down(button='right');score(p,'架剑',1)
     for _ in range(3):
-        p.wait_for_timeout(350);p.keyboard.down('h')
-    p.keyboard.up('h');assert '架剑 1' in p.inner_text('#response')
+        p.wait_for_timeout(350);p.mouse.move(745,355)
+    p.mouse.up(button='right');assert '架剑 1' in p.inner_text('#response')
     # Lose focus between keydown and the next render. Neither an armed
     # guard nor an attack may leak through the pause or its resume.
     key('r')
     p.evaluate("""()=>{
-      for(const code of ['KeyH','KeyJ'])window.dispatchEvent(new KeyboardEvent('keydown',{code}));
+      document.querySelector('#scroll').dispatchEvent(new MouseEvent('mousedown',{button:2,bubbles:true}));
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ'}));
       window.dispatchEvent(new Event('blur'));
     }""")
     assert p.locator('#veil').is_visible()
@@ -103,5 +106,5 @@ with sync_playwright() as pw:
     assert p.evaluate('localStorage.length===0&&sessionStorage.length===0')
     assert not errors,errors
     print(json.dumps({'browser':engine,'targets':8,'samples':6,'layouts':6,'touchLayouts':4,
-                      'guard':['H','middle','touch'],'storage':0,'errors':errors}))
+                      'guard':['right','touch'],'storage':0,'errors':errors}))
     b.close()

@@ -1,5 +1,5 @@
 import {piece} from '../catalogue.js';
-import {dressParts} from '../attire.js';
+import {dressAppearance} from '../glamour.js';
 import {mountIdle} from '../rig.js';
 // A single-room, opt-in encounter. Reuses the live combat step, poses, sword
 // curves, enemy behaviour, hit stop, warning footprints and camera effects.
@@ -33,12 +33,15 @@ class Clearing{
   }
 }
 export class SealTrial extends Game{
-  constructor(d=0,{gear=empty(),series=null,sound=()=>{},reduced=false,travel=null,style=0,sword=0}={}){
+  constructor(d=0,{gear=empty(),series=null,sound=()=>{},reduced=false,travel=null,style=0,sword=0,glamour=travel?.kit?.book?.glamour}={}){
     super({seed:'red-maple',quiet:true,sound});
     this.tier=d;this.rule=trials[d];this.quiet=false;this.started=true;
     this.land=new Clearing();this.waves=new SealWaves(d);this.ring=RADIUS;
     this.series=(series??travel?.kit?.series??plainSeries()).slice();
-    this.crack=null;this.attacks={};if(style&&!travel)this.p.style=style;else dressParts(this.p,gear,this.series);
+    this.crack=null;this.attacks={};
+    let visualMask=gear.slice(0,5).reduce((bits,q,i)=>q<0?bits:bits|(1<<i),0);
+    if(style&&!travel)this.p.style=style;
+    else visualMask=dressAppearance(this.p,gear,this.series,glamour);
     // A challenge owns a detached Journey. A defeat can only reset this copy.
     this.run=travel?new Journey(travel.run):example(d);this.base=this.run.stats;this.gear=gear.slice();
     this.p.weapon=SWORDS[travel?.sword??sword]||SWORDS[0];
@@ -49,7 +52,7 @@ export class SealTrial extends Game{
     this.refreshGear();this.p.hp=this.p.maxHP;
     this.fx.reduced=reduced;
     // The first five slots drive the costume. The sword has its own socket.
-    setLook(this.p,travel?.look??this.gear.slice(0,5).reduce((bits,q,i)=>q<0?bits:bits|(1<<i),0));
+    setLook(this.p,travel?.look??visualMask);
     this.status='fighting';this.reward=null;this.pulseIndex=0;this.mark=null;this.missed=0;
     this.cam.x=0;this.cam.y=0;this.cam.halfW=552;this.cam.halfH=490;
     this.p.a=.9;mountIdle(this.p);
@@ -67,6 +70,8 @@ export class SealTrial extends Game{
   }
   // A temporary trial has no XP, level-up choices or wild reward rolls.
   grant(){}
+  // A full XP bar belongs to the overworld. Trials never present level-up cards.
+  advanceLevel(){return false}
   step(input=NEUTRAL){
     if(this.status!=='fighting')return;
     if(input.sword===3&&this.gear[5]>=0)this.p.swap=this.steel;

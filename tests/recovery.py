@@ -77,9 +77,9 @@ with sync_playwright() as w:
     }""")
     shot('crowd')
     evaluate("ink.g.p.hp=ink.g.p.maxHP*.28;ink.step(2,{auto:true})");shot('health')
-    assert evaluate('ink.g.foes.filter(e=>!e.dead).length<=6')
-    # A live group keeps fighting when phase three would have expired.
-    # Walk the last shooter down. Wait for actual clear and fade, not 14 s.
+    assert evaluate('ink.g.difficulty.cap===19&&ink.g.foes.filter(e=>!e.dead).length<=ink.g.difficulty.cap')
+    # Committed attacks finish, then stragglers retreat during the short rest.
+    # Wait for the actual clear rather than relying on a fixed animation time.
     evaluate('''()=>{
       const g=ink.g;
       for(let i=0;i<1200;i++){

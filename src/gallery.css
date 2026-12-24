@@ -89,3 +89,10 @@ button:focus-visible{outline:2px solid #9e4126}
 #gallery .ways .showcase{color:#245c53}
 #gallery .ways .showcase:hover,#gallery .ways .showcase:focus{color:#923524;text-decoration:underline;text-underline-offset:.33em}
 @media(pointer:coarse){#gallery .ways button{padding-block:.62em}}
+
+#gallery .ways{gap:.34em;flex-wrap:wrap}
+#gallery .ways .manage{flex-basis:100%;font-size:.81em}
+#gallery .ways .visit,#gallery .ways .ferry,#gallery .ways .showcase{font-size:.81em;padding-inline:.56em}
+#gallery .ways .visit{border:0}
+#gallery .ways .ferry{border-left:1px solid var(--hair);color:#15514c}
+#gallery .ways .ferry:hover{color:#98331e;text-decoration:underline}

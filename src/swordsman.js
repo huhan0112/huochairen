@@ -234,7 +234,7 @@ export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
   spear(c,joint[0],joint[1],tail[0]*1.37-joint[0]*.37,tail[1]*1.37-joint[1]*.37,2.44,w.tassel);
 }
 export function heroShadow(c,p){
-  const q=p.pose;
+  const q=p.pose.display||p.pose;
   const cast=pt=>[pt[0]+pt[2]*.51,pt[1]*DEPTH+pt[2]*.29];
   c.save();c.translate(p.x,p.y*DEPTH);c.scale(HERO_SCALE,HERO_SCALE);
   c.globalAlpha=.34;
@@ -311,6 +311,7 @@ function costume(c,p,ghost,cache,flash){
   c.drawImage(cell.canvas,-120,-156,240,216);
 }
 export function drawHero(c,p,ghost=null,cache=null){
+  if(p.pose.display)p={...p,pose:p.pose.display};
   const q=p.pose;
   c.save();c.translate(p.x,p.y*DEPTH);c.scale(HERO_SCALE,HERO_SCALE);
   if(!ghost&&p.down>0)c.globalAlpha=clamp((p.down-.93)*4.5);
@@ -321,7 +322,7 @@ export function drawHero(c,p,ghost=null,cache=null){
   const bladeBack=behind(q.blade),offBack=q.offBlade&&behind(q.offBlade);
   const flash=!ghost&&p.wound>.109;
   const hot=!ghost&&p.action?.kind==='attack'&&p.action.swung&&p.action.t/p.action.dur<p.action.cut.active[1]+.082;
-  const steel=bladeLook(p.weapon,p.parts?.[5]??p.style);
+  const steel=bladeLook(p.weapon,p.parts?.[5]??p.style,p.glamourBlade);
   const sword=b=>drawSword(c,{blade:b},steel,p.clock,ghost,hot&&b===q.edge);
   if(offBack)sword(q.offBlade);
   if(bladeBack)sword(q.blade);
@@ -350,6 +351,11 @@ export function drawHero(c,p,ghost=null,cache=null){
     if(!ghost)collar(c,neck);
     face(c,q,ghost,p);
     if(!ghost)drawOutfit(c,p,q,proj,p.clock);
+  }
+  if(!ghost&&(q.c.collar||q.c.clutch)&&!p.weapon.dual&&!p.weapon.twoHanded){
+    const hand=proj(q.left[2]);
+    if(q.c.collar>.69)line(c,[neck,hand],'#b32e19',5.7);
+    oval(c,...hand,4.3,4.15,INK);
   }
   if(q.offBlade&&!offBack)sword(q.offBlade);
   if(!bladeBack)sword(q.blade);
