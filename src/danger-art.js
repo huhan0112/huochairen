@@ -10,7 +10,7 @@ function contour(c,m,r,x=0,to=m.length){
     c.moveTo(x,-r);c.lineTo(to,-r);c.arc(to,0,r,-PI/2,PI/2);
     c.lineTo(x,r);c.arc(x,0,r,PI/2,PI*1.5);
   }else{
-    if(m.kind==='sweep')c.moveTo(0,0);
+    if(m.kind!=='quake')c.moveTo(0,0);
     c.arc(0,0,r,-m.half,m.half);
   }
   c.closePath();
@@ -149,9 +149,14 @@ export function tell(c,e,g,front){
     arc(c,edge+4,0,TAU,2.75,'#fff2bf');
     if(!reduced)split(c,m,r,1);
   }else{
-    // The hit happens on release. The trailing brush dissipates inside it.
     c.scale(1,m.side);
-    const b=m.half,a=b-2*m.half*(1-ease(t,.12,.84));
+    // The branch's leading line follows the same swept angle as collision.
+    const b=m.branch?m.half*(2*t-1):m.half,a=m.branch?max(-m.half,b-1.7):b-2*m.half*(1-ease(t,.12,.84));
+    if(m.branch){
+      c.save();c.rotate(b);
+      line(c,[[19,0],[r,0]],'#812717',11);line(c,[[24,0],[r,0]],'#ffe699',4);
+      gleam(c,r,0,21,.65,'#ffbd48');c.restore();
+    }
     arc(c,r-13,a,b,20,'#591a1ab3');arc(c,r-13,a,b,13,'#d73b19');
     arc(c,r-10,a,b,4,'#ffda86');arc(c,r-5,a,b,2,'#fff4de');
     for(let i=0;i<6&&b-i*.088>a;i++)arc(c,r-30-i*4,a,b-i*.088,2.2,'#b32d1773');

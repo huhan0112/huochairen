@@ -1,8 +1,9 @@
 import {fmt} from './growth.js';
 import {SLOTS,equipped} from './outfit.js';
+import {kit as pieces} from './equipment.js';
 import {TRAVEL} from './drape.js';
 import {min,max,clamp} from './math.js';
-import {qualities} from '../设计提案/守印/掉落.js';
+import {qualities} from './seal/loot.js';
 
 export function characterData(g){
   const s=g.run.stats,p=g.p,w=p.weapon;
@@ -14,11 +15,11 @@ export function characterData(g){
       const item=equipped(p,slot);
       if(kit&&i<5){
         const q=kit.gear[i];
-        return {key:slot.key,title:slot.label,value:q>=0?TRAVEL[i]:'空位',
+        return {key:slot.key,title:slot.label,value:q>=0?pieces[i].name:'空位',
           lines:[q>=0?qualities[q].name+' · '+(p.look?'已穿戴':'外观已隐藏'):'尚未穿戴','点击打开行囊']};
       }
-      return {key:slot.key,title:slot.label,value:item?.name||'空位',lines:slot.key==='weapon'?
-        ['长度　'+w.length,'攻击倍率　×'+fmt(w.power),'出招速度　×'+fmt(w.speed),g.travel?.quickSword()?'1–3 换剑 · 4 素铁剑':'战斗中按 1、2、3 换剑']:
+      return {key:slot.key,title:slot.label,value:i===5&&w.id==='plain'?pieces[5].name:item?.name||'空位',lines:slot.key==='weapon'?
+        ['长度　'+w.length,'攻击倍率　×'+fmt(w.power),'出招速度　×'+fmt(w.speed),g.travel?.quickSword()?'1–3 切换武器 · 4 素铁剑':'战斗中按 1、2、3 切换武器']:
         p.look!==undefined?[item?'点击卸下':'点击穿上　'+TRAVEL[i],'仅改变外观，属性不变']:[item?.name||'已预留装备位置']};
     }),
     stats:[

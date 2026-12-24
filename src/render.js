@@ -7,6 +7,8 @@ import {motes} from './attune.js';
 import {drawHero,heroShadow,costumeSurfaces} from './swordsman.js';
 import {culled,propShadow,warning,prop,spirit,animal,contactMasks} from './entities.js';
 import {tell} from './danger-art.js';
+import {maskSpirit,arrowTell} from './mask-art.js';
+const danger=(c,e,g,front)=>(e.move.kind==='arrow'?arrowTell:tell)(c,e,g,front);
 import {groundFx,frontFx,slash,flashLayer} from './draw-fx.js';
 
 // A brush-thin crescent under the feet. It appears on a change, remains
@@ -88,7 +90,7 @@ export class Renderer{
     this.prevTime=t;
     const view=g.feedback.focusView(g),unit=this.scale*this.ratio;
     const s=unit*view.zoom;
-    const shake=g.fx.shake;
+    const shake=g.fx.reduced?0:g.fx.shake*g.fx.shakeScale;
     const shx=cos(g.fx.shakeA)*shake*sin(t*152)+shake*.33*sin(t*231);
     const shy=sin(g.fx.shakeA)*shake*cos(t*167)+shake*.35*cos(t*213);
     c.setTransform(s,0,0,s,W*.5-s*(cam.x+shx)-unit*view.dx,H*.5-s*(cam.y*DEPTH+shy)-unit*view.dy);
@@ -108,7 +110,7 @@ export class Renderer{
     for(const e of g.land.animals)if(!culled(e)&&abs(e.x-cam.x)<cam.halfW+86&&abs(e.y-cam.y)<cam.halfH+118)queue.push(e);
     for(const e of g.foes){
       if(abs(e.x-cam.x)>cam.halfW+158||abs(e.y-cam.y)>cam.halfH+209)continue;
-      if(e.move)tell(c,e,g,false);
+      if(e.move)danger(c,e,g,false);
       if(e.kind===0)warning(c,e,g);
       queue.push(e);
     }
@@ -119,7 +121,9 @@ export class Renderer{
     for(const e of queue){
       if(e.shrine)drawShrine(c,g,art,e.shrine,g.travel.remaining(e.shrine.id));
       else if(e.animal)animal(c,e,g,art);
-      else if(e.mat==='shade')spirit(c,e,g,art,impacts);
+      else if(e.mat==='shade'){if(!this.ground.actor?.(c,g,e)){
+        if(e.elite)spirit(c,e,g,art,impacts);else maskSpirit(c,e,g,art);
+      }}
       else prop(c,e,g,art);
     }
     for(const e of g.foes)if(e.kind>0)warning(c,e,g);
@@ -148,7 +152,7 @@ export class Renderer{
     motes(c,g);
     inkPortrait(this,matrix,view);
     this.ground.telegraph?.(c,g);
-    for(const e of g.foes)if(e.move)tell(c,e,g,true);
+    for(const e of g.foes)if(e.move)danger(c,e,g,true);
     drawHero(c,p,null,this.costumes);
     vitality(c,g);
     frontFx(c,g);

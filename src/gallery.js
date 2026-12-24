@@ -32,13 +32,15 @@ export function gallery(book,onPlay,sound,onPreview){
   }
   const hint=root.querySelector('.hint'),heading=root.querySelector('.rule');
   const slots=root.querySelector('.slots'),button=root.querySelector('.manage');
-  const shortcuts='<span>WASD 移动　·　E 自动挥剑　·　空格 翻滚</span><span>Shift 冲刺　·　Tab 侠客　·　G 寻枫　·　Esc 存档返回</span>';
+  const shortcuts=matchMedia('(pointer:coarse)').matches?
+    '<span>左侧摇杆移动　·　按住地面挥剑　·　点行囊查看装备</span><span>寻枫可追踪古枫　·　点归卷保存返回</span>':
+    '<span>WASD 移动　·　E 自动挥剑　·　空格 翻滚</span><span>Shift 冲刺　·　Tab 行囊　·　G 寻枫　·　Esc 存档返回</span>';
   const visit=root.querySelector('.visit');
   visit.onclick=()=>{
     if(mode!=='pick')return;
     sound.unlock();
     if(onPlay(null,{data:null,raw:null,visit:true})===false)return;
-    root.hidden=true;toast('丹枫谷试游 · 沿路向北按 F 触印，本次不存档');
+    root.hidden=true;toast(matchMedia('(pointer:coarse)').matches?'向上推摇杆，靠近古枫触印 · 试游不存档':'丹枫谷试游 · 沿路向北按 F 触印，本次不存档');
   };
   const notice=document.createElement('div');
   notice.id='notice';notice.hidden=true;notice.setAttribute('role','status');
@@ -132,5 +134,5 @@ export function gallery(book,onPlay,sound,onPreview){
     if(k==='Escape'&&mode!=='pick')show(mode==='confirm'?'manage':'pick');
   }
   button.onclick=()=>show(mode==='manage'?'pick':'manage');
-  return {show,key,toast,hide:()=>{root.hidden=true},visible:()=>!root.hidden};
+  return {show,key,toast,dismiss(){clearTimeout(timer);notice.hidden=true},hide:()=>{root.hidden=true},visible:()=>!root.hidden};
 }

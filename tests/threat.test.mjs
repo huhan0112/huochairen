@@ -37,10 +37,10 @@ test('12 cuts unfold toward the strike with shoulder, wrist and elbow still conn
     let best=10,reach=0,coil=99,finish=99;
     for(let i=0;i<140&&p.action;i++){
       g.tick(STEP,NEUTRAL);
-      const q=p.pose,[s,j,w]=q.right,[u,v]=q.blade.tipWind;
+      const q=p.pose,[s,j,w]=q.edge===q.offBlade?q.left:q.right,[u,v]=q.edge.tipWind;
       const l=distance(s,w),t=ac.t/ac.dur;
       assert.ok(Math.abs(distance(s,j)-21)<.002&&Math.abs(distance(w,j)-22)<.002);
-      assert.ok(l<43&&distance(w,q.blade.hand)<.001);
+      assert.ok(l<43&&distance(w,q.edge.hand)<.001);
       if(t<.2)coil=Math.min(coil,l);
       if(t>.94)finish=Math.min(finish,l);
       const [b,end]=passBounds(cut,ac.pass);

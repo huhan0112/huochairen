@@ -77,3 +77,8 @@ button:focus-visible{outline:2px solid #9e4126}
 }
 @media(max-aspect-ratio:11/20){#gallery .sheet{bottom:5%;font-size:min(3.58vw,1.72vh);padding-block:1.88em 1.58em}#gallery h1{font-size:4.7em}.slot{height:4.57em}.slots,.dialog{height:13.71em}.hint{font-size:.74em}}
 @media(prefers-reduced-motion:reduce){#leaves{display:none}*{transition:none!important}}
+
+@media(pointer:coarse){
+  #notice{bottom:24vh;width:max-content;max-width:86vw;font-size:13px;box-sizing:border-box}
+  #gallery .visit,#gallery .manage{padding-block:.5em}
+}

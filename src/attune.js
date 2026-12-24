@@ -35,6 +35,8 @@ export class Ceremony{
     this.r=renderer;this.shards=shards;
     this.g=renderer.game;this.cards=this.g.run.choices.slice();
     this.level=this.g.run.level;this.stats=this.g.run.stats;
+    const kit=this.g.travel;
+    this.descriptions=this.cards.map(card=>preview(this.stats,card,kit?.fitted?kit.attributes(this.g.run,card):undefined));
     this.fast=this.g.fx.reduced;
     this.time=0;this.out=0;this.choice=-1;this.hover=-1;this.hot=[0,0,0];
     this.capture();
@@ -43,7 +45,8 @@ export class Ceremony{
     const r=this.r,c=r.c,g=this.g;
     r.draw();
     const w=this.w=c.canvas.width,h=this.h=c.canvas.height;
-    this.scale=min(w/1110,h/704);
+    this.tall=w/h<.98;
+    this.scale=this.tall?min(w/416,h/726):min(w/1110,h/704);
     this.col=clamp(w/this.scale*.25,295,346);
     this.origin=[(g.p.x-g.cam.x)*r.scale*r.ratio/this.scale,((g.p.y-g.cam.y)*DEPTH-43*HERO_SCALE)*r.scale*r.ratio/this.scale];
     this.frame=offscreen(w,h);
@@ -60,6 +63,10 @@ export class Ceremony{
   }
   at(x,y){
     const dx=(x/innerWidth-.5)*this.w/this.scale,dy=(y/innerHeight-.5)*this.h/this.scale;
+    if(this.tall){
+      const i=Math.round((dy-34)/148)+1;
+      return i>=0&&i<3&&Math.abs(dx)<189&&Math.abs(dy-34-(i-1)*148)<68?i:-1;
+    }
     const k=Math.round(dx/this.col);
     return Math.abs(k)<=1&&Math.abs(dx-k*this.col)<this.col*.467&&dy>-174&&dy<268?k+1:-1;
   }
@@ -112,22 +119,46 @@ export class Ceremony{
       text(c,'破 境',0,-263+offset,73,pearl,brush);
       ornament(c,0,-263+offset,106);
       text(c,'第 '+this.level+' 级   ·   选择一枚碎片',0,-202+offset,20,gold,book,600);
-      text(c,'按 1 / 2 / 3 或点击选择     ·     战斗已暂停',0,307,16,'#c4d3cd',numbers);
+      text(c,this.tall?'点选碎片    ·    战斗已暂停':'按 1 / 2 / 3 或点击选择     ·     战斗已暂停',0,307,16,'#c4d3cd',numbers);
       c.restore();
     }
-    for(let i=0;i<3;i++)this.card(c,i,fade,q);
+    for(let i=0;i<3;i++)this.tall?this.row(c,i,fade,q):this.card(c,i,fade,q);
     if(q>.08&&!this.fast){
-      const k=this.cards[this.choice][0],x=(this.choice-1)*this.col;
+      const k=this.cards[this.choice][0],x=this.tall?-108:(this.choice-1)*this.col;
+      const y=this.tall?34+(this.choice-1)*148:-50;
       const col=GIFTS[k].hue;
       for(let i=0;i<50;i++){
         const t0=clamp((q-.08-i%6*.026)/.758),f=ease(t0),angle=i*2.4;
         const d=(27+(i*13%90))*sin(t0*PI);
-        const px=mix(x,ox,f)+cos(angle)*d,py=mix(-50,oy,f)+sin(angle)*d-75*sin(f*PI);
+        const px=mix(x,ox,f)+cos(angle)*d,py=mix(y,oy,f)+sin(angle)*d-75*sin(f*PI);
         c.globalAlpha=sin(t0*PI);
         gleam(c,px,py,3+i%7,angle,col);
       }
       c.globalAlpha=1;glow(c,ox,oy,139,col,sin(ease(q,.4,1)*PI));
     }
+    c.restore();
+  }
+  // In portrait retain the full stat preview and a broad finger target.
+  // Both orientations use the same three cards and the same choice clock.
+  row(c,i,fade,q){
+    const [kind,tier]=this.cards[i],rank=RANKS[tier],gift=GIFTS[kind],hot=this.hot[i];
+    const picked=this.choice===i,desc=this.descriptions[i];
+    const show=this.fast?fade:ease(this.time,.17+i*.054,.48+i*.054);
+    c.save();c.translate(0,34+148*(i-1));
+    c.globalAlpha=show*(1-ease(q,picked?.22:.06,picked?.89:.52));
+    const grad=c.createLinearGradient(-192,0,192,0);
+    grad.addColorStop(0,'#162c2a00');grad.addColorStop(.32,'#193932a1');
+    grad.addColorStop(.82,'#0d2628a4');grad.addColorStop(1,'#0d222200');
+    c.fillStyle=grad;c.fillRect(-193,-66,386,132);
+    for(const sign of [-1,1])spear(c,0,sign*66,sign*182,sign*66,1,'#daa96794');
+    c.save();c.translate(-108,this.fast?0:sin(this.time*2+i*2)*3);
+    const z=1+.07*hot+(picked?.19*q:0);c.scale(z,z);
+    glow(c,0,0,79,gift.hue,.38);
+    c.strokeStyle=rank.hue+'92';c.lineWidth=1.2;c.beginPath();c.arc(0,0,52,.22,TAU-.32);c.stroke();
+    c.drawImage(this.shards[kind],-31,-47,63,94);
+    gleam(c,9,-35,this.fast?6:7+3*sin(this.time*4+i),.1,rank.hue);c.restore();
+    text(c,gift.name,28,-34,31,pearl,brush);text(c,rank.name,104,-35,16,rank.hue,book,600);
+    text(c,desc[0],63,5,21,gift.hue,numbers,600);text(c,desc[1],63,37,16,'#e5e8db',numbers);
     c.restore();
   }
   card(c,i,fade,q){
@@ -150,7 +181,7 @@ export class Ceremony{
         spear(c,x,47,x,-133,1,'#dec28868');spear(c,x,47,x,236,1,'#dec28868');
         diamond(c,x,47,6,'#dec288ad');
       }
-      const desc=preview(this.stats,this.cards[i]);
+      const desc=this.descriptions[i];
       text(c,gift.name,0,93,43,pearl,brush);
       text(c,rank.name,0,134,18,col,book,600);
       for(let j=0;j<=tier;j++){
@@ -219,9 +250,10 @@ export function motes(c,g){
   }
   c.restore();
 }
-export function progress(c,g,pause=false){
-  const w=c.canvas.width,h=c.canvas.height,s=min(w/860,h/620);
-  const extent=min(w/s*.235,308);
+export function progress(c,g,pause=false,touch=false){
+  const w=c.canvas.width,h=c.canvas.height;
+  const s=touch?min(w/393,max(h/590,min(w/720,h/420)),(devicePixelRatio||1)*1.18):min(w/860,h/620);
+  const extent=min(w/s*(touch?.391:.235),308);
   const level=g.run.level,ceiling=need(level),amount=ceiling?g.run.xp/ceiling:1;
   const a=clamp(1-(g.time-g.lastEarn)/.56);
   c.save();c.resetTransform();c.translate(w/2,h-24*s);c.scale(s,s);
@@ -249,7 +281,7 @@ export function progress(c,g,pause=false){
   if(!pause&&g.age<5.5&&!g.deathNotice&&!g.stats.downs){
     c.globalAlpha=ease(g.age,5.5,3.8);
     glow(c,0,-36,302,'#102827',.82,.083);
-    text(c,'左键挥剑  ·  1 / 2 / 3 换剑  ·  阵亡清空等级、经验和碎片',0,-36,14.5,pearl,numbers);
+    text(c,touch?'按住山野挥剑  ·  阵亡清空等级、经验和碎片':'左键挥剑  ·  1 / 2 / 3 换武器  ·  阵亡清空等级、经验和碎片',0,-36,14.5,pearl,numbers);
     c.globalAlpha=1;
   }
   if(g.deathNotice>0){
@@ -264,7 +296,8 @@ export function progress(c,g,pause=false){
     text(c,'暂 停',0,-26,58,pearl,brush);
     text(c,'P 继续战斗     ·     Esc 保存并返回画卷',0,36,18,gold,numbers);
     text(c,'N 伤害数字     ·     V 减弱特效     ·     M 声音',0,69,15,pearl,numbers);
-    text(c,'G 寻枫     ·     古枫旁 F 触印     ·     B 行囊',0,142,15,pearl,numbers);
+    text(c,'[ / ] 镜头震动 '+Math.round(g.fx.shakeScale*100)+'%     ·     减弱特效 '+(g.fx.reduced?'开':'关'),0,176,15,pearl,numbers);
+    text(c,'G 寻枫     ·     古枫旁 F 触印     ·     Tab 行囊',0,142,15,pearl,numbers);
     text(c,'阵亡清空等级、经验与碎片，保留行囊和地图',0,108,15,gold,numbers);
   }
   c.restore();

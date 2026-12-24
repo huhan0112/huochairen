@@ -150,8 +150,11 @@ export function restore(data,sound=()=>{}){
   const p=g.p;
   Object.assign(p,{x:data.x,y:data.y,a:data.angle,hp:data.hp,maxHP:g.run.stats.life,
     weapon:SWORDS.find(w=>w.id===data.sword),immune:1.25,silk:null,feet:null,pose:null});
-  if(data.schema===4)new FieldKit(data.kit).attach(g);
+  // Bind the correct weapon and joints before setLook seeds the cloth.
+  const kit=data.schema===4?new FieldKit(data.kit):null;
+  if(kit)kit.attach(g,false);
   p.pose=poseAt(p);cloth(p,STEP);
+  if(kit?.fitted)kit.refresh(g);
   g.cam.x=p.x;g.cam.y=p.y-CAMERA_LIFT;
   g.time=data.elapsed;g.age=data.age;
   g.difficulty=pressure(g.age,g.run.level);

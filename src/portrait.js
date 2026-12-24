@@ -1,5 +1,6 @@
-import {cos,sin,PI,mix,clamp,ease,keyframe} from './math.js';
+import {cos,sin,ease,keyframe} from './math.js';
 import {line,oval,poly,spear,glow,offscreen} from './paint.js';
+import {bladeLook} from './attire.js';
 import {drawSword} from './swordsman.js';
 import {drawOutfit} from './outfit.js';
 import {portraitPoint as xy,portraitPose} from './portrait-rig.js';
@@ -11,7 +12,7 @@ function brush(c,color,x,y,...curves){
   c.fillStyle=color;c.fill();
 }
 // Two small brush cuts use the same warm paper colour as the battle eyes.
-// Portrait space is mirrored. Positive gaze follows the raised sword hand.
+// Portrait space is mirrored. The gaze settles slightly towards the lead hand.
 function gaze(c,q,t,reduced,covered){
   const peek=Math.max(0,Math.min(1,q.tip));
   const dt=Math.abs((t+1.91)%5.23-4.06);
@@ -126,11 +127,35 @@ function limb(c,chain,leg=false,bareFoot=true){
   }
 }
 function fist(c,pos,right,q){
+  const blade=right||q.twoHanded?q.blade:q.offBlade;
   c.save();c.translate(...xy(pos));
-  c.rotate(right?-.46-1.21*q.turn:.18);
-  oval(c,0,0,right?8.8:7.25,14.2,INK);
-  oval(c,right?-6:5,-2,4.7,7.5,INK,-.56);
+  if(!blade){
+    c.rotate(.18);oval(c,0,0,7.25,13.4,INK);oval(c,5,-2,4.3,7.5,INK,-.56);
+  }else{
+    c.rotate(Math.atan2(-blade.dir[2],blade.dir[0]));
+    c.scale(1,right?1:-1);
+    oval(c,0,0,10.7,9.4,'#171916');
+    for(let i=-1;i<=1;i++)oval(c,i*5.2,-3,3.9,6.9,'#171916',.12);
+    oval(c,4.8,4.9,6.4,4.7,'#101513',.39);
+    line(c,[[-6,-6],[-4,-7],[-1,-6]],'#6a6654',1.3);
+    line(c,[[1,-6],[3,-7],[5,-6]],'#5d5948',1.07);
+    line(c,[[1,2],[5,1],[8,3]],'#5d5647',1.08);
+  }
   c.restore();
+}
+// Mirror only the off-hand's local steel and knot. Both blades point down
+// at rest, with matching outer cutting edges and separately moving wrists.
+function weapons(c,p,q,t){
+  const w=bladeLook(p.weapon,p.parts?.[5]??p.style),view={project:xy,scale:q.scale,sway:q.sway};
+  if(q.offBlade){
+    c.save();c.scale(-1,1);
+    drawSword(c,{blade:q.offBlade},w,t+.48,null,false,
+      {...view,project:v=>[-v[0],650-v[2]],sway:-q.sway});
+    c.restore();
+  }
+  drawSword(c,q,w,t,null,false,view);
+  if(q.twoHanded||q.offBlade)fist(c,q.left[2],false,q);
+  fist(c,q.right[2],true,q);
 }
 function figure(c,p,q,t,span,reduced){
   const n=xy(q.neck),head=xy(q.head),hip=xy(q.hip),flutter=reduced?.26:1;
@@ -138,21 +163,20 @@ function figure(c,p,q,t,span,reduced){
   pennant(c,n,t,false,flutter,span);
   pennant(c,n,t,true,flutter,span);
   limb(c,q.R,true);limb(c,q.L,true);
-  limb(c,q.left);fist(c,q.left[2],false,q);
+  limb(c,q.left);if(!q.twoHanded&&!q.offBlade)fist(c,q.left[2],false,q);
   line(c,[[hip[0],hip[1]-1],n,head],INK,19.3);
   line(c,[[hip[0],hip[1]-4],[n[0],n[1]+6]],INK,20.5);
   limb(c,q.right);
   tuft(c,head,q,t,flutter);
   wrapNeck(c,n,t);
   drawOutfit(c,p,q,xy,t);
-  drawSword(c,q,p.weapon,t,null,false,{project:xy,scale:q.scale,sway:q.sway});
-  fist(c,q.right[2],true,q);
+  weapons(c,p,q,t);
   c.restore();
 }
 
 // The illustration preview can supply a different figure painter while
 // reusing the living pose, ink strokes and the exact water reflection.
-export const portraitInk={tuft,gaze,pennant,wrapNeck,limb,fist};
+export const portraitInk={tuft,gaze,pennant,wrapNeck,limb,fist,weapons};
 export class Portrait{
   constructor(scale,paintFigure=figure){
     this.basePainter=figure;this.paintFigure=paintFigure;
@@ -161,8 +185,8 @@ export class Portrait{
     this.c=this.canvas.getContext('2d');
   }
   draw(c,p,time,span=1,reduced=false,compact=false){
-    const a=this.c,s=this.s,t=time;
-    const q=this.pose=portraitPose(time,p.weapon,reduced,compact);
+    const a=this.c,s=this.s,t=reduced?0:time;
+    const q=this.pose=portraitPose(t,p.weapon,reduced,compact);
     a.resetTransform();a.clearRect(0,0,this.canvas.width,this.canvas.height);
     // Solver x increases towards the actor's right. In a frontal view the
     // sword hand appears on the viewer's left. Mirror the actor only, never

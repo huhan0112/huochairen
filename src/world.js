@@ -4,7 +4,9 @@ import {createNoise2D} from 'simplex-noise';
 import RBush from 'rbush';
 import {TAU, sin, cos, hypot, atan2, clamp, mix, abs, min, max, decay, angleMix} from './math.js';
 
-export const TILE=640;
+import {TILE} from './world-scale.js';
+import {site} from './maple-shrine.js';
+export {TILE};
 // width and height are the visible image, radius is the footprint.
 export const TYPES={
   pine:   {w:215,h:198,r:23,hp:4.4,mat:'tree',solid:true},
@@ -114,6 +116,22 @@ export class Land {
         const px=x+random(-45,45),py=y+random(-33,33);
         if(wet&&this.river(px,py)<10)continue;
         add(wet?'lotus':(rng()<.57?choice:choose(['grass','fern','plume'])),px,py,random(.46,1.13));
+      }
+    }
+    // Reserve a walkable clearing without shifting any random rolls, edit
+    // IDs or existing damaged/sleeping scenery from a legacy scroll.
+    if(!nearOrigin&&!this.legacy.has(id)){
+      const sites=[];
+      for(const sx of [-1,1])for(const sy of [-1,1]){
+        const cell=this.atlas.sample(ox+sx*TILE*.5,oy+sy*TILE*.5).zone;
+        if(cell.type!=='maple'||sites.some(s=>s.id===cell.key))continue;
+        const shrine=site(this,cell);
+        if(shrine)sites.push(shrine);
+      }
+      for(let n=items.length-1;n>=0;n--){
+        const e=items[n];
+        if(!e.solid||this.edits.has(e.id))continue;
+        if(sites.some(s=>((e.x-s.x)/444)**2+((e.y-s.y-57)/410)**2<1))items.splice(n,1);
       }
     }
     // Apply changes AFTER generation: destroying a tree must not change the

@@ -52,7 +52,11 @@ with sync_playwright() as p:
     checks.append('1000 simulated victories remain separate, gift and reset')
     key('3')
     click('#stone')
-    assert scene()=='fight'
+    assert scene()=='intro' and ev('!sealTest.game')
+    ev('sealTest.advanceIntro(2.9)')
+    shot('approach')
+    click('#skip')
+    assert scene()=='fight' and ev('sealTest.game.time===0')
     page.keyboard.down('a')
     key('Space')
     ev('sealTest.step(11)')
@@ -83,12 +87,17 @@ with sync_playwright() as p:
     key('Escape')
     key('1')
     click('#start')
-    key('e')
-    for frame,name in [(832,'mark'),(560,'fox'),(1236,'boss')]:
-        ev('sealTest.step('+str(frame)+')')
-        assert scene()=='fight'
+    assert scene()=='intro'
+    ev('sealTest.advanceIntro(6)')
+    # Only read current state and submit ordinary inputs to the fixed step.
+    # The controller handles hit stop, the real boss and the actual reward.
+    pilot=(root/'tests/duel-input.mjs').read_text('utf8').replace('export function','function')
+    ev('()=>{'+pilot+';window.playDuel=(n)=>{let a=sealTest,g=a.game;g.driver??={};for(let i=0;i<n&&a.scene==="fight";i++)a.step(8,{mx:0,my:0,aim:null,fire:false,click:false,sword:null,...duelInput(g,2,g.driver)})}}')
+    for frames,name in [(21,'formation'),(37,'fox'),(142,'boss')]:
+        ev('playDuel('+str(frames)+')')
+        assert scene()=='fight', (scene(),errors)
         shot(name)
-    ev('sealTest.step(3200)')
+    ev('playDuel(1100)')
     assert scene()=='settling'
     ev('sealTest.reveal(445)')
     shot('flight')
@@ -101,25 +110,23 @@ with sync_playwright() as p:
     counts=ev('JSON.stringify(sealTest.state.book)')
     click('[data-try-item="0"]')
     assert scene()=='bag' and ev('sealTest.state.gear.every(q=>q===-1)')
-    assert ev('Number(document.querySelector("[data-slot][aria-pressed=true]").dataset.slot)')==first['i']
-    assert ev('Number(document.querySelector("[data-gear][aria-pressed=true]").dataset.gear)')==first['q']
-    assert ev('document.querySelectorAll(".statsGrid .gain").length')>=1
-    click('[data-compare]')
-    expect(page.locator('#modelTag')).to_have_text('当前穿戴')
-    click('[data-compare]')
-    key('r')
-    shot('try')
-    click('[data-cancel]')
+    entry=f"gear-{first['i']}-{first['q']}"
+    selected=page.locator('.bagGrid [data-entry][aria-pressed=true]')
+    expect(selected).to_have_attribute('data-entry',entry)
+    assert page.locator('#room [data-slot]').count()==6
+    assert page.locator('.bagGrid > button,.bagGrid > .vacancy').count()==20
+    assert page.locator('#room [data-keep-skin],#room [data-lift],#room [data-skin]').count()==0
+    expect(page.locator('#fitting')).to_be_visible()
+    expect(page.locator('#statsGrid')).to_be_visible()
+    key('r');key('c')
+    shot('reward-choice')
     assert ev('sealTest.state.gear.every(q=>q===-1)')
-    click('[data-full]')
-    assert ev('document.querySelector("#figure").ariaLabel.includes("素铁剑")')
-    assert ev('sealTest.state.gear.every(q=>q===-1)')
-    click('[data-full]')
-    click('[data-gear="'+str(first['q'])+'"]')
+    assert ev('JSON.stringify(sealTest.state.book)')==counts
     click('[data-apply]')
     assert ev('sealTest.state.gear.filter(x=>x>=0).length')==1
-    click('[data-remove]')
-    assert ev('document.querySelectorAll(".statsGrid .loss").length')>=1
+    assert ev('sealTest.state.gear')[first['i']]==first['q']
+    click('[data-filter=all]');click('[data-entry="'+entry+'"]')
+    assert '卸下' in page.locator('[data-apply]').inner_text()
     click('[data-apply]')
     assert ev('sealTest.state.gear.every(q=>q===-1)')
     click('[data-best]')
@@ -130,9 +137,11 @@ with sync_playwright() as p:
     ev('document.querySelector("#figure").dispatchEvent(new Event("contextrestored"))')
     assert ev('document.querySelector("#figure").width>0')
     shot('pouch')
-    checks.append('reward → isolated fitting, cancellation, comparison, sword pose, actual equip/remove, unchanged inventory')
+    checks.append('reward selection, isolated preview, equip/remove, unchanged inventory, context recovery')
     key('Escape')
     key('f')
+    assert scene()=='intro'
+    key('Space')
     assert ev('sealTest.game.gear.filter(x=>x>=0).length')==2
     assert ev('sealTest.game.p.look===sealTest.state.gear.slice(0,5).reduce((a,q,i)=>q<0?a:a|(1<<i),0)')
     assert ev('(sealTest.game.p.weapon.id==="plain")===(sealTest.state.gear[5]>=0)')
@@ -140,7 +149,7 @@ with sync_playwright() as p:
     expect(page.locator('#sound')).to_have_attribute('aria-pressed','false')
     key('m')
     expect(page.locator('#sound')).to_have_attribute('aria-pressed','true')
-    ev('sealTest.step(5300)')
+    ev('playDuel(1200)')
     assert scene()=='settling'
     key('Enter')
     assert ev('sealTest.state.book.total===2 && sealTest.state.book.gifts===1')
@@ -159,10 +168,10 @@ with sync_playwright() as p:
     page.set_viewport_size({'width':390,'height':844})
     key('b')
     click('[data-slot="'+str(first['i'])+'"]')
-    expect(page.locator('[data-list]')).to_be_visible()
-    expect(page.locator('.fitting')).to_be_visible()
-    click('[data-list]')
-    expect(page.locator('.wardrobe')).to_be_visible()
+    expect(page.locator('#room [data-list]')).to_be_visible()
+    expect(page.locator('#fitting')).to_be_visible()
+    click('#room [data-list]')
+    expect(page.locator('.bagGrid')).to_be_visible()
     key('Escape')
     checks.append('desktop, tablet, mobile detail/back, ultrawide')
     assert ev('localStorage.length===0 && sessionStorage.length===0')
@@ -171,16 +180,17 @@ with sync_playwright() as p:
         v=page_for('')
         assert v.evaluate('!window.sealTest')
         v.keyboard.press('f')
+        v.locator('[data-scene=intro]').wait_for()
+        v.locator('[data-scene=fight]').wait_for(timeout=17000)
         v.keyboard.press('e')
         v.locator('[data-scene=won],[data-scene=lost],[data-scene=paused]').wait_for(timeout=55000)
-        assert v.locator('#page').get_attribute('data-scene')=='won', (v.locator('#result').inner_text(),errors)
-        expect(v.locator('#result h2')).to_have_text('枫印已成')
-        expect(v.locator('.treasure>div')).to_have_count(2)
-        v.locator('#result [data-show=bag]').click()
-        v.locator('[data-best]').click()
-        expect(v.locator('.bagGrid .mark')).to_have_count(2)
+        assert v.locator('#page').get_attribute('data-scene')=='lost', (v.locator('#result').inner_text(),errors)
+        expect(v.locator('#result h2')).to_have_text('此印未成')
+        expect(v.locator('.treasure>div')).to_have_count(0)
+        v.keyboard.press('f')
+        v.locator('[data-scene=fight]').wait_for(timeout=1300)
         assert v.evaluate('localStorage.length===0 && sessionStorage.length===0')
-        checks.append('normal offline release, realtime F/E full clear and equip')
+        checks.append('normal offline release, stationary defeat and immediate retry without a second intro')
         v.close()
     browser.close()
 assert not errors and not network,(errors,network)

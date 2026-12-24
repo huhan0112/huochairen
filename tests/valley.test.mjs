@@ -6,7 +6,7 @@ import {spawn} from '../src/spirits.js';
 import {killXP,need,pressure} from '../src/growth.js';
 import {WIDE_ZOOM,HERO_SCALE,STEP} from '../src/math.js';
 import {snapshot,restore,validate} from '../src/archive.js';
-import {kit,attributes,player,bonus,bare} from '../设计提案/试装.js';
+import {kit,attributes,player,bonus,bare} from '../src/equipment.js';
 Math.random=alea('quieter-scroll');
 const ticks=(g,n,i=NEUTRAL)=>{for(let j=0;j<n;j++)g.tick(STEP,i)};
 function empty(){
@@ -66,9 +66,9 @@ test('pack gaps and the quiet phase survive a v3 round trip and old saves remain
   const legacy=restore(data);assert.equal(legacy.waves.lull,0);assert.equal(legacy.run.xp,g.run.xp);
 });
 test('camera-scale and density changes grant only the new XP on real, non-capped kills',()=>{
-  for(const [l,xp] of [[1,[2,7,29]],[9,[2,7,29]],[10,[3,8,32]],[29,[3,8,32]],[30,[3,9,36]],[99,[3,9,36]]]){
-    assert.deepEqual([0,1,2].map(k=>killXP(l,k)),xp);
-    assert.ok(pressure(1100,l).cap<=117);
+  for(const [l,unit,cap] of [[1,91,3],[5,87,3],[6,94,3],[9,96,3],[10,79,4],[12,72,4],[20,75,4],[30,75,5],[40,83,5],[60,100,6],[80,118,6]]){
+    assert.deepEqual([0,1,2,3,4].map(k=>killXP(l,k)),[1,1.3,3,1.4,2].map(w=>Math.round(w*unit)));
+    assert.equal(pressure(1100,l).cap,cap);
   }
   const g=empty();g.run.history=Array.from({length:99},()=>[2,0]);
   g.grant({kind:2});assert.equal(g.run.xp,0);assert.equal(g.lights.length,0);

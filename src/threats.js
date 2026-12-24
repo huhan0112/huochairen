@@ -1,3 +1,5 @@
+import {openAttack,reserve,prepareMask,cancelMove,finishMove,flight} from './duel.js';
+import {foeVisible} from './encounter.js';
 // Attack geometry lives in world units. The renderer, hit test and dodging
 // experiments read the same immutable footprint; a wind-up never chases a roll.
 import {PI,TAU,abs,atan2,clamp,cos,sin,ease,hypot,min,max,mix,rand,wrap} from './math.js';
@@ -63,12 +65,21 @@ function start(g,e,m){
 // One shared schedule per pack prevents a cluster of identical enemies from
 // stacking on a frame. Higher levels shorten the gaps, not the invulnerability.
 export function tryThreat(g,e,d){
+  if(e.boss)return g.waves.direct(g,e,d);
+  if(!e.kind||e.kind>=3||e.kind===1&&(g.ring||g.run.level<23)){
+    // A field fox below 23 only has a short, non-predictive lunge. In a
+    // trial the tier owns the fox tell even if the hero is level twelve.
+    if(e.kind===1&&!g.ring&&g.run.level<23)return false;
+    const m=openAttack(g,e,d);
+    if(!reserve(g,e,m,contains))return false;
+    prepareMask(g,e,m);return true;
+  }
   const l=g.run.level,fox=e.kind===1;
   if((fox?l<23:l<16)||!e.kind||g.p.down||d<1||d>(fox?239:365))return false;
   const w=g.waves,t=g.time,c=g.cam;
   if(t<w.nextTell||t<(fox?w.nextFox:w.nextHeavy)||t<(e.restUntil||0))return false;
   if(abs(e.x-c.x)>c.halfW-e.r-9||e.y-c.y < -c.halfH+e.r*2.45+10||e.y-c.y>c.halfH-e.r)return false;
-  const surge=w.phase===3,amount=(l>=53||surge&&l>=40)?2:1;
+  const surge=w.phase===3,amount=l>=30?2:1;
   let active=0,large=0;
   for(const other of g.foes)if(committed(other)){
     active++;if(other.elite)large++;
@@ -79,7 +90,7 @@ export function tryThreat(g,e,d){
     l>=21&&w.moveIndex%3===2?'sweep':'quake';
   if(kind==='quake'&&d>195+29*q||kind==='sweep'&&d>228+27*q||fox&&d>198+38*q)return false;
   const m=plan(g,e,kind);
-  if(!m)return false;
+  if(!reserve(g,e,m,contains))return false;
   start(g,e,m);
   const gap=surge?.83:w.phase===4?1.39:1;
   w.nextTell=t+(1.03-.47*q)*gap;
@@ -133,15 +144,28 @@ export function advanceThreat(g,e,dt){
   const m=e.move,p=g.p;
   e.anim+=dt*(e.state==='rush'?13:3.45);
   if(e.state==='wind'){
+    if(!foeVisible(g,e)||e.withdraw){cancelMove(e);return}
     if(e.timer>0)return;
     e.state='rush';e.timer+=m.active;
     detonate(g,e);
-    if(!m.line){
+    if(!m.line&&!m.branch){
       m.spent=true;
-      if(contains(m,p.x,p.y))g.wound(e,m.power);
+      if(contains(m,p.x,p.y)){
+        const before=g.stats.hurt;g.wound(e,m.power);m.struck=g.stats.hurt>before;
+      }
+      if(e.boss&&!p.down)g.waves.impact(g,e,m);
     }
   }
   if(e.state!=='rush'||p.down)return;
+  if(m.kind==='arrow'){flight(g,e,m);return}
+  if(m.branch&&!m.spent){
+    const to=clamp(1-e.timer/m.active),from=m.progress||0;
+    const u=wrap(atan2(p.y-m.y,p.x-m.x)-m.a)*m.side/(2*m.half)+.5;
+    if(u>=from-.033&&u<=to+.033&&contains(m,p.x,p.y)){
+      m.spent=true;g.wound(e,m.power);
+    }
+    m.progress=to;
+  }
   if(m.line){
     const to=m.length*clamp(1-e.timer/m.active),from=(e.x-m.x)*m.cos+(e.y-m.y)*m.sin;
     e.x=m.x+m.cos*to;e.y=m.y+m.sin*to;
@@ -157,7 +181,6 @@ export function advanceThreat(g,e,dt){
     }
   }
   if(e.timer<=0){
-    e.state='recover';e.timer=m.rest;e.restUntil=g.time+m.rest+2.1;
-    e.move=null;
+    finishMove(g,e,m);
   }
 }

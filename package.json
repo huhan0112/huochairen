@@ -1,11 +1,13 @@
 {
   "name": "inkbound-sword",
-  "version": "0.4.0",
+  "version": "0.9.1",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node build.mjs",
     "build": "node build.mjs",
+    "build:practice": "node build.mjs dist/Practice.html --practice",
+    "build:seal": "node 设计提案/守印/构建.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

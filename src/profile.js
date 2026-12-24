@@ -1,6 +1,8 @@
 import paper from '../art/moon-paper.png';
 import sprites from '../art/hero-atlas.png';
 import kit from '../art/travel-kit.png';
+import variants from '../art/attire-atlas.png';
+import {slotRect} from './attire.js';
 import {dressFigure} from './travel-portrait.js';
 import {characterData,profileLayout,inside} from './character-stats.js';
 import {Portrait} from './portrait.js';
@@ -10,10 +12,10 @@ import {line,poly,glow,gleam,offscreen,spear,oval} from './paint.js';
 
 const book='"Scroll Brush","KaiTi",serif',serif='"Times New Roman",Georgia,serif',body='"Microsoft YaHei",sans-serif';
 export async function loadProfile(){
-  const [base,atlas,gear]=await Promise.all([paper,sprites,kit].map(async src=>{
+  const [base,atlas,gear,skins]=await Promise.all([paper,sprites,kit,variants].map(async src=>{
     const img=new Image();img.src=src;await img.decode();return img;
   }));
-  return {base,atlas,gear};
+  return {base,atlas,gear,skins};
 }
 function write(c,str,x,y,size,font,color,weight=400,maxWidth=1e5,align='center'){
   c.textAlign=align;c.textBaseline='middle';c.font=weight+' '+size+'px '+font;
@@ -105,15 +107,16 @@ function card(c,atlas,i,r,w){
   }
   c.restore();
 }
-function fittingCard(c,art,i,r,worn){
-  const image=art.gear,w=image.width/3,h=image.height/2;
+function fittingCard(c,art,i,r,worn,style=0){
+  const {x,y,cols,rows}=slotRect(i,style);
+  const image=style?art.skins:art.gear,w=image.width/cols,h=image.height/rows;
   c.save();c.translate(r.x,r.y);c.scale(r.w/144,r.h/144);
   c.fillStyle=worn?'#1c1d1a':'#292c28';c.fillRect(0,0,144,144);
   c.lineWidth=1.35;c.strokeStyle='#393426';c.strokeRect(-1,-1,146,146);
   c.strokeStyle='#dbd2bb';c.strokeRect(2.5,2.5,139,139);
   c.lineWidth=.9;c.strokeStyle=worn?'#aaa28c':'#827e6b';c.strokeRect(7,7,130,130);
   if(!worn)c.globalAlpha=.24;
-  c.drawImage(image,i%3*w,Math.floor(i/3)*h,w,h,13,13,118,118);
+  c.drawImage(image,x*w,y*h,w,h,13,13,118,118);
   if(worn){
     c.fillStyle='#b43319';c.fillRect(122,122,18,18);
     c.strokeStyle='#e4c5a0';c.strokeRect(122,122,18,18);
@@ -122,24 +125,26 @@ function fittingCard(c,art,i,r,worn){
 }
 function dressingKeys(l){
   const {s,w,narrow,slots}=l;
-  const u=min(w/545,max(.8,s)),right=w-min(w*.045,55*u);
+  const touch=matchMedia('(pointer:coarse)').matches;
+  const u=touch?min(w/367,max(w/innerWidth,s),slots[3].y/49):min(w/545,max(.8,s));
+  const right=w-min(w*.045,55*u);
   const y=min(slots[3].y-24*u,max(34*u,narrow?l.top-56*u:l.top+57*s));
   if(y<17*u)return null;
   const x=narrow?-88:-104;
-  const box=(k,width)=>({x:right+(k-width)*u,y:y-16*u,w:width*u,h:32*u});
+  const height=touch?43:32;
+  const box=(k,width)=>({x:right+(k-width)*u,y:y-height*.5*u,w:width*u,h:height*u});
   const bx=x-212;
-  return {right,y,u,x,bx,boxes:[box(x+8,112),box(7,76),box(bx+92,92)],hint:y+39*u<slots[3].y};
+  return {right,y,u,x,bx,touch,boxes:[box(x+8,112),box(7,76),box(bx+92,92)],hint:y+39*u<slots[3].y};
 }
 function drawKeys(c,keys,worn,hot,fitted){
-  const {right,y,u,x,hint}=keys;
+  const {right,y,u,x,hint,touch}=keys;
   c.save();c.translate(right,y);c.scale(u,u);
   const bx=keys.bx;
   c.fillStyle=hot===14?'#77371d':'#233d34';c.fillRect(bx,-16,92,32);
   c.lineWidth=.8;c.strokeStyle='#ebcb8d';c.strokeRect(bx+3,-13,86,26);
-  write(c,'B   行囊',bx+46,0,17,body,'#fff3d4',400,80);
+  write(c,touch?'行囊':'B   行囊',bx+46,0,17,body,'#fff3d4',400,80);
   const label=fitted?(worn?'隐藏行装':'显示行装'):(worn?'卸下行装':'穿上行装');
-  write(c,'C  '+label,x,0,17.5,body,'#432f24',400,95,'right');
-  write(c,'R  试剑',0,0,17.5,body,'#7e2716',400,75,'right');
+  write(c,touch?label:'C  '+label,x,0,17.5,body,'#432f24',400,95,'right');
   line(c,[[x+16,-8],[x+16,8]],'#7d705b99',.84);
   if(hot===12||hot===13){
     const left=hot===12?x-95:-65,end=hot===12?x+4:4;
@@ -172,7 +177,10 @@ function stripe(c,art,l,data){
     }
     if(i===5){
       const s=min(b/201,a/126);
-      c.drawImage(art.atlas,1463,854,199,71,cx-99.5*s,y+a*(narrow?.5:.634)-35.5*s,199*s,71*s);
+      if(matchMedia('(pointer:coarse)').matches){
+        write(c,'返回',cx,y+a*.51,43*s,book,'#301d14',400,b*.83);
+        spear(c,cx-62*s,y+a*.51+34*s,cx+61*s,y+a*.51+22*s,3.8*s,'#ad2f1e');
+      }else c.drawImage(art.atlas,1463,854,199,71,cx-99.5*s,y+a*(narrow?.5:.634)-35.5*s,199*s,71*s);
       continue;
     }
     const [ox,oy,ow,oh]=labels[i],z=min(a/141,b/(narrow?184:207)),f=min(a/141,b/180);
@@ -277,7 +285,7 @@ export class Profile {
     stripe(c,this.art,l,this.data);
     const {p}=this.g,live=p.look!==undefined;
     for(let i=0;i<6;i++){
-      if(live&&i<5)fittingCard(c,this.art,i,l.slots[i],p.look&(1<<i));
+      if(live&&(i<5||p.weapon.id==='plain'))fittingCard(c,this.art,i,l.slots[i],i===5||p.look&(1<<i),p.style);
       else card(c,this.art.atlas,i,l.slots[i],p.weapon);
     }
     this.fitting=live;
@@ -290,11 +298,7 @@ export class Profile {
     this.data=characterData(this.g);
     this.actor.paintFigure=this.g.p.look?dressFigure:this.actor.basePainter;
     const c=this.page.getContext('2d'),l=this.layout;
-    for(let i=0;i<5;i++)fittingCard(c,this.art,i,l.slots[i],this.g.p.look&(1<<i));
-  }
-  trySword(){
-    if(this.time%14.5>3.57&&this.time%14.5<7.55&&!this.g.fx.reduced)return;
-    this.time=3.57;this.requestedLift=7.93;this.opening=null;
+    for(let i=0;i<5;i++)fittingCard(c,this.art,i,l.slots[i],this.g.p.look&(1<<i),this.g.p.style);
   }
   at(x,y){
     const {w,h}=this.layout;
@@ -318,7 +322,7 @@ export class Profile {
     c.save();c.beginPath();c.rect(0,0,w,deck);c.clip();
     breeze(c,l,t,reduced);
     c.save();c.translate(w/2-836*s,top);c.scale(s,s);
-    this.actor.draw(c,this.g.p,t,l.span,reduced&&!(t<this.requestedLift),l.narrow);
+    this.actor.draw(c,this.g.p,t,l.span,reduced,l.narrow);
     c.restore();
     badge(c,w/2,l.nameY,l.nameScale,this.data.sword);
     c.restore();

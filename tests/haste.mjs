@@ -26,7 +26,7 @@ for(const speed of [100,125,150,175,200,225,250]){
       const a=ac.t/ac.dur,d=hypot(...sub(q.blade.tip,p.pose.blade.tip));
       const u=chain.length-1;
       if(a>=ac.window[0]&&a<=ac.window[1]){
-        const [x,y]=p.pose.blade.tipWind;
+        const [x,y]=p.pose.edge.tipWind;
         bounds[u]++;
         if(x>105&&Math.abs(y/x)<.65)contacts[u]=true;
         peaks[u]=Math.max(x,peaks[u]);

@@ -6,6 +6,10 @@ import silk from '../art/silk.png';
 import masks from '../art/masks.png';
 import marks from '../art/ink.png';
 import fauna from '../art/fauna.png';
+import mapleTree from '../art/shrine-tree.png';
+import relics from '../art/seal-relics.png';
+import spirits from '../art/spirits.png';
+import readySpirits from '../art/spirits-ready.png';
 
 export const INK='#101b21',DARK='#112b32',CREAM='#fff8df',RED='#d52c1a';
 export function offscreen(w,h){
@@ -87,6 +91,9 @@ const rects={
 };
 export async function loadArt(){
   const art={};
+  const loadMaple=Promise.all(Object.entries({mapleTree,relics,spirits,readySpirits}).map(async([key,src])=>{
+    const img=new Image();img.src=src;await img.decode();art[key]=img;
+  }));
   await Promise.all(Object.entries({peaks,garden,masks,silk,marks,fauna}).map(async([name,uri])=>{
     const img=new Image();img.src=uri;await img.decode();
     if(name==='silk'){art.silk=img;return}
@@ -107,6 +114,7 @@ export async function loadArt(){
       if(key==='splat')art[key].cinnabar=tint('#be2512');
     }
   }));
+  await loadMaple;
   return art;
 }
 export function sprite(c,s,w,h,version='base'){

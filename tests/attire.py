@@ -82,13 +82,6 @@ with sync_playwright() as w:
     key, evaluate = page.keyboard.press, page.evaluate
     checks = []
 
-    def click(i):
-        coords = evaluate("""i=>{
-          const {areas,layout:l}=ink.profile,r=areas[i];
-          return [(r.x+r.w/2)*innerWidth/l.w,(r.y+r.h/2)*innerHeight/l.h]
-        }""", i)
-        page.mouse.click(*coords)
-
     def shot(name):
         page.mouse.move(212, 19)
         evaluate('ink.draw()')
@@ -100,67 +93,32 @@ with sync_playwright() as w:
     assert mask() == 31
     evaluate('ink.step(110,{aim:1.22})')
     shot('field')
-    key('Tab')
-    evaluate('ink.step(130)')
+    key('Tab');page.locator('#room').wait_for()
+    assert evaluate("ink.valley.scene==='bag'")
     shot('tab')
     evaluate("""()=>{
-       window.state=()=>JSON.stringify([ink.status().time,ink.g.cam,ink.g.p.pose,ink.g.p.hp,
+       window.state=()=>JSON.stringify([ink.status().time,ink.g.cam.x,ink.g.cam.y,ink.g.p.pose,ink.g.p.hp,
        ink.g.p.weapon.id,ink.g.run.snapshot(),ink.g.run.stats,ink.g.stats,ink.g.foes]);
        window.initial=state()
     }""")
-    click(13)
-    evaluate('ink.step(180)')
-    assert evaluate('ink.profile.actor.pose.lift>.94')
-    shot('raised')
-    click(12)
-    assert mask() == 0
-    key('c')
-    assert mask() == 31
-    for i in range(5):
-        click(i)
-        assert mask() == 31 ^ (1 << i)
-        key('c')
-        assert mask() == 0
-        key('c')
-        assert mask() == 31 ^ (1 << i)
-        click(i)
-        assert mask() == 31
-    # Run through every combination via actual button press/release events.
-    prev = 31
-    for n in range(32):
-        current = n ^ (n >> 1)
-        for bit in range(5):
-            if (current ^ prev) & (1 << bit):
-                click(bit)
-        assert mask() == current
-        assert evaluate('state()===initial')
-        evaluate('ink.step(12)')
-        if current in [0, 1, 2, 4, 8, 16, 30]:
-            shot('piece'+str(current))
-        key('Tab')
-        assert evaluate('!ink.profile && ink.g.p.look') == current
-        evaluate('ink.draw()')
-        key('Tab')
-        evaluate('ink.step(54)')
-        prev = current
-    checks.append('32 masks, both views, paused controls, stats and bone invariance')
-    for i in range(5):
-        if not mask() & (1 << i):
-            click(i)
-    assert mask() == 31
+    assert page.locator('#room [data-lift],#room [data-skin],#room [data-keep-skin]').count()==0
+    key('r');key('c');evaluate('ink.step(180)')
+    assert mask()==31 and evaluate('state()===initial')
+    for i in range(6):
+        page.locator(f'#room [data-slot="{i}"]').click()
+        assert page.locator('.bagGrid [data-entry]').count()==(3 if i==5 else 0)
+        assert mask()==31 and evaluate('state()===initial')
+    page.locator('#filters [data-filter=all]').click()
     for x,y in [(390,844),(600,880),(1024,768),(1280,720),(2560,1080)]:
-        page.set_viewport_size({'width': x, 'height': y})
-        page.wait_for_function('ink.profile.layout.w===innerWidth')
-        evaluate('ink.step(80)')
-        click(12)
-        assert mask() == 0
-        click(12)
-        assert mask() == 31
-        if x in (390, 1280):
-            shot('viewport'+str(x))
-    page.set_viewport_size({'width': 1600, 'height': 900})
-    page.wait_for_function('ink.profile.layout.w===innerWidth')
+        page.set_viewport_size({'width':x,'height':y})
+        page.wait_for_function("()=>document.querySelector('#maple').shadowRoot.querySelector('#figure').width>0")
+        assert page.locator('#figure').is_visible() and page.locator('.bagGrid > button,.bagGrid > .vacancy').count()==20
+        assert mask()==31 and evaluate('state()===initial')
+        if x in (390,1280):shot('viewport'+str(x))
+    page.set_viewport_size({'width':1600,'height':900})
     key('Tab')
+    assert not evaluate('ink.status().profile')
+    checks.append('base outfit, slot filters without drops, inactive old shortcuts, paused controls and stats')
     # The character can be hit while a pose is frozen. Only the ink on the
     # figure should brighten, and it must clear even without a new pose.
     assert evaluate("""() => {
@@ -184,7 +142,7 @@ with sync_playwright() as w:
     checks.append('flash lights the clothed silhouette and clears on the same pose')
     evaluate('ink.step(10,{fire:true,aim:.2,mx:-1})')
     key('c')
-    assert mask() == 0 and evaluate("ink.g.p.action.kind==='attack'")
+    assert mask() == 31 and evaluate("ink.g.p.action.kind==='attack'")
     evaluate('ink.step(9,{fire:true,aim:.2,mx:-1})')
     key('c')
     assert mask() == 31
@@ -202,16 +160,41 @@ with sync_playwright() as w:
     key('v')
     key('Tab')
     evaluate('ink.step(610)')
-    assert evaluate('!ink.profile.actor.pose.lift')
-    key('r')
-    evaluate('ink.step(180)')
-    assert evaluate('ink.profile.actor.pose.lift>.9')
+    assert evaluate("ink.g.fx.reduced && ink.valley.scene==='bag'")
+    key('r');evaluate('ink.step(180)')
+    assert page.locator('#room [data-lift]').count()==0
     key('Tab')
     evaluate('ink.g.run.earn(210);ink.step(90)')
-    key('c')
-    key('Tab')
-    assert mask() == 31 and evaluate('!!ink.ceremony && !ink.profile')
-    checks.append('resize, toggling mid-swing, sprint ghosts, roll, reduced mode, level-up priority')
+    key('c');key('Tab')
+    assert mask()==31 and evaluate('!!ink.ceremony && !ink.status().profile')
+    checks.append('resize, controls mid-swing, sprint ghosts, roll, reduced mode, level-up priority')
+    page.close()
+
+    # Enumerate all five wearable bits with real owned items. Use a Gray
+    # code to change one stack at a time, including every empty combination.
+    page=load(game,True)
+    key,evaluate=page.keyboard.press,page.evaluate
+    data=json.loads((root/'examples/Inkbound-60-maple.json').read_text('utf8'))
+    evaluate("d=>localStorage.setItem('inkbound.scroll.hero.0',JSON.stringify(d))",data)
+    page.reload();page.wait_for_selector('canvas[data-ready="1"]');key('1')
+    page.wait_for_function("ink.g?.travel?.fitted")
+    key('Tab');page.locator('#room').wait_for()
+    start=evaluate('JSON.stringify([ink.g.time,ink.g.p.x,ink.g.p.y,ink.g.travel.book.piles])')
+    previous=31
+    for n in range(32):
+        current=31^(n^(n>>1))
+        for i in range(5):
+            if (current^previous)&(1<<i):
+                page.locator(f'[data-entry="gear-{i}-1"]').click()
+                page.locator('[data-apply]').click()
+        assert mask()==current,(current,mask())
+        assert evaluate('JSON.stringify([ink.g.time,ink.g.p.x,ink.g.p.y,ink.g.travel.book.piles])')==start
+        assert evaluate('ink.g.p.hp<=ink.g.p.maxHP && ink.g.travel.gear[5]===1')
+        if current in [0,1,2,4,8,16,30,31]:shot('piece'+str(current))
+        key('Tab');assert not evaluate('ink.status().profile') and mask()==current
+        evaluate('ink.draw()');key('Tab')
+        previous=current
+    checks.append('32 actual equipped masks, both views, unchanged clock, location and owned stacks')
     page.close()
     trace = sample(game)
     if original:

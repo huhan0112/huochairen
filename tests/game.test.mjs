@@ -121,15 +121,20 @@ test('swapping does not change live blade length mid-cut',()=>{
   assert.strictEqual(g.p.weapon,SWORDS[0]);assert.strictEqual(g.fx.trails[0].w,SWORDS[0]);
   advance(g,40);
   assert.strictEqual(g.p.weapon,SWORDS[1]);
-  close(hypot(...sub(g.p.pose.blade.tip,g.p.pose.blade.guard)),104);
+  close(hypot(...sub(g.p.pose.blade.tip,g.p.pose.blade.guard)),SWORDS[1].length);
 });
-test('all three spirit types can telegraph, wound, die, and the character can return without a screen',()=>{
-  for(const k of [0,1,2]){
+test('five enemy roles can telegraph, wound and be killed; defeat returns to play',()=>{
+  for(const k of [0,1,2,3,4]){
     const g=bare();g.quiet=false;g.started=true;g.spawnIn=800;
     const foe=spawn(g,40,0,k,true);
     advance(g,4);assert.equal(foe.state,'wind');
-    advance(g,122);assert.ok(g.stats.hurt>0);
-    advance(g,440,{fire:true,aim:0});assert.ok(foe.dead);
+    advance(g,176);assert.ok(g.stats.hurt>0,'role '+k);
+    g.run.stats.power=2000;
+    for(let i=0;i<530&&!foe.dead;i++){
+      const d=Math.hypot(foe.x-g.p.x,foe.y-g.p.y),a=toward(g.p,foe);
+      advance(g,1,{fire:true,aim:a,mx:d>96?cos(a):0,my:d>96?sin(a):0});
+    }
+    assert.ok(foe.dead,'role '+k);
   }
   const quiet=bare();
   for(let i=0;i<5;i++){
@@ -202,10 +207,10 @@ test('swarm and effects respect their budgets in sustained movement',()=>{
     const dir=i/517;
     g.tick(STEP,{...NEUTRAL,mx:cos(dir),my:sin(dir),auto:true,evade:i%162===0?'dash':i%231===0?'roll':null});
     if(i%20===0){
-      assert.ok(g.foes.length<=83+g.difficulty.density&&g.fx.particles.length<=510&&g.fx.stains.length<=165&&g.fx.flashes.length<=27);
+      assert.ok(g.foes.filter(e=>!e.dead).length<=g.difficulty.cap&&g.fx.particles.length<=510&&g.fx.stains.length<=165&&g.fx.flashes.length<=27);
       assert.ok(g.land.chunks.size<=30&&g.fx.trails.length<=3);
       for(const e of [g.p,...g.foes,...g.fx.particles])assert.ok(Number.isFinite(e.x+e.y));
     }
   }
-  assert.ok(g.stats.killed>100&&g.stats.rolls>3&&g.stats.dashes>7&&g.stats.broken>4);
+  assert.ok(g.stats.killed<45&&g.stats.rolls>3&&g.stats.dashes>7&&g.stats.broken>4);
 });

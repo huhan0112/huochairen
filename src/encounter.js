@@ -1,0 +1,48 @@
+// Fixed curves by area level, never by the current build or equipment.
+// The trial supplies its own, fixed threat level. Damage later goes through
+// real armour, the existing invulnerability window and the single-hit cap.
+export const ROLES=['圆面短刀','双尾狐影','大型墨灵','鹤面弓手','断环盾卫'];
+export const WEIGHTS=[1,1.3,3,1.4,2];
+export const ROLE_HP=[7.7,8.5,27,6.9,12.5];
+const xpTable=[[1,91],[5,87],[6,94],[9,96],[10,79],[12,72],[20,75],[30,75],[40,83],[60,100],[80,118],[100,123]];
+export function rewardUnit(level){
+  const j=xpTable.findIndex(([k])=>level<=k);
+  if(j<=0)return xpTable[j===0?0:xpTable.length-1][1];
+  const [a,lo]=xpTable[j-1],[b,hi]=xpTable[j];
+  return lo+(hi-lo)*(level-a)/(b-a);
+}
+export const killXP=(level,kind)=>Math.round(rewardUnit(level)*(WEIGHTS[kind]??0));
+export const band=level=>level<10?0:level<30?1:level<60?2:3;
+export function encounterLevel(g){return g.rule?.level??g.run.level}
+export function lifeScale(level){
+  const n=level-1;
+  return (1+n*.024)*(1+Math.min(n*.014,1.37))*(1+Math.min(n*.0053,.65));
+}
+export function enemyProfile(g,kind){
+  const level=encounterLevel(g),n=level-1;
+  const base=(100+n*3.7)*(100+n*1.52)/2000;
+  const hp=ROLE_HP[kind]*lifeScale(level);
+  return {spawnLevel:level,hp,strength:base*[.163,.225,.23,.185,.197][kind],
+    resolve:Math.min(1,.12+.88*n/99),xp:killXP(level,kind),
+    credit:Math.max(1,Math.round((14+.04*n)*WEIGHTS[kind]))};
+}
+export function canBlock(e){
+  return e.kind===4&&!e.dead&&!e.withdraw&&e.state!=='born'&&e.state!=='recover'&&!(e.open>0);
+}
+export function covered(e,angle){return canBlock(e)&&Math.cos(angle+Math.PI-e.a)>=.57357644}
+export function defend(g,e,angle,cut){
+  if(!covered(e,angle))return false;
+  const heavy=g.p.weapon.art==='weight'&&(cut.strong||cut.brace||cut.drop);
+  const edge=Math.cos(angle+Math.PI-e.a)<.87;
+  e.blockAt=g.time;
+  if(heavy&&(edge||cut.brace||e.guardHits>=1)){
+    e.open=1.14+(edge&&cut.brace&&g.p.action?.sample===2?.20:0);e.guardHits=0;e.move=null;e.state='recover';e.timer=.88;
+    g.fx.flash(e.x,e.y,34,76,angle,'#ffbf54',.2);
+  }else if(heavy)e.guardHits=(e.guardHits||0)+1;
+  g.fx.flash(e.x-Math.cos(angle)*e.r,e.y-Math.sin(angle)*e.r,24,43,angle,'#ffdb8b',.15);
+  g.sound('clink',.9);
+  return true;
+}
+export const foeVisible=(g,e)=>g.ring>0||(
+  Math.abs(e.x-g.cam.x)<g.cam.halfW-e.r-9&&
+  e.y-g.cam.y > -g.cam.halfH+e.r*2.45+10&&e.y-g.cam.y<g.cam.halfH-e.r);

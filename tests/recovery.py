@@ -26,7 +26,7 @@ with sync_playwright() as w:
           const node=document.querySelector('#scroll');
           window.viewBefore=ink.renderer;
           window.signature=()=>JSON.stringify([{...ink.status(),ground:undefined},ink.renderer?.goalZoom,ink.g?.run.snapshot(),
-             ink.g?.waves.snapshot(),ink.ceremony?.choice,ink.ceremony?.time,ink.profile?.time,
+             ink.g?.waves.snapshot(),ink.ceremony?.choice,ink.ceremony?.time,ink.valley?.scene,
              ink.g?.p.pose.blade.tip,ink.g?.fx.trails,ink.g?.stats,ink.g?.foes]);
           window.oldState=signature();
           node.dispatchEvent(new Event('contextlost'));
@@ -77,7 +77,20 @@ with sync_playwright() as w:
     }""")
     shot('crowd')
     evaluate("ink.g.p.hp=ink.g.p.maxHP*.28;ink.step(2,{auto:true})");shot('health')
-    evaluate("ink.step(1720,{auto:true});ink.draw()")
+    assert evaluate('ink.g.foes.filter(e=>!e.dead).length<=6')
+    # A live group keeps fighting when phase three would have expired.
+    # Walk the last shooter down. Wait for actual clear and fade, not 14 s.
+    evaluate('''()=>{
+      const g=ink.g;
+      for(let i=0;i<1200;i++){
+        if(g.waves.phase===4&&g.foes.length===0)break;
+        const d=e=>Math.hypot(e.x-g.p.x,e.y-g.p.y);
+        const e=g.foes.filter(e=>!e.dead).sort((a,b)=>d(a)-d(b))[0];
+        const a=e?Math.atan2(e.y-g.p.y,e.x-g.p.x):0,move=e&&d(e)>98;
+        ink.step(8,{auto:true,mx:move?Math.cos(a):0,my:move?Math.sin(a):0},false)
+      }
+      ink.draw();
+    }''')
     assert evaluate('ink.g.waves.phase===4&&ink.g.foes.length===0')
     shot('quiet')
     assert evaluate("JSON.parse(localStorage.getItem('inkbound.scroll.hero.0')).run.history.length===1")

@@ -6,7 +6,7 @@ import {STEP,TAU,PI,cos,sin,sub,hypot,wrap,frac} from '../src/math.js';
 import {SWORDS,FORMS,BY_ID} from '../src/weapons.js';
 import {chooseCut,passBounds} from '../src/technique.js';
 import {spawn} from '../src/spirits.js';
-import {XP,need} from '../src/growth.js';
+import {need} from '../src/growth.js';
 Math.random=alea('ink-sword');
 const speeds=[100,166,250];
 const near=(a,b,e=.001)=>assert.ok(Math.abs(a-b)<=e,a+' vs '+b);
@@ -114,7 +114,7 @@ test('双飞 uses two live hit sets. The separating turn is harmless and one kil
     assert.ok([...trails][1].first&&[...trails][1].notch);
     near(100-survivor.hp,2*w.power*1.75*c.damage);
     assert.equal(cues.filter(k=>k==='swish').length,2);
-    assert.ok(victim.dead);assert.equal(g.stats.killed,1);assert.equal(g.run.xp,XP[0]);
+    assert.ok(victim.dead);assert.equal(g.stats.killed,1);assert.equal(g.run.xp,victim.xp);
     assert.equal(g.stats.hits,3);assert.equal(g.feedback.criticalHits,3);
     assert.equal(g.stats.strikes,1);
   }
@@ -135,7 +135,7 @@ test('a roll cancelling 双飞 suppresses pass two, while a queued weapon swap w
 });
 test('an upgrade triggered on pass one freezes sword, trails and queues until the choice is made',()=>{
   const g=arena(),c=BY_ID.cross;
-  g.run.xp=need(1)-XP[0];target(g,0,110,.1);const e=target(g,.03,99);
+  g.run.xp=need(1)-target(g,0,110,.1).xp;const e=target(g,.03,99);
   g.beginCut(c,0);
   for(let i=0;!g.run.choices&&i<90;i++)g.tick(STEP);
   assert.ok(g.run.choices);const ac=g.p.action;
@@ -158,8 +158,13 @@ test('破岳 seats the second hand on the real grip, grazes the ground once, and
       g.tick(STEP,ctrl);
       const t=ac.t/ac.dur,q=p.pose,b=q.blade;
       if(t>=.245&&t<=.66){
-        const error=distance(sub(b.hand,q.left[2]),b.dir.map(v=>v*Math.min(8.7,w.grip-8)));
-        assert.ok(error<.002,w.id+' '+s+' '+t+' '+error);gripped++;
+        if(w.dual){
+          assert.equal(q.offBlade.hand,q.left[2]);assert.equal(q.edge,b);
+        }else{
+          const error=distance(sub(b.hand,q.left[2]),b.dir.map(v=>v*(w.gripGap??Math.min(8.7,w.grip-8))));
+          assert.ok(error<.002,w.id+' '+s+' '+t+' '+error);
+        }
+        gripped++;
       }
       low=Math.min(low,b.tip[2]);
     }
@@ -200,7 +205,7 @@ test('78-second pivot routes at base and maximum haste keep every chain connecte
       }
       const t=ac.t/ac.dur,[a,b]=passBounds(ac.cut,ac.pass);
       if(t<a||t>b)continue;
-      const [x,y]=q.blade.tipWind,r=x*cos(ac.dir)+y*sin(ac.dir);
+      const [x,y]=q.edge.tipWind,r=x*cos(ac.dir)+y*sin(ac.dir);
       if(r>107&&Math.abs(y*cos(ac.dir)-x*sin(ac.dir))<.5*r)ready++;
     }
     assert.ok(finished>170);

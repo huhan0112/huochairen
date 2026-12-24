@@ -15,7 +15,7 @@ const PALETTES={
 export class Effects {
   constructor(){
     this.particles=[];this.rings=[];this.flashes=[];this.stains=[];this.ghosts=[];this.trails=[];
-    this.shake=0;this.shakeA=0;this.reduced=false;this.light=0;
+    this.shake=0;this.shakeA=0;this.shakeScale=1;this.reduced=false;this.light=0;
   }
   push(list,v,limit){
     if(list.length>=limit)list.shift();
@@ -30,7 +30,7 @@ export class Effects {
   }
   shakeAt(a,n){
     if(this.reduced)return;
-    this.shakeA=a;
+    if(n>this.shake)this.shakeA=a;
     this.shake=min(7.5,max(this.shake,n));
   }
   ring(x,y,z,r,col,dur,tilt=0){
@@ -69,7 +69,7 @@ export class Effects {
         this.particle('spark',x,y,z,cos(ang)*s,sin(ang)*s,rand(-95,215),325,
           i%2?'#fffde2':stone?'#ffbf44':blades.edge,rand(.9,2.5),rand(.085,.268));
       }
-      this.shakeAt(a,kill&&strong?5.6:strong?3.8:stone?2.2:1.7);
+      this.shakeAt(a,(kill&&strong?5.6:strong?3.8:stone?2.2:1.7)*(blades.art==='weight'?1.23:blades.art==='speed'?.69:1));
       this.light=max(this.light,kill||strong?.9:.55);
     }else if(Math.random()<.6)this.flash(x,y,z,16,a,blades.edge,.078);
     if(kill){
@@ -103,7 +103,7 @@ export class Effects {
   ghost(p,life) {
     if(this.reduced)return;
     this.push(this.ghosts,{x:p.x,y:p.y,pose:p.pose,weapon:p.weapon,life,max:life,
-        look:p.look,outfit:p.outfit,fabric:p.fabric,
+        look:p.look,style:p.style,parts:p.parts,outfit:p.outfit,fabric:p.fabric,
         dir:p.action?.dir,dash:p.action?.kind==='dash'},10);
   }
   kick(x,y,a,dash,wet){

@@ -1,11 +1,16 @@
+import {switchLabel} from './seal/loot.js';
+import {covered,defend,ROLES} from './encounter.js';
+import {cancelMove} from './duel.js';
 import {Land} from './world.js';
+import {nearbyShrines} from './maple-shrine.js';
 import {Waves} from './waves.js';
+import {massOf,resist,impactTime} from './inertia.js';
 import {poseAt,changePose,cloth} from './rig.js';
 import {advanceDrape} from './drape.js';
 import {Effects} from './effects.js';
 import {Feedback} from './feedback.js';
 import {SWORDS} from './weapons.js';
-import {chooseCut,passBounds} from './technique.js';
+import {chooseCut,passBounds,passAt} from './technique.js';
 import {PI,TAU,STEP,DEPTH,HERO_SCALE,CAMERA_LIFT,wrap,mix,clamp,cos,sin,hypot,angleMix,decay,exp,atan2,dist,toward,segmentT,max,min,abs,ease,blend,rand} from './math.js';
 import {spawn,swarm} from './spirits.js';
 import {healInterval,primed} from './threats.js';
@@ -25,7 +30,7 @@ function nextTime(ac,dt){
   return ac.dur*f;
 }
 export const NEUTRAL=Object.freeze({mx:0,my:0,aim:null,fire:false,click:false,auto:false,evade:null,sword:null});
-function fighter(){
+export function fighter(){
   const p={x:0,y:0,a:.23,vx:0,vy:0,kx:0,ky:0,moveA:0,run:0,phase:0,clock:0,
     action:null,formHistory:[],formIndex:0,lastForm:-10,wait:0,queued:0,evade:null,dodgeBuffer:0,rollCD:0,dashCD:0,
     weapon:SWORDS[0],swap:null,special:0,transition:1,blendTime:.07,
@@ -49,7 +54,7 @@ export class Game{
     this.hurtFlash=0;this.spawnIn=1.2;this.seq=0;this.killsToHeal=0;
     this.stats={killed:0,broken:0,cut:0,strikes:0,hits:0,dashes:0,rolls:0,downs:0,hurt:0,blocked:0};
     if(!quiet){
-      for(const [x,y,k] of [[316,47,0],[415,-96,1],[-404,216,0],[-506,124,0]]) spawn(this,x,y,k,true);
+      spawn(this,315,38,0,true);
     }
   }
   take(index){
@@ -63,8 +68,10 @@ export class Game{
     return true;
   }
   grant(e){
+    // At the level cap loot still applies. Trials override grant.
+    this.travel?.kill(this,e);
     if(this.run.level>=MAX_LEVEL)return;
-    const value=killXP(this.run.level,e.kind);
+    const value=e.xp??killXP(this.run.level,e.kind);
     this.run.earn(value);
     this.lastEarn=this.time;
     // Light trails are purely visual. Save/reload and merging particles
@@ -95,6 +102,11 @@ export class Game{
     this.land.stream(p.x,p.y,cam.halfW,cam.halfH);
     this.land.renew(this);
     this.timers(dt);
+    if(this.travel&&!p.down&&this.started){
+      // Actual engagement only, with a brief grace between blows.
+      if(this.time-this.lastCombat<1.5||this.foes.some(e=>!e.dead&&!e.withdraw&&
+        (e.move||e.state==='wind')&&dist(p,e)<470))this.travel.combat(dt);
+    }
     if(p.down>0)this.rebirth(dt);
     else this.player(dt,input);
     this.land.wildlife(p,dt);
@@ -105,7 +117,12 @@ export class Game{
     const follow=decay(speed>410?14:9,dt);
     const look=p.action?.kind==='attack'?0.6:1;
     const tx=p.x+clamp(p.vx*.099,-38,38)*look+cos(p.a)*9;
-    const ty=p.y-CAMERA_LIFT+clamp(p.vy*.082,-33,33)*look+sin(p.a)*7;
+    let ty=p.y-CAMERA_LIFT+clamp(p.vy*.082,-33,33)*look+sin(p.a)*7;
+    if(this.travel&&!this.fx.reduced){
+      const tree=nearbyShrines(this.land,p.x,p.y)[0];
+      const bias=ease(dist(p,tree),640,225)*ease(p.y-tree.y,-190,120);
+      ty-=bias*min(cam.halfH*.29,157);
+    }
     cam.x=mix(cam.x,tx,follow);cam.y=mix(cam.y,ty,follow);
   }
   heal(amount){
@@ -135,9 +152,13 @@ export class Game{
       let target=null,best=665;
       for(const e of this.foes){
         if(e.dead||e.withdraw)continue;
-        const score=dist(p,e)-e.r+8*(1-cos(toward(p,e)-p.a));
+        const d=dist(p,e)-e.r;
+        const cost=covered(e,toward(p,e))&&p.weapon.art!=='weight'?52:0;
+        const score=d+cost+8*(1-cos(toward(p,e)-p.a))-(p.focus===e&&d<132?29:0)
+          -(d<132&&e.move&&e.state==='wind'?31:0);
         if(score<best){best=score;target=e}
       }
+      p.focus=target;
       if(target)return toward(p,target);
       const nearby=this.land.near(p.x,p.y,168);
       best=173;
@@ -173,7 +194,8 @@ export class Game{
     const rate=this.run.stats.speed/100;
     changePose(p,(cut.dash?.038:cut.turn||cut.brace?.085:cut.low?.057:.067)/w.speed/Math.pow(rate,.86));
     p.a=a;
-    p.action={kind:'attack',cut,t:0,dur:cut.dur/w.speed,rate,elapsed:0,dir:a,entry:a,pass:0,window:passBounds(cut,0),hit:new Set(),
+    // An outfit changed between frames cannot change a blade already in motion.
+    p.action={kind:'attack',cut,sample:this.practice?.group||0,power:this.run.stats.power,crit:this.run.stats.crit,t:0,dur:cut.dur/w.speed,rate,elapsed:0,dir:a,entry:a,pass:0,window:passBounds(cut,0),hit:new Set(),
       confirmed:false,swung:false,prev:null,trail:null};
     p.queued=0;p.special=0;p.wait=0;
     this.stats.strikes++;
@@ -182,12 +204,13 @@ export class Game{
     const p=this.p,ac=p.action;
     if(ac.kind==='attack')p.wait=.31;
     else {p.special=.22;p.specialKind=ac.kind}
-    changePose(p,ac.kind==='roll'?.094:.112);
+    changePose(p,ac.kind==='roll'?.094:ac.kind==='attack'?.112*massOf(p.weapon).carry:.112);
     p.action=null;
   }
   player(dt,input){
     const p=this.p,old=p.action;
-    const moving=!!(input.mx||input.my),fire=input.fire||input.auto;
+    const moving=!!(input.mx||input.my);
+    const fire=input.fire||input.auto&&(!this.ring||this.foes.some(e=>!e.dead&&!e.withdraw&&dist(e,p)-e.r<201));
     const moveDir=moving?atan2(input.my,input.mx):p.a;
     if(input.click)p.queued=old?max(.19,old.dur-old.t+.09):.19;
     if(input.evade){p.evade=input.evade;p.dodgeBuffer=.235}
@@ -204,12 +227,21 @@ export class Game{
     const chain=fire||p.queued>0;
     if(p.action===old&&old){
       const stop=chain?(old.kind==='attack'?old.cut.chain:old.kind==='dash'?.65:.855):1;
-      if(progress>=stop)this.endAction();
+      if(progress>=stop||old.hold){
+        // Extra recovery is an opt-in practice control. An evade above can
+        // always cancel on the normal frame, including during this hold.
+        const heavy=p.weapon.art==='weight'&&old.cut?.drop;
+        const extra=heavy&&old.sample===1&&old.shield ? .06 : heavy&&old.sample===2&&!old.confirmed ? .07 : 0;
+        if(extra&&(old.hold=(old.hold||0)+dt)<extra){old.t=Math.min(old.t,old.dur)}
+        else this.endAction();
+      }
     }
     if(!p.action){
       if(p.swap){
         if(p.swap!==p.weapon){
+          const message=switchLabel(p.weapon,p.swap,this.travel?.gear||this.gear,this.travel?.book.best[5]);
           p.weapon=p.swap;this.travel?.swapped(this);this.sound('swap');
+          this.swapNotice={at:this.time,text:message};
           this.fx.flash(p.x+p.pose.blade.guard[0]*HERO_SCALE,p.y+p.pose.blade.guard[1]*HERO_SCALE,p.pose.blade.guard[2]*HERO_SCALE,45,p.a,p.weapon.edge,.18);
         }
         p.swap=null;
@@ -217,14 +249,15 @@ export class Game{
       if(chain)this.startAttack(this.aim(input),input);
     }
     const ac=p.action;
-    const next=ac?nextTime(ac,dt):0;
+    const next=ac?.hold?ac.t:ac?nextTime(ac,dt):0;
     const t=ac?clamp(ac.t/ac.dur):0,nt=ac?clamp(next/ac.dur):0;
     let forward=0,control=1,normal=true;
     if(ac){
       ac.t=next;
       if(ac.kind==='attack'){
         const cut=ac.cut;
-        if(t<cut.active[0]*.88&&fire){
+        const extraAim=ac.sample===1&&cut.id==='skim'?.06*ac.rate/ac.dur:0;
+        if(t<cut.active[0]*.88+extraAim&&fire){
           // Don't chase a second target behind the hand during a windup.
           // A deliberate reversal will start with the next strike.
           const delta=wrap(this.aim(input)-ac.entry);
@@ -232,7 +265,8 @@ export class Game{
           if(abs(delta)<1.92)ac.dir=angleMix(ac.dir,ac.entry+clamp(delta,-limit,limit),decay(20,dt));
         }
         p.a=ac.dir;
-        const a=cut.dash?.03:cut.brace?.32:cut.thrust?.235:.185,b=cut.thrust?.54:cut.brace?.627:.555;
+        const heft=massOf(p.weapon).load;
+        const a=cut.dash?.03:cut.brace?.346:cut.thrust?.235:.17+heft*.054,b=cut.thrust?.54:cut.brace?.627:.555;
         forward=(ease(nt,a,b)-ease(t,a,b))*cut.advance/dt/Math.pow(ac.rate,.53);
         // Short check-step in place. Avoid sliding across an entire field on hold.
         if(!moving&&!cut.dash){
@@ -315,16 +349,16 @@ export class Game{
     if(count===1&&ac?.kind==='attack')this.sweep(ac,nt);
   }
   sweep(ac,t,offset=0){
-    const p=this.p,blade=p.pose.blade,cut=ac.cut;
+    const p=this.p,blade=p.pose.edge,cut=ac.cut;
     // The smaller hand, hilt and steel share the exact transform used for drawing.
     // The wind carries the stroke to its old footprint, preserving combo reach.
     const at=v=>[p.x+v[0]*HERO_SCALE,p.y+v[1]*HERO_SCALE,v[2]*HERO_SCALE];
     const tip=at(blade.tip),guard=at(blade.guard),from=[p.x,p.y,blade.hand[2]*HERO_SCALE];
     const outer=[p.x+blade.tipWind[0],p.y+blade.tipWind[1],blade.tipWind[2]*HERO_SCALE];
-    if(cut.twin&&!ac.pass&&t>=(cut.twin[0]+cut.twin[1])*.5){
+    if(!ac.pass&&passAt(cut,t)){
       ac.pass=1;ac.window=passBounds(cut,1);
       ac.hit.clear();ac.trail=null;ac.prev=null;ac.confirmed=false;ac.contact=null;
-      ac.bodies=ac.crits=0;ac.best=null;ac.gold=false;
+      ac.bodies=ac.crits=0;ac.best=null;ac.gold=false;ac.stop=ac.extra=ac.peak=0;
       this.sound('swish',p.weapon.speed*.94);
     }
     const [start,end]=ac.window;
@@ -347,7 +381,8 @@ export class Game{
     if(t>=start-.032&&t<end+(cut.twin?.028:.088)){
       if(!ac.trail){
         ac.trail={path:[],age:0,life:(cut.turn?.186:cut.twin?.203:cut.brace?.179:cut.low?.111:cut.thrust?.146:.135)/Math.pow(ac.rate,.65),
-          w:p.weapon,cut,pass:ac.pass,window:ac.window};
+          w:p.weapon,cut,pass:ac.pass,window:ac.window,left:blade===p.pose.offBlade};
+        ac.trail.life*=massOf(p.weapon).carry;
         this.fx.trails.push(ac.trail);
       }
       if(cut.twin&&!ac.trail.notch&&t>(ac.pass?.655:.25)){
@@ -362,7 +397,7 @@ export class Game{
       path.push({...sample,time:ac.trail.age-offset,t});
       if(offset===0 && t>start && t<end && this.fx.particles.length<375 && Math.random()<.62){
         const j=blend(tip,outer,Math.random());
-        this.fx.particle('spark',...j,cos(p.pose.c.sword)*148,sin(p.pose.c.sword)*148,rand(-21,58),46,
+        this.fx.particle('spark',...j,blade.dir[0]*148,blade.dir[1]*148,rand(-21,58),46,
           Math.random()<.5?p.weapon.edge:'#fffcdb',rand(.65,1.65),rand(.098,.2));
       }
     }
@@ -375,10 +410,24 @@ export class Game{
         if(e.dead||ac.hit.has(e)||abs(e.x-p.x)>range+e.r||abs(e.y-p.y)>range+e.r)continue;
         for(let j=1;j<=slices;j++){
           const u=j/slices,ax=mix(prev.from[0],from[0],u),ay=mix(prev.from[1],from[1],u);
+          // A slower retreat may move the root over a foe behind the back.
+          // The round cap at the hilt must never turn that step into a hit.
+          if(cut.counter&&(e.x-ax)*cos(ac.dir)+(e.y-ay)*sin(ac.dir)<0)continue;
           const bx=mix(prev.outer[0],outer[0],u),by=mix(prev.outer[1],outer[1],u);
           const s=segmentT(e.x,e.y,ax,ay,bx,by),tx=mix(ax,bx,s),ty=mix(ay,by,s);
           const tolerance=e.r+(cut.thrust?19:cut.turn?16:11);
           if((e.x-tx)**2+(e.y-ty)**2>tolerance*tolerance)continue;
+          if(cut.drop){
+            // A raised sword has an early footprint on the ground. Wait for
+            // the descending edge to enter this target's vertical silhouette.
+            // Sample both ends at the current sweep slice so haste cannot
+            // turn a high wind-up into a body hit or skip a small target.
+            const guardZ=mix(prev.guard[2],guard[2],u);
+            const edgeZ=mix(prev.outer[2],outer[2],u);
+            const ceiling=e.mat==='shade'?max(46,e.r*(e.elite?2.45:2.81)):
+              e.animal?max(35,e.w*.72):max(20,min(132,e.h||45));
+            if(mix(guardZ,edgeZ,s)>ceiling+4)continue;
+          }
           ac.hit.add(e);
           const a=toward(p,e);
           // A strike is attributed to the nearest point on the target's footprint,
@@ -397,8 +446,10 @@ export class Game{
     const p=this.p,c=ac.cut;
     const strong=!!(c.thrust||c.turn||c.strong),leaf=e.mat==='leaf';
     const growth=this.run.stats;
-    const critical=e.mat==='shade'&&Math.random()*100<growth.crit;
-    const dmg=p.weapon.power*c.damage*growth.power/100*(critical?1.75:1);
+    const critical=e.mat==='shade'&&Math.random()*100<(ac.crit??growth.crit);
+    const blocked=e.mat==='shade'&&defend(this,e,a,c);
+    if(blocked)ac.shield=true;
+    const dmg=p.weapon.power*c.damage*(ac.power??growth.power)/100*(critical?1.75:1)*(blocked?.3:1);
     const stone=e.mat==='rock'||e.mat==='earth',wood=e.mat==='tree';
     e.hp=max(0,e.hp-dmg);e.dead=e.hp<=0;
     e.hitA=a;e.flash=leaf?.074:.109;e.stun=leaf?.015:c.hitstop+.037;
@@ -407,13 +458,22 @@ export class Game{
       e.fall=e.deathTime=e.mat==='tree'?.435:e.mat==='rock'?.309:leaf?.133:.222;
     }
     if(e.mat==='shade'||e.animal){
-      const force=c.kick*(e.elite?.52-.39*e.resolve:1);
+      const mass=massOf(p.weapon);
+      const force=c.kick*(e.elite?.52-.39*e.resolve:1)*(e.animal?1:mass.push)*(blocked?.07:e.mat==='shade'?.74:1);
       if(e.elite&&!e.dead)e.stun*=1-.89*e.resolve;
-      e.kx=cos(a)*force;e.ky=sin(a)*force;
+      // Project the deflection partly along the live edge velocity.
+      const prev=ac.prev?.tip,tip=p.pose.edge.tip;
+      let impulse=a;
+      if(prev&&!c.thrust&&!c.brace&&!e.animal){
+        const vx=p.x+tip[0]*HERO_SCALE-prev[0],vy=p.y+tip[1]*HERO_SCALE-prev[1];
+        impulse+=clamp((-sin(a)*vx+cos(a)*vy)/(hypot(vx,vy)||1),-1,1)*(.16+.145*mass.load);
+        e.hitA=impulse;
+      }
+      e.kx=cos(impulse)*force;e.ky=sin(impulse)*force;
       if(e.animal)e.flee=.81;
       else {
         e.hurt=.12;this.lastCombat=this.time;
-        e.hitAt=this.time;e.crush=(e.elite?.168:.265)*(strong?1.12:1)*(critical?1.24:1);
+        e.hitAt=this.time;e.crush=(e.elite?.168:.265)*(strong?1.12:1)*(critical?1.24:1)*mass.push;
         e.elastic=e.elite?.241:.196;
         e.finish=c.turn?'turn':c.thrust?'pierce':c.lift?'lift':'split';
         if(e.dead){
@@ -422,15 +482,32 @@ export class Game{
             e.kx=cos(a-.91)*force*.82;e.ky=sin(a-.91)*force*.82;
           }
         }
-        if(primed(e))e.stun=e.kx=e.ky=0;
-        if(!e.elite)e.state='chase';
-        if(e.dead||!e.elite)e.move=null;
+        // Wind-ups are commitments. Light taps cannot lock an entire pack
+        // in permanent hit stun. Interrupt once, then let the next tell play.
         if(e.dead){
+          // Death cancels the attack and its pose atomically. A renderer can
+          // observe the corpse on this tick, before the next AI update.
+          e.move=null;e.state='fallen';e.timer=0;
+        }
+        else if(e.move){
+          const canStagger=!e.elite&&!blocked&&e.state==='wind'&&this.time>=(e.poiseUntil||0)
+            &&(e.kind===3?strong:e.kind!==4&&e.timer>e.move.wind*.39);
+          if(canStagger){cancelMove(e,.31);e.poiseUntil=this.time+2.35}
+          else e.stun=e.kx=e.ky=0;
+        }else if(blocked){e.stun=0;e.kx=e.ky=0}
+        else if(!e.elite&&e.state!=='recover')e.state='chase';
+        if(e.dead){
+          if(p.focus===e)p.focus=null;
           this.stats.killed++;this.waves.killed(this,e);
-          this.grant(e);
-          if(++this.killsToHeal>=healInterval(this.run.level,this.age)){
-            this.killsToHeal=0;
-            this.heal(20);
+          if(!e.withdraw){
+            this.grant(e);
+            if(!this.ring){
+              const interval=healInterval(this.run.level,this.age);
+              this.killsToHeal+=Math.min(interval,e.credit??1);
+              if(this.killsToHeal>=interval){
+                this.killsToHeal-=interval;this.heal(20);
+              }
+            }
           }
         }
       }
@@ -442,17 +519,28 @@ export class Game{
     this.changed.add(e);
     this.stats.hits++;
     this.fx.impact(e,p,pt,a,strong,e.dead);
-    if(!leaf&&!ac.confirmed){
-      p.freeze=c.hitstop*(stone?1.28:wood?1.12:e.elite?1.16:1)*(this.fx.reduced?.7:1)/Math.pow(ac.rate,.46);
-      if(ac.rate>1)this.fx.shake/=Math.sqrt(ac.rate);
-      ac.confirmed=true;
-      this.sound(e.mat==='rock'||e.mat==='earth'?'stone':e.mat==='tree'?'wood':e.dead?'shatter':'hit',strong?.88:1);
+    if(!leaf){
+      const pause=min(.101,(e.mat==='shade'?impactTime(p.weapon,c):c.hitstop*massOf(p.weapon).stop)*(stone?1.28:wood?1.12:blocked?1.17:e.elite?1.16:1)*
+        (critical?1.08:1)*(this.fx.reduced?.7:1)/Math.pow(ac.rate||1,.46));
+      // Do not add another freeze for each target. Later contacts may
+      // top up the strongest event of this pass, never sum their pauses.
+      if(!ac.confirmed){
+        ac.stop=pause;p.freeze=pause;
+        if(ac.rate>1)this.fx.shake/=Math.sqrt(ac.rate);
+      }else if(pause>(ac.stop||0)){
+        p.freeze+=pause-(ac.stop||0);ac.stop=pause;
+      }
+      if(!ac.confirmed){ac.confirmed=true;
+      this.sound(e.mat==='rock'||e.mat==='earth'?'stone':e.mat==='tree'?'wood':e.dead?'shatter':'hit',strong?.88:1);}
     }else if(leaf&&!ac.rustle){this.sound('grass');ac.rustle=true}
     if((stone||wood)&&!ac.contact){
-      ac.contact={at:p.clock,amount:(stone?1:.62)*(this.fx.reduced?.48:1),a};
+      resist(p,ac,stone?1:.62,a,this.fx.reduced);
       if(stone||e.dead)this.sound(stone?'clink':'crack',strong?.88:1);
     }
-    if(e.mat==='shade')this.feedback.strike(this,e,pt,a,ac,dmg,critical);
+    if(e.mat==='shade'){
+      resist(p,ac,blocked?1.15:e.elite?.84:e.dead?.31:.53,a,this.fx.reduced);
+      this.feedback.strike(this,e,pt,a,ac,dmg,critical);
+    }
     if(e.dead&&e.elite)this.sound('gong');
   }
   wound(e,multiple=1){
@@ -469,6 +557,7 @@ export class Game{
       }
       return;
     }
+    this.lastInjury=e.cause||e.move?.kind||ROLES[e.kind]||'墨灵';
     const a=toward(e,p);
     p.kx=cos(a)*243;p.ky=sin(a)*243;
     p.recoilA=a;p.recoil=1;p.immune=1.06;p.wound=.215;p.heal=0;
@@ -479,13 +568,13 @@ export class Game{
     this.fx.flash(p.x,p.y,48*HERO_SCALE,61,a,'#ff4230',.15);
     this.hurtFlash=.33;this.sound('hurt');
     if(p.hp<=0){
-      p.down=1.18;p.action=null;p.formHistory.length=0;p.formIndex=0;p.freeze=0;p.vx=p.vy=0;
+      p.down=1.18;p.action=null;p.focus=null;this.swapNotice=null;p.formHistory.length=0;p.formIndex=0;p.freeze=0;p.vx=p.vy=0;
       this.stats.downs++;
       this.run=new Journey();this.age=0;this.killsToHeal=0;this.seq=0;this.lights=[];
       this.deathNotice=3.2;this.feedback.focus=null;
       p.maxHP=100;p.queued=p.special=p.wait=p.dodgeBuffer=0;p.swap=null;
-      if(this.travel?.fitted)this.travel.refresh(this);
-      this.foes.length=0;this.spawnIn=.35;this.waves.reset();
+      if(this.travel?.fitted)this.travel.equip(this,this.travel.gear);
+      this.foes.length=0;this.spawnIn=.35;this.supportHint=null;this.waves.reset();
       for(let i=0;i<48;i++){
         const a=rand(0,TAU),v=rand(64,242);
         this.fx.particle(i%2?'leaf':'ink',p.x,p.y,36,v*cos(a),v*sin(a),rand(88,290),609,

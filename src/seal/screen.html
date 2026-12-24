@@ -4,15 +4,19 @@
 <title>画中行 · 丹枫谷守印</title><style>/*STYLE*/</style></head>
 <body>
 <main id="page" data-scene="home">
-  <div class="world"></div><div id="wind" aria-hidden="true"></div>
+  <div class="world"><canvas id="passage" aria-label="丹枫谷 · 古枫启印"></canvas></div>
+  <section id="crossing" hidden>
+    <div class="verse"><small id="entryRank"></small><strong>丹枫谷</strong><span>一叶惊秋，枫印初开</span></div>
+    <button id="skip" type="button">跳过 <kbd>空格</kbd></button>
+  </section>
   <section id="gate" aria-label="丹枫谷入口">
     <div class="north">
       <div class="name"><div class="series">画 中 行 <i></i> 秘 境 壹</div><h1>丹枫谷<small class="seal">守印</small></h1></div>
-      <nav><button data-show="loot">掉落簿</button><i></i><button data-show="bag">行囊 <span id="bagCount">0 / 6</span></button><i></i><button id="viewArt">赏景</button></nav>
+      <nav><button data-show="loot">掉落簿</button><i></i><button data-show="bag">行囊 <span id="bagCount">0 件</span></button><i></i><button id="viewArt">赏景</button></nav>
     </div>
     <button id="stone" title="进入守印" aria-label="从石碑进入守印"><b></b><span>枫印</span></button>
     <div class="south"><div class="prelude">
-      <div class="purpose"><strong>守印三十秒，斩山魈</strong><span id="tierNote"></span></div>
+      <div class="purpose"><strong>破阵，斩山魈</strong><span id="tierNote"></span></div>
       <div id="difficulties" class="ranks" aria-label="选择守印难度"></div>
     </div>
     <div class="launch">
@@ -31,12 +35,12 @@
     </div>
     <div class="footband">
       <div class="life"><span id="sword"></span><b id="hp"></b><div><i id="blood"></i></div></div>
-      <div class="guide" id="guide">WASD 移动　左键 挥剑　空格 翻滚　Shift 冲刺　1–3 换剑</div>
+      <div class="guide" id="guide">WASD 移动　左键 挥剑　空格 翻滚　Shift 冲刺　1–3 切换武器</div>
       <button id="auto">自动挥剑 <kbd>E</kbd></button>
     </div>
     <div id="bossLife" hidden><span>朱枫山魈</span><div><i></i></div></div>
     <div class="ann" id="announce" role="status"></div>
-    <div id="touchpad"><div id="stick"><i></i></div><button data-dodge="roll">滚</button><button data-dodge="dash">冲</button></div>
+    <div id="touchpad"><div id="stick"><i></i></div><button id="cycle" aria-label="切换武器">换</button><button data-dodge="roll">滚</button><button data-dodge="dash">冲</button></div>
   </section>
   <section id="pages" hidden>
     <article class="paper">

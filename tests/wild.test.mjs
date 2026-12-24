@@ -163,13 +163,16 @@ test('six pursuit formations and territorial packs arrive out of sight, with per
   for(const type of ['scatter','squad','rush','guard','tide','surround','camp']){
     g.foes=[];
     const n=w.group(g,spawn,alea('group',type),area(g.land,0,0),type,7,718,75);
-    assert.ok(n>=3,type);
+    assert.ok(n>=3&&n<=g.difficulty.cap,type);
     assert.ok(g.foes.every(e=>Math.abs(e.x-g.cam.x)>=g.cam.halfW+55||Math.abs(e.y-g.cam.y)>=g.cam.halfH+119));
     assert.ok(g.foes.every(e=>e.formation===type&&e.state==='born'));
     if(type==='guard')assert.ok(g.foes[0].elite);
   }
   w.killed(g,g.foes[0]);assert.ok(w.rest.size===1);
   w.visited.set('-1,0',111);
+  // End the pack before asking the director to enter rest. A live fight
+  // now deliberately extends phase three instead of despawning its leader.
+  g.foes=[];w.engaged=false;g.spawnIn=120;
   for(let i=0;i<phases.length;i++){
     w.left=0;w.update(g,STEP,spawn);
     assert.equal(w.phase,i);assert.ok(w.left>=phases[i][1]&&w.left<=phases[i][2]);

@@ -30,15 +30,16 @@ for(const c of FORMS){
    for(let n=0;p.action&&n<110;n++){
      g.tick(STEP,NEUTRAL);
      const t=ac.t/ac.dur,q=p.pose;
-     const [x,e,y]=q.right;
+     const edge=q.edge||q.blade,leading=edge===q.offBlade?q.left:q.right;
+     const [x,e,y]=leading;
      const l1=distance(x,e),l2=distance(e,y),l=distance(x,y);
      const elbow=Math.acos(clamp((l1*l1+l2*l2-l*l)/(2*l1*l2),-1,1))*180/PI;
      const [start,end]=passBounds(c,ac.pass);
      if(t<start&&ac.pass===0)gather.push(elbow);
      if(t<start||t>end)continue;
-     const [u,v]=q.blade.tipWind;
+     const [u,v]=edge.tipWind;
      const yaw=Math.abs(Math.atan2(v*cos(a)-u*sin(a),u*cos(a)+v*sin(a)));
-     const left=distance(proj(q.left[2]),proj(y)),f=distance(proj(x),proj(y));
+     const left=distance(proj(q.left[2]),proj(q.right[2])),f=distance(proj(x),proj(y));
      strike.push(elbow);span.push(left);ratio.push(l/(l1+l2));
      projected.push(f);extension.push(l);
      if(yaw<.36){lifts.push(elbow);screen.push(f)}

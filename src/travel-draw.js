@@ -2,10 +2,16 @@
 // Reduce the brushwork at battle scale. The inventory icons never enter here.
 import {PI,DEPTH,HEIGHT,mix,clamp,sin,cos,proj,blend,atan2,hypot,add,offset} from './math.js';
 import {line,oval,poly,spear} from './paint.js';
+import {mapleLeaf,mantle} from './attire-ink.js';
 import {dressAxes} from './drape.js';
 
 const ink='#172622',shade='#233833',dark='#344940',flax='#fff3d1',cloth='#f4e9c8',
   grey='#c1b99c',deep='#938a73',edge='#fff9de',red='#c63314';
+const palettes=[
+  {shade,grey,flax,cloth,deep,edge,red},
+  {shade:'#294837',grey:'#c0b495',flax:'#fbefd2',cloth:'#f3e5c2',deep:'#b48952',edge:'#fff2c3',red:'#aa4920'},
+  {shade:'#372822',grey:'#693622',flax:'#b35e3e',cloth:'#a25035',deep:'#582b1b',edge:'#ffc07a',red:'#f26125'}
+];
 const between=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t)];
 const shift=(a,b,s)=>[a[0]+b[0]*s,a[1]+b[1]*s];
 const place=(p,o,f,s,h)=>[
@@ -34,7 +40,8 @@ function band(c,a,b,t,width,col,size,skew=0){
   const n=axis(a,b),from=between(a,b,t-skew),to=between(a,b,t+skew);
   line(c,[shift(from,n,-width),shift(to,n,width)],col,size);
 }
-function boots(c,leg,close,ghost){
+function boots(c,leg,close,ghost,style=0){
+  const {shade,grey,flax,cloth,deep,edge,red}=palettes[style];
   const [,k,a,t]=leg.map(proj);
   const b=between(k,a,.31),toe=between(a,t,1.21),r=close?4.7:4.3;
   if(ghost){line(c,[b,a,toe],ghost,7);return}
@@ -43,6 +50,11 @@ function boots(c,leg,close,ghost){
   const n=axis(a,toe),up=n[1]>0?-1:1;
   line(c,[shift(a,n,-up*2.24),shift(toe,n,-up*1.46)],'#cbad76',1.18);
   const b2=between(b,a,.78);
+  if(style===2){
+    taper(c,b,b2,r-.25,3.4,'#382923',ink,1);
+    band(c,b,b2,.29,4,'#fa5a2a',1.8,.18);band(c,b,b2,.61,3.6,'#ff672a',1.64,-.2);
+    band(c,b,b2,.05,3.96,'#ffca80',1.23);return;
+  }
   taper(c,b,b2,r-.25,3.4,close?cloth:grey,ink,1);
   band(c,b,b2,.33,3.66,deep,1.18,.11);band(c,b,b2,.57,3.37,shade,1.74,-.23);
   band(c,b,b2,.74,3.27,edge,1,-.12);
@@ -59,16 +71,25 @@ function pants(c,leg,close,hasBoot,ghost){
   band(c,knee,foot,.08,3.44,'#586459',1.3,-.07);
   if(!hasBoot)line(c,[foot,toe],ink,6.1);
 }
-function cuff(c,arm,nearSide,hasCoat,ghost){
+function cuff(c,arm,nearSide,hasCoat,ghost,style=0){
+  const {shade,grey,flax,cloth,deep,edge,red}=palettes[style];
   const [,e,h]=arm.map(proj),start=between(e,h,hasCoat?.52:.24),end=between(e,h,.92);
   if(ghost){line(c,[start,h],ghost,7.5);return}
+  if(style){
+    taper(c,start,end,4.74,3.55,style===2?'#473632':'#335c52',ink,1.4);
+    for(const t of [.12,.83])band(c,start,end,t,3.68,'#ffcc87',1.6,-.04);
+    if(style===1)band(c,start,end,.49,3.79,'#90ada0',1.42,.19);
+    else oval(c,...between(start,end,.44),1.4,1.46,'#ffcf86');
+    return;
+  }
   taper(c,start,end,4.74,3.55,nearSide?cloth:grey,ink,1.54);
   band(c,start,end,.18,3.8,shade,1.85,-.14);
   band(c,start,end,.47,3.62,deep,1,.14);
   band(c,start,end,.81,3.12,ink,1.65,-.07);
   oval(c,...between(start,end,.42),1.38,1.32,red);
 }
-function sleeve(c,chain,nearSide,pull,braced,ghost){
+function sleeve(c,chain,nearSide,pull,braced,ghost,style=0){
+  const {shade,grey,flax,cloth,deep,edge,red}=palettes[style];
   const [s,e,h]=chain.map(proj);
   const elbow=chain[1],wrist=chain[2],shoulder=chain[0];
   const spread=hypot(wrist[0]-shoulder[0],wrist[1]-shoulder[1],wrist[2]-shoulder[2]);
@@ -78,7 +99,7 @@ function sleeve(c,chain,nearSide,pull,braced,ghost){
   const open=proj(pull);
   const drop=shift(e,open,.55),gather=shift(end,open,.42);
   if(ghost){line(c,[s,drop,gather],ghost,11.4);line(c,[end,h],ghost,5.8);return}
-  const light=nearSide?flax:'#e1d7b7',shadow=nearSide?grey:'#a0977e';
+  const light=nearSide?flax:style===2?'#87442f':'#e1d7b7',shadow=nearSide?grey:style===2?'#522e25':'#a0977e';
   line(c,[e,h],ink,6.42);
   const w=6.28+bend*.92;
   oval(c,...drop,w+.79,w+.84,ink);
@@ -104,16 +125,18 @@ function sleeve(c,chain,nearSide,pull,braced,ghost){
 }
 function arm(c,p,chain,close,ghost,limb){
   const outfit=p.outfit;
-  if(outfit.body)sleeve(c,chain,close,p.fabric.cuffs[chain===p.pose.right?1:0],!!outfit.arms,ghost);
+  if(outfit.body)sleeve(c,chain,close,p.fabric.cuffs[chain===p.pose.right?1:0],!!outfit.arms,ghost,p.style);
   else limb(c,chain,close?7.4:7,close,ghost,false);
-  if(outfit.arms)cuff(c,chain,close,!!outfit.body,ghost);
+  if(!ghost&&outfit.body&&p.style&&chain===p.pose.left)
+    mantle(c,p.style,proj(chain[0]),proj(chain[1]),false,p.fabric.cuffs[0][0]*.46);
+  if(outfit.arms)cuff(c,chain,close,!!outfit.body,ghost,p.parts?.[2]??p.style);
   if(!ghost)oval(c,...proj(chain[2]),3.92,4.1,ink);
 }
 function leg(c,p,chain,close,ghost,limb){
   const outfit=p.outfit;
-  if(outfit.body)pants(c,chain,close,!!outfit.feet,ghost);
+  if(outfit.body&&!p.style)pants(c,chain,close,!!outfit.feet,ghost);
   else limb(c,chain,close?8.8:8.5,close,ghost,true,!!outfit.feet);
-  if(outfit.feet)boots(c,chain,close,ghost);
+  if(outfit.feet)boots(c,chain,close,ghost,p.parts?.[3]??p.style);
 }
 // A flared envelope around the hips and knees. At any yaw the forward half
 // of the elliptical waist faces the camera. Evaluate the two silhouettes
@@ -148,7 +171,8 @@ export function skirtPoints(q,fabric){
   const seam=.77,show=Math.max(0,cos(angle-seam));
   return {lo,hi,left,ml,mid,mr,right,rear,show,front:waist(seam),split:rim(seam+.16)};
 }
-function skirt(c,q,fabric,ghost){
+function skirt(c,q,fabric,ghost,style=0){
+  const {shade,grey,flax,cloth,deep,edge,red}=palettes[style];
   const {lo,hi,left,ml,mid,mr,right,rear,show,front,split}=skirtPoints(q,fabric);
   // Inner surface first, so a forward roll shows the lining, never a hole.
   c.beginPath();c.moveTo(...lo);c.lineTo(...left);c.quadraticCurveTo(...rear,...right);
@@ -165,14 +189,15 @@ function skirt(c,q,fabric,ghost){
   const base=between(lo,hi,.64);
   poly(c,[hi,right,mr,between(base,mid,.21),between(hi,right,.54)],grey);
   const fold=between(lo,hi,.22);
-  poly(c,[lo,fold,between(left,ml,.36),left],'#bdb69c');
+  poly(c,[lo,fold,between(left,ml,.36),left],style===2?'#75402a':'#bdb69c');
   spear(c,...fold,...ml,1.8,edge);
   spear(c,...between(lo,hi,.6),...between(mr,mid,.5),1.3,'#bdb096');
   const raised=p=>between(p,base,.125);
   c.beginPath();c.moveTo(...raised(left));
   c.bezierCurveTo(...raised(ml),...raised(p1),...raised(mid));
   c.bezierCurveTo(...raised(p2),...raised(mr),...raised(right));
-  c.lineWidth=.87;c.strokeStyle='#89866da6';c.stroke();
+  c.lineWidth=style?1.55:.87;c.strokeStyle=style===2?'#f4ae5c':style===1?'#354e39':'#89866da6';c.stroke();
+  if(style===2)mapleLeaf(c,...between(base,mr,.69),3.8,-.35);
   if(show>.01){
     c.globalAlpha*=clamp(show*3.2);
     const bend=between(between(front,split,.46),mid,.19);
@@ -181,7 +206,8 @@ function skirt(c,q,fabric,ghost){
   }
   c.restore();
 }
-function jacket(c,q,ghost){
+function jacket(c,q,ghost,style=0){
+  const {shade,grey,flax,cloth,deep,edge,red}=palettes[style];
   const s=proj(q.neck),h=proj(q.hip),waist=between(h,s,.13);
   const n=axis(s,waist),r=10.7,low=7.45;
   const a=shift(s,n,-r),b=shift(s,n,r),d=shift(waist,n,low),e=shift(waist,n,-low);
@@ -206,7 +232,8 @@ function jacket(c,q,ghost){
   }
   c.restore();
 }
-function sash(c,q,frame,outfit,ghost){
+function sash(c,q,frame,outfit,ghost,style=0){
+  const {shade,grey,flax,cloth,deep,edge,red}=palettes[style];
   const o=dressAxes(q.c,q.c.hip),h=blend(q.hip,q.neck,.13),touch=q.c.crouch;
   const knot=place(h,o,5,6.9,0),jade=place(h,o,5,-6.5,0);
   const centre=proj(h),across=axis(proj(q.neck),centre);
@@ -232,6 +259,9 @@ function sash(c,q,frame,outfit,ghost){
   if(!ghost&&outfit.charm&&near(jade)>near(h)-1.5){
     const ring=proj(add(place(jade,o,2,-1.2,-9+touch*5),frame.jade));
     const end=proj(add(place(jade,o,1,-1.8,-17.8+touch*9),frame.tassel));
+    if(style===2){
+      line(c,[j,ring,end],'#d73f1c',2.64);mapleLeaf(c,...ring,4.42,.12);return;
+    }
     line(c,[j,ring],red,1.6);line(c,[ring,end],'#134c44',2.24);
     oval(c,...ring,3.55,3.44,ink);oval(c,...ring,2.76,2.72,'#def3ce');oval(c,...ring,1.18,1.14,'#46665d');
   }
@@ -243,13 +273,13 @@ export function travelBody(c,p,ghost,limb){
   arm(c,p,first,false,ghost,limb);
   leg(c,p,rNear?q.L:q.R,false,ghost,limb);leg(c,p,rNear?q.R:q.L,true,ghost,limb);
   if(o.body){
-    skirt(c,q,p.fabric,ghost);jacket(c,q,ghost);
+    skirt(c,q,p.fabric,ghost,p.style);jacket(c,q,ghost,p.style);
     line(c,[proj(q.neck),proj(q.head)],ghost||ink,8.6);
   }else{
     line(c,[proj(q.hip),proj(q.neck),proj(q.head)],ghost||ink,10.35);
     if(!ghost)band(c,proj(q.hip),proj(q.neck),.16,5.64,red,2.9);
   }
-  if(o.body||o.charm)sash(c,q,p.fabric,o,ghost);
+  if(o.body||o.charm)sash(c,q,p.fabric,o,ghost,p.parts?.[4]??p.style);
   arm(c,p,last,true,ghost,limb);
 }
 
@@ -266,12 +296,13 @@ function hatFrame(q){
 }
 export function hatUnder(q){return hatFrame(q).facing<0}
 export function fieldHat(c,p,ghost){
+  const style=p.parts?.[0]??p.style;
   const q=p.pose,{centre,r,facing,angle,height}=hatFrame(q);
   const ry=clamp(Math.abs(facing)*r,.91,r);
   c.save();c.translate(...centre);c.rotate(angle);
   if(ghost){oval(c,0,0,r,ry,ghost);poly(c,[[-r,0],[0,-height],[r,0]],ghost);c.restore();return}
   const z=Math.max(ry*.88,height);
-  const col='#d7b77b';
+  const col=style===2?'#614633':style===1?'#e8c589':'#d7b77b';
   oval(c,0,.8,r+1.3,ry+1.06,ink);
   oval(c,0,0,r,ry,facing>=0?'#b38947':'#5d4c30');
   if(facing>=0||height>ry){
@@ -284,7 +315,7 @@ export function fieldHat(c,p,ghost){
     }
     const top=-height*.78;
     c.beginPath();c.moveTo(0,top);c.lineTo(-r,.12);c.ellipse(0,0,r,ry,0,PI,2.15,true);
-    finish(c,'#ad894e',null);
+    finish(c,style===2?'#483227':'#ad894e',null);
     poly(c,[[0,top],[r*.49,ry*.71],[r*.33,ry*.85]],'#f5db995f');
     const f=Math.max(0,clamp((ry-height*.72)/6));
     for(let i=0;i<7;i++){
@@ -294,9 +325,16 @@ export function fieldHat(c,p,ghost){
       if(f>.16)line(c,[[0,top],[x*.95,-y*.9]],'#976934',f);
     }
     c.beginPath();c.ellipse(0,.3,r-.8,Math.max(.6,ry-.74),.01,.25,2.67);
-    c.strokeStyle='#fbe49f';c.lineWidth=1.34;c.stroke();
+    c.strokeStyle=style===1?'#274233':style===2?'#dfab68':'#fbe49f';c.lineWidth=style?2.11:1.34;c.stroke();
     c.beginPath();c.ellipse(0,top*.28,r*.67,ry*.65,0,.08,2.98);
     c.strokeStyle='#8f6c39';c.lineWidth=.94;c.stroke();
+    if(style===2){
+      for(const i of [-1,1])line(c,[[0,top],[r*.42*i,ry*.86]],'#ef4e26',1.53);
+    }else if(style===1){
+      const swing=1.3*sin((p.clock||0)*3);
+      line(c,[[0,top],[-r+2,1],[-r-4,4],[-r-7+swing,12]],'#69512c',1.43);
+      oval(c,-r+2,1,2.1,2.07,'#ecb653');
+    }
     oval(c,0,top,2.73,1.89,'#624622');
     oval(c,-.32,top-.8,1.98,1.27,'#ffe198');
   }

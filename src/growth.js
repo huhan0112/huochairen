@@ -3,11 +3,7 @@
 export const MAX_LEVEL=100;
 // Fewer reinforcements and real exploration breaks. Existing archives keep
 // their exact XP and thresholds. Only damage-confirmed kills give points.
-export const XP=[2,7,29];
-const encounterXP=[3,8,32],veteranXP=[3,9,36];
-export function killXP(level,kind){
-  return (level<10?XP:level<30?encounterXP:veteranXP)[kind];
-}
+export {killXP} from './encounter.js';
 export const RANKS=[
   {name:'普通',mult:1,hue:'#edf1dc'},
   {name:'稀有',mult:1.5,hue:'#88dcff'},
@@ -71,8 +67,7 @@ export function apply(stats,[k,r]){
   return a;
 }
 export const fmt=n=>String(Math.round(n*100)/100);
-export function preview(stats,card){
-  const next=apply(stats,card);
+export function preview(stats,card,next=apply(stats,card)){
   const gift=GIFTS[card[0]],id=gift.id;
   const diff=next[id]-stats[id],extra=next.power-stats.power;
   const pct=id==='speed'||id==='crit'?'%':'';
@@ -117,9 +112,7 @@ export class Journey {
 export function pressure(age,level){
   const l=(level-1)/99;
   const q=.91*l+.09*Math.min(1,age/7200);
-  const bands=[[19,44,.02],[22,51,.04],[26,59,.06],[30,71,.08],[34,87,.1],[39,101,.12],[44,117,.15]];
-  const band=bands[level<10?0:level<20?1:level<30?2:level<40?3:level<60?4:level<80?5:6];
+  const band=level<10?[1,3,.02]:level<30?[2,4,.06]:level<60?[3,5,.10]:[3,6,.16];
   return {hp:[1+1.1*q,1+4.25*q,1+11*q],damage:1+1.55*q,resolve:q,
-    big:1/band[2],density:band[1]-83,floor:band[0],cap:band[1],tempo:1+.52*q};
+    big:1/band[2],density:band[0],floor:band[0],cap:band[1],tempo:1+.52*q};
 }
-

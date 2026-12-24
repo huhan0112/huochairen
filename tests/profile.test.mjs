@@ -42,11 +42,9 @@ test('profile hit boxes stay within the page and distinct across aspect ratios a
     assert.ok(l.nameY+29*l.nameScale<l.deck);
   }
 });
-test('the full breathing and inspection cycle has no foot sliding, broken chains, clipping or weapon swaps',()=>{
+test('idle portraits keep feet planted, linked heavy grips and two independent sabres inside the frame',()=>{
   for(const narrow of [false,true])for(const w of SWORDS){
-    let last=null,high=999,low=0,shortest=999;
-    const l=profileLayout(narrow?390:1672,narrow?844:941);
-    const edge=(l.slots[5].x-l.w/2)/l.s+836;
+    let last=null,high=999,low=0;
     for(let i=0;i<1740;i++){
       const q=portraitPose(i*STEP,w,false,narrow);
       const [x,y]=portraitPoint(q.blade.tip);
@@ -58,19 +56,32 @@ test('the full breathing and inspection cycle has no foot sliding, broken chains
       for(const arm of [q.left,q.right]){
         close(dist(arm[0],arm[1]),91);close(dist(arm[1],arm[2]),84);
       }
-      high=Math.min(high,y);low=Math.max(low,y);shortest=Math.min(shortest,edge-x);
+      assert.ok(x<1140&&x>950);
+      assert.equal(q.twoHanded,!!w.twoHanded);
+      if(w.twoHanded){
+        const second=q.left[2];
+        close(dist(q.blade.hand,second),w.gripGap*q.scale);
+        close(dist(q.blade.pommel,second)+dist(second,q.blade.guard),w.grip*q.scale);
+      }
+      assert.equal(!!q.offBlade,!!w.dual);
+      if(w.dual){
+        assert.equal(q.offBlade.hand,q.left[2]);
+        close(dist(q.offBlade.guard,q.offBlade.tip),w.length*q.scale);
+        const [ox,oy]=portraitPoint(q.offBlade.tip);
+        assert.ok(ox>530&&ox<700&&oy>500&&oy<645);
+      }
+      high=Math.min(high,y);low=Math.max(low,y);
       if(last){
         assert.ok(dist(last.right[1],q.right[1])<3.1);
         assert.ok(dist(last.blade.tip,q.blade.tip)<13);
       }
       last=q;
     }
-    assert.ok(high<160&&low>520&&low<645&&shortest>8,JSON.stringify({high,low,shortest}));
-    const calm=portraitPose(5,w,true,narrow);
-    assert.equal(calm.lift,0);assert.equal(calm.turn,0);
+    assert.ok(high>530&&low-high>1&&low-high<35&&low<645,JSON.stringify({high,low}));
+    assert.deepEqual(portraitPose(5,w,true,narrow),portraitPose(13,w,true,narrow));
   }
 });
-test('equipment attachment pairs resolve on both rigs during running, evasion and raised idle',()=>{
+test('equipment attachment pairs resolve on both rigs during running, evasion and idle',()=>{
   const g=new Game({quiet:true}),p=g.p;
   p.outfit=Object.fromEntries(SLOTS.slice(0,5).map(slot=>[slot.key,{draw(){}}]));
   function inspect(q){

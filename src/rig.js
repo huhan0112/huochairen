@@ -1,6 +1,8 @@
 import {PI, TAU, RAD, add, sub, mul, unit, offset, blend, local, lift, v3, aim3, mix, clamp, norm, smooth, ease, sin, cos, abs, keyframe, twoBone, frac, angleMix, decay, hypot, wrap} from './math.js';
 
+import {swingFrame,resistance} from './inertia.js';
 import {mountSword} from './outfit.js';
+import {leftCut} from './technique.js';
 import {UPPER,FORE,ARM,release} from './release.js';
 // Coordinates in this file are relative to the player's ground position.
 // All positions used for rendering and damage come from this same rig.
@@ -55,7 +57,7 @@ function controls(p) {
   if(ac) {
     const t=clamp(ac.t/ac.dur), a=ac.dir;
     if(ac.kind==='attack'){
-      const k=keyframe(ac.cut.keys,t);
+      const k=swingFrame(p,ac,t);
       c.hip=a+k[0]*RAD;
       c.chest=a+k[1]*RAD;
       const spin=ac.cut.turn?k[0]*RAD:0;
@@ -71,15 +73,7 @@ function controls(p) {
       c.feet=a+spin+(ac.cut.turn?0:k[0]*RAD*.29);
       c.stance=1-r*.75;
       release(c,ac.cut,t,a);
-      if(ac.contact){
-        const hit=ac.contact,u=clamp((p.clock-hit.at)*Math.sqrt(ac.rate)/.105);
-        const resistance=sin(u*PI*1.35)*ease(u,1,.23)*hit.amount;
-        // Yield at the shoulder and elbow. The grip and tip are still
-        // solved together, including all haste substeps.
-        c.reach-=4.8*resistance;c.pitch+=.119*resistance;
-        c.handZ+=2.1*resistance;c.drop+=1.45*resistance;
-        c.leanX-=cos(hit.a)*2.7*resistance;c.leanY-=sin(hit.a)*2.7*resistance;
-      }
+      if(ac.contact)resistance(c,ac,p);
     } else if(ac.kind==='dash'){
       const q=1-ease(t,.62,1);
       c.hip=a-.45*q;c.chest=a+.25*q;c.feet=c.face=a;
@@ -110,11 +104,31 @@ function controls(p) {
       c.handZ=mix(c.handZ,-16,ready);c.reach=mix(c.reach,25,ready);
       c.off=mix(c.off,-16,ready);c.pitch=mix(c.pitch,.24,ready);
       c.runArm*=1-ready;
+      if(p.weapon.art==='weight'){
+        c.handZ-=ready*4;c.pitch-=ready*.31;c.drop+=ready*3.55;
+        c.chest-=ready*.13;c.arm+=ready*.28;c.stance+=ready*.58;
+      }else if(p.weapon.art==='speed'){
+        c.pitch+=ready*.16;c.sword-=ready*.25;c.arm-=ready*.15;
+      }
     }
   }
   // The grip stays at the same fraction of the arm through idle, gait
   // and evades. Attacks already use the angles from their release curve.
   if(ac?.kind!=='attack'){
+    if(p.weapon.twoHanded){
+      // Carry the weight in front of the hips. During an evade keep the
+      // hilt in reach and the long edge close to the axis of the roll.
+      const a=ac?.dir??f;
+      c.arm=a+(ac?.kind==='roll'?.24:.36-.15*r);
+      c.reach=ac?19:24+2.8*r+1.2*stride*r;
+      c.handZ=ac?-13:-15+5*r+.85*breath+1.1*r*running;
+      c.sword=a+(ac?1.41:.53+.48*r+.24*c.guard);
+      c.pitch=ac?.kind==='roll'?.035:ac?.kind==='dash'?.6:
+        -.26+breath*.023+.69*r+.15*c.guard+.04*r*stride;
+      c.drop+=2.6;c.stance+=.25;
+    }else if(p.weapon.dual&&!ac){
+      c.sword+=.43*(1-r);c.pitch-=.21*(1-r);
+    }
     c.reach*=ARM/38.5;c.handZ*=ARM/38.5;
   }
   if(c.guard>0){
@@ -140,13 +154,16 @@ function controls(p) {
   const q=blendControls(p,c,u);
   if(ac?.kind==='roll'){q.roll=c.roll;q.grip=0}
   else q.roll=0;
+  if(p.weapon.twoHanded)q.grip=1;
+  if(p.weapon.dual)q.grip=0;
   return q;
 }
 // The planted portion of each stride moves at minus the measured body speed.
 // During recovery, lift the heel early and arc it under the hip into toe-off.
 function foot(p,c,sign) {
   const t=frac(p.phase+(sign<0?.5:0)), r=p.run;
-  const contact=.32, step=144*contact;
+  const brace=p.action?.kind==='attack'&&p.weapon.art==='flow'&&abs(c.side)>.57;
+  const contact=brace?.38:.32,step=144*contact;
   const f=norm(t,contact,1);
   const [along,height]=t<contact?[step*(.5-t/contact),0]:
     keyframe([[0,-step/2,0],[.17,-33,13],[.37,-24,25],[.63,5,18],[.85,27,10],[1,step/2,0]],f);
@@ -172,7 +189,9 @@ function foot(p,c,sign) {
     const turn=ac.cut.turn,weight=standing*ease(u,0,.12)*ease(u,.8,1);
     const lift=turn?sin(PI*clamp((u-(lead?.12:.43))/.39)):
       sin(PI*clamp((u-(lead?.045:.52))/(lead?.32:.31)));
-    const reach=lead?6+clamp(ac.cut.advance/9,0,7)+5.4*c.open:-(2+clamp(ac.travel||0,0,10));
+    const heavy=p.weapon.art==='weight'&&ac.cut.drop;
+    const reach=lead?6+clamp(ac.cut.advance/9,0,7)+5.4*c.open:-(2+clamp(ac.travel||0,0,heavy?16:10));
+    if(heavy&&!lead)pos[2]+=standing*ease(u,.26,.45)*ease(u,.7,.54)*4.8;
     pos[2]+=weight*lift*(turn?13:lead?6:5);
     const bias=turn?0:standing*push*reach;
     pos[0]+=cos(a)*bias;pos[1]+=sin(a)*bias;
@@ -200,9 +219,11 @@ function leg(p,c,hip,sign,target) {
   leg.push(add(leg[2],local(kneeA+sign*.12,6.5+flat*2,sign*1.6,-2-flat*.3)));
   return leg;
 }
-function arm(c,neck,sign) {
-  const shoulder=add(neck,local(c.chest,0,sign*(6.4+1.1*c.open),-1.8));
-  if(sign>0){
+function arm(c,neck,sign,braced) {
+  // On a long grip both shoulders follow the chest instead of protracting
+  // the sword-side shoulder alone. The trailing wrist can then stay seated.
+  const shoulder=add(neck,local(c.chest,0,sign*(braced?6:6.4+1.1*c.open),-1.8));
+  if(sign>0&&!braced){
     shoulder[0]+=cos(c.arm)*c.open*3.4;
     shoulder[1]+=sin(c.arm)*c.open*3.4;
     shoulder[2]+=c.open*1.05;
@@ -231,6 +252,41 @@ function arm(c,neck,sign) {
     if(c.crouch)target=blend(target,add(shoulder,local(c.chest,6,-6,-24)),c.crouch);
   }
   return twoBone(shoulder,target,pole,UPPER,FORE);
+}
+// The sabres have independent grips. Bring the guarding forearm in towards
+// the ribs while the other sweeps through. The first diagonal of 双飞 comes
+// from the left shoulder, the second from the right. Blend the arms on
+// different schedules so the blades never teleport at a change of pass.
+function pairPose(p,pose){
+  const c=pose.c,ac=p.action,cut=ac?.cut,t=cut?clamp(ac.t/ac.dur):0;
+  const cross=cut?.twin,reverse=cut?.id==='return';
+  const driving=cross||reverse;
+  const enter=driving?ease(t,0,.135):0;
+  // An evade can cancel a slash on any legal frame. Carry the last wrist
+  // weights through that blend instead of popping directly back to guard.
+  const start=ease(p.transition,0,p.blendTime);
+  const lead=c.pairLead=mix(p.from?.pairLead||0,enter*(cross?ease(t,.645,.411):ease(t,.94,.68)),start);
+  const cover=c.pairCover=mix(p.from?.pairCover||0,enter*(cross?ease(t,.498,.30):ease(t,.95,.68)),start);
+  const gait=sin(p.phase*TAU),run=c.runArm;
+  const lateral=c.chest-.18*run;
+  const guardYaw=lateral-1.08-.8*run-.14*gait*run-.28*c.crouch;
+  const guardPitch=-.245+.052*sin(p.clock*3.35)-.09*run+.17*c.crouch;
+  const shoulder=add(pose.left[0],local(c.arm,3.4*c.open*lead,0,1.05*c.open*lead));
+  const hold=local(lateral,13-21*run+3.5*run*gait,-14-5*run,-21+4*run*gait+6*c.crouch);
+  const strike=local(c.arm,c.reach,0,c.handZ);
+  const target=add(shoulder,blend(hold,strike,lead));
+  const pole=local(lateral,-1,-1.34,-1.26);
+  pose.left=twoBone(shoulder,target,pole,UPPER,FORE);
+  if(cover>0){
+    const right=pose.right;
+    const guard=add(right[0],local(c.chest,12,16,-16+3*cover));
+    pose.right=twoBone(right[0],blend(right[2],guard,cover),local(c.chest,-1,1.2,-1.35),UPPER,FORE);
+  }
+  return {
+    left:leftCut(cut,t),
+    yaw:mix(guardYaw,c.sword,lead),pitch:mix(guardPitch,c.pitch,lead),
+    rightYaw:mix(c.sword,c.chest+1.37,cover),cover
+  };
 }
 // Roll the tucked skeleton about its lateral axis. Lift the rotation centre
 // only enough to clear the drawn head/shoulder/knee envelope.
@@ -279,9 +335,10 @@ export function poseAt(p) {
   const neck=add(hip,v3(c.leanX,c.leanY,Math.sqrt(Math.max(9,spine*spine-leanLen*leanLen))));
   const head=add(neck,local(c.face,3+10*c.crouch,0,16-14*c.crouch));
   const pose={hip,neck,head,c,L:leg(p,c,hip,-1,feet[0]),R:leg(p,c,hip,1,feet[1]),
-    left:arm(c,neck,-1),right:arm(c,neck,1)};
+    left:arm(c,neck,-1,p.weapon.twoHanded),right:arm(c,neck,1,p.weapon.twoHanded)};
+  const pair=p.weapon.dual?pairPose(p,pose):null;
   if(c.crouch>0)roll(pose,c.face,c.roll,c.crouch);
-  const hand=pose.right[2],w=p.weapon;
+  let hand=pose.right[2];const w=p.weapon;
   // The lowest point of a descending sword must skim, not burrow into the
   // paper. Limit pitch before solving the blade, hilt and second hand.
   const limit=Math.asin(clamp((Math.min(2.3,hand[2])-hand[2])/(6.9+w.length),-1,0));
@@ -292,16 +349,40 @@ export function poseAt(p) {
     c.pitch=mix(c.pitch,limit,ease(t,.544,.614)*ease(t,.789,.678));
   }
   c.pitch=Math.max(limit,c.pitch);
-  const dir=aim3(c.sword,c.pitch);
+  let dir=pair?aim3(pair.rightYaw,Math.max(limit,mix(c.pitch,-.22,pair.cover))):aim3(c.sword,c.pitch);
   if(c.grip>0){
-    const left=pose.left;
-    const lower=offset(hand,dir,-Math.min(8.7,w.grip-8));
+    const left=pose.left,gap=w.gripGap??Math.min(8.7,w.grip-8);
+    // A delayed tip changes the second wrist's target. Draw the hilt into
+    // the intersection of both reach spheres before solving the free arm.
+    // The dominant elbow keeps its pole; neither arm is stretched.
+    let lower=offset(hand,dir,-gap);
+    if(c.grip>.8){
+      const right=pose.right,pole=unit(sub(right[1],right[0]));
+      // Lifting the edge off the floor changes the second grip's target.
+      // Reproject until both reach spheres and the ground limit agree.
+      for(let i=0;i<6;i++){
+        const delta=sub(lower,left[0]),excess=hypot(...delta)-(ARM-.06);
+        if(excess<=.0001)break;
+        const target=offset(hand,unit(delta),-excess*ease(c.grip,.8,1));
+        pose.right=twoBone(right[0],target,pole,UPPER,FORE);
+        hand=pose.right[2];
+        c.pitch=Math.max(c.pitch,Math.asin(clamp((Math.min(2.3,hand[2])-hand[2])/(6.9+w.length),-1,0)));
+        dir=aim3(c.sword,c.pitch);lower=offset(hand,dir,-gap);
+        if(c.grip<1)break;
+      }
+    }
     const target=blend(left[2],lower,c.grip);
     const free=unit(sub(left[1],left[0]));
     const pole=blend(free,unit(local(c.chest,-.38,-1.27,-1.04)),ease(c.grip,0,.76));
     pose.left=twoBone(left[0],target,pole,UPPER,FORE);
   }
   pose.blade=mountSword(hand,dir,w,p.action?.cut?.thrust?1.58:1);
+  if(pair){
+    const wrist=pose.left[2];
+    const floor=Math.asin(clamp((2.3-wrist[2])/(6.9+w.length),-1,1));
+    pose.offBlade=mountSword(wrist,aim3(pair.yaw,Math.max(floor,pair.pitch)),w);
+  }
+  pose.edge=pair?.left?pose.offBlade:pose.blade;
   return pose;
 }
 export function changePose(p,time){
@@ -310,8 +391,19 @@ export function changePose(p,time){
   p.transition=0;
   p.blendTime=time;
 }
+// A menu may change the blade while the world clock is stopped. Mount the
+// new grip now, without advancing cloth, combat, or the active attack.
+export function mountIdle(p){
+  if(p.action)return;
+  p.pose=poseAt(p);p.knot=p.offKnot=null;
+  swordKnot(p,0,p.pose.blade,'knot');
+  if(p.pose.offBlade)swordKnot(p,0,p.pose.offBlade,'offKnot');
+}
 // Verlet scarf in world space. A second shorter tail is derived from this line.
 export function cloth(p,dt){
+  swordKnot(p,dt,p.pose.blade,'knot');
+  if(p.pose.offBlade)swordKnot(p,dt,p.pose.offBlade,'offKnot');
+  else p.offKnot=null;
   const neck=p.pose.neck, pin=[p.x+neck[0],p.y+neck[1],neck[2]+1];
   const a=p.pose.c.face;
   if(!p.silk){
@@ -342,4 +434,29 @@ export function cloth(p,dt){
       }else pts[i]=goal;
     }
   }
+}
+
+// Two links hung from the real pommel. Their projected motion trails the
+// moving grip and swings past it when a heavy stroke stops. Keep the knot
+// in world space so strafing and a reversal give distinct secondary motion.
+function swordKnot(p,dt,b,key){
+  const k=b.pommel;
+  const anchor=[p.x+k[0],p.y+k[1],k[2]];
+  let chain=p[key];
+  if(!chain||!p.silk||p.knotBlade!==p.weapon||hypot(...sub(chain[0].pt,anchor))>95){
+    p.knotBlade=p.weapon;
+    chain=p[key]=[7,17].map(d=>{
+      const pt=add(anchor,[-d*.21,0,-d]);return {pt,prev:pt.slice()};
+    });
+  }
+  let root=anchor;
+  for(const [j,link] of chain.entries()){
+    const vel=mul(sub(link.pt,link.prev),.844);
+    const expected=add(add(link.pt,vel),[-142*dt*dt,88*sin(p.clock*4)*dt*dt,-1630*dt*dt]);
+    const d=sub(expected,root);
+    link.prev=link.pt;
+    link.pt=offset(root,hypot(...d)>.00001?unit(d):[0,0,-1],j?10.7:7.2);
+    root=link.pt;
+  }
+  b.knot=chain.map(({pt})=>[pt[0]-p.x,pt[1]-p.y,pt[2]]);
 }

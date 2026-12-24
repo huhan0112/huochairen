@@ -58,6 +58,12 @@ export function chooseCut(p,foes,dir,input){
     if(f.pressing<-.53)return BY_ID.retreat;
     if(f.surround)return BY_ID.wheel;
     if(f.strafe>.67)return BY_ID.skim;
+    // From a planted stance the first manual or automatic cut shows the
+    // blade's identity. Run-ins, retreat, dodges and surrounds take priority.
+    if(!input.mx&&!input.my){
+      if(p.weapon.art==='weight')return BY_ID.fall;
+      if(p.weapon.art==='speed')return BY_ID.cross;
+    }
     return BY_ID.cut;
   }
   const style=styles[p.weapon.art]||styles.flow;
@@ -100,7 +106,14 @@ export function chooseCut(p,foes,dir,input){
   return best;
 }
 
-// One tip path for every contact window, including both passes of 双飞.
+// The rig and collision sampler must switch wrists on the very same substep,
+// inside the unarmed interval. A return cut is a left-handed counter.
+export function passAt(cut,t){
+  return cut?.twin&&t>=(cut.twin[0]+cut.twin[1])*.5?1:0;
+}
+export function leftCut(cut,t){
+  return cut?.id==='return'||!!cut?.twin&&!passAt(cut,t);
+}
 export function passBounds(cut,pass){
   if(!cut.twin)return cut.active;
   return pass?[cut.twin[1],cut.active[1]]:[cut.active[0],cut.twin[0]];

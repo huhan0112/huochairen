@@ -1,0 +1,99 @@
+import {cos,sin,abs,hypot,atan2,min,max,clamp,wrap,PI,TAU} from './math.js';
+import {encounterLevel,foeVisible} from './encounter.js';
+
+// Every red shape is in world coordinates, and is shared by AI, hit tests and art.
+// Aim is locked once committed. Solid cover is retested for travelling shafts.
+export function laneLimit(g,m,radius){
+  let end=m.length;
+  for(const o of g.land.near(m.x,m.y,end+radius+4)){
+    if(!o.solid||o.dead||o.germ!=null)continue;
+    const x=o.x-m.x,y=o.y-m.y,u=x*m.cos+y*m.sin,v=y*m.cos-x*m.sin,r=o.r+radius;
+    if(abs(v)>=r||u<0)continue;
+    end=min(end,max(0,u-Math.sqrt(r*r-v*v)));
+  }
+  if(g.ring){
+    const a=m.x*m.cos+m.y*m.sin,b=m.x*m.sin-m.y*m.cos;
+    end=min(end,max(0,Math.sqrt(max(0,(g.ring-radius)**2-b*b))-a));
+  }
+  return end;
+}
+export function pathOpen(g,e,p){
+  const a=atan2(p.y-e.y,p.x-e.x),length=hypot(p.x-e.x,p.y-e.y);
+  return laneLimit(g,{x:e.x,y:e.y,length,cos:cos(a),sin:sin(a)},3)>=length-2;
+}
+export function openAttack(g,e,d){
+  const p=g.p,t=g.time,k=e.kind,fox=k===1,arrow=k===3,bash=k===4;
+  if(!foeVisible(g,e)||p.down||d<1||t<(e.restUntil||0)||t<g.waves.nextTell||e.withdraw||e.open>0)return null;
+  const lv=encounterLevel(g);
+  if(arrow&&(d>485||t<(g.waves.nextBow||0)))return null;
+  if(!arrow&&d>(bash?192:fox?250:116))return null;
+  const q=clamp((lv-10)/85);
+  const eta=arrow?.28:fox?.19:0;
+  const dir=atan2(p.y-e.y,p.x-e.x);
+  const track=atan2(p.y+p.vy*eta-e.y,p.x+p.vx*eta-e.x);
+  const a=dir+clamp(wrap(track-dir),-.49,.49);
+  if(bash&&abs(wrap(a-e.a))>.69)return null;
+  const m={kind:arrow?'arrow':bash?'shield':fox?'pounce':'knife',x:e.x,y:e.y,a,cos:cos(a),sin:sin(a),
+    line:arrow||bash||fox,side:e.side,half:1.03,spent:false,
+    wind:arrow?1.05-.13*q:bash?.82-.08*q:fox?.72-.08*q:.52-.048*q,
+    radius:arrow?15:bash?43:fox?35:137,
+    length:arrow?min(600,d+164):bash?min(273,d+73):fox?min(335,d+75):0,
+    rest:arrow?.85:bash?1.1:fox?.78:.48,power:1,active:.16};
+  if(m.line){
+    m.length=laneLimit(g,m,arrow?4:e.r*.9);
+    if(m.length<d-(arrow?0:m.radius*.6)||m.length<8)return null;
+    m.active=m.length/(arrow?796:bash?686:944);
+    if(arrow&& !pathOpen(g,e,p))return null;
+  }else if(!pathOpen(g,e,p))return null;
+  return m;
+}
+export function reserve(g,e,m,contains){
+  if(!m||!foeVisible(g,e))return false;
+  const cap=g.rule?(g.tier===2?2:1):g.run.level<30?1:2;
+  const others=g.foes.filter(f=>f!==e&&!f.dead&&!f.withdraw&&(f.state==='wind'||f.state==='rush'));
+  const busy=others.filter(f=>f.move);
+  if(others.length>=cap)return false;
+  if(busy.length>=cap||busy.some(f=>e.elite&&f.elite))return false;
+  if(!busy.length)return true;
+  if(m.kind==='arrow'&&busy.some(f=>f.move.kind==='arrow'))return false;
+  // For overlapping threats require an unobstructed footwork exit, including
+  // terrain and the rim. Only defer the incoming tell, never redirect a live one.
+  const p=g.p,room=min(144,m.wind*205);
+  for(let k=0;k<16;k++){
+    const a=k*TAU/16,dx=cos(a)*room,dy=sin(a)*room,x=p.x+dx,y=p.y+dy;
+    if(g.ring&&hypot(x,y)>g.ring-15)continue;
+    if(contains(m,x,y)||busy.some(f=>contains(f.move,x,y)))continue;
+    if(g.mark&&hypot(x-g.mark.x,y-g.mark.y)<g.mark.r+10)continue;
+    if(laneLimit(g,{x:p.x,y:p.y,cos:cos(a),sin:sin(a),length:room},13)<room-2)continue;
+    return true;
+  }
+  return false;
+}
+export function finishMove(g,e,m){
+  if(e.boss)e.lastMove=m.kind;
+  e.state='recover';e.timer=m.rest;e.restUntil=g.time+m.rest+(e.elite&&!e.boss?1.1:.1);
+  if(e.kind===3){e.retreatUntil=g.time+.28;e.nextRetreat=max(e.nextRetreat||0,g.time+1)}
+  e.move=null;e.kx=e.ky=0;
+}
+export function cancelMove(e,time=.28){
+  e.state='recover';e.timer=time;e.move=null;e.vx=e.vy=0;
+}
+export function flight(g,e,m){
+  const p=g.p,x0=m.tip||0,x1=min(m.length*clamp(1-e.timer/m.active),laneLimit(g,m,4));
+  m.tip=x1;
+  const u=(p.x-m.x)*m.cos+(p.y-m.y)*m.sin,h=clamp(u,x0,x1);
+  if(x1>=x0&&u<=x1+m.radius&&hypot(p.x-m.x-h*m.cos,p.y-m.y-h*m.sin)<=m.radius){
+    m.spent=true;g.wound(e,m.power);
+  }
+  if(m.spent||x1<m.length*clamp(1-e.timer/m.active)-.001||e.timer<=0){
+    g.fx.flash(m.x+m.cos*x1,m.y+m.sin*x1,12,19,m.a,'#ae6135',.085);
+    finishMove(g,e,m);
+  }
+}
+export function prepareMask(g,e,m){
+  const w=g.waves;
+  e.state='wind';e.timer=m.wind;e.move=m;e.a=m.a;e.vx=e.vy=e.kx=e.ky=0;
+  w.nextTell=g.time+(g.rule?.38:.42);
+  if(m.kind==='arrow')w.nextBow=g.time+1.58;
+  g.sound('warn',m.kind==='arrow'?1.27:e.kind===4?.72:1);
+}

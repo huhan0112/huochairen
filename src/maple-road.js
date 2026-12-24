@@ -1,10 +1,10 @@
 import {DEPTH,dist} from './math.js';
 import {baseOf,REACH} from './field-kit.js';
 import {nearbyShrines} from './maple-shrine.js';
-import {createSeal} from '../设计提案/守印/印境.js';
-import {useRoot} from '../设计提案/守印/页面.js';
-import page from '../设计提案/守印/卷首.html';
-import css from '../设计提案/守印/墨色.css';
+import {createSeal} from './seal/controller.js';
+import {useRoot} from './seal/root.js';
+import page from './seal/screen.html';
+import css from './seal/screen.css';
 
 export const nearest=g=>nearbyShrines(g.land,g.p.x,g.p.y)[0];
 export const atShrine=g=>dist(g.p,nearest(g))<=REACH;
@@ -31,16 +31,20 @@ export function mapleRoad(sound,save,leave){
       el.hidden=false;
       const kit=g.travel;
       api.enter({kit,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
-        sword:kit.sword,id:type?null:nearest(g).id,where,auto,numbers,guest,reduced:g.fx.reduced},type);
+        hp:g.p.hp,sword:kit.sword,id:type?null:nearest(g).id,where,auto,numbers,guest,reduced:g.fx.reduced,shakeScale:g.fx.shakeScale},type);
     },
     key:e=>api.key(e),
     get screen(){return api},
-    equip(gear,t){field.travel.equip(field,gear);t.look=field.p.look;save()},
+    equip(gear,t){
+      field.travel.equip(field,gear,t.sword);
+      t.look=field.p.look;t.hp=field.p.hp;save();
+    },
+    remember(d){if(field.travel.lastTier!==d){field.travel.lastTier=d;save()}},
     won(t){t.kit.finish(t.id);save()},
-    leave(finished){
+    leave(finished,settings){
       el.hidden=true;
       if(finished)field.p.immune=Math.max(field.p.immune,1.25);
-      field=null;leave();
+      field=null;leave(settings);
     }
   };
   return host;
@@ -48,7 +52,7 @@ export function mapleRoad(sound,save,leave){
 
 // A brush mark near the top edge is enough to follow a tree. Distance and
 // arrow use the same foreshortening as the world. No persistent minimap.
-export function waymark(c,g,tracking){
+export function waymark(c,g,tracking,touch=false){
   const p=g.p;if(p.down)return;
   const sites=nearbyShrines(g.land,p.x,p.y),target=sites[0],near=dist(p,target)<=REACH;
   const t=g.travel,rest=t.remaining(target.id),intro=g.time<6||g.run.level>=12&&g.time-g.openedAt<5;
@@ -62,7 +66,7 @@ export function waymark(c,g,tracking){
   const size=near?1.07:1,unit=s*size;
   c.save();c.resetTransform();c.translate(w*.5,Math.max(31*unit,h*.056));c.scale(unit,unit);
   c.textAlign='center';c.textBaseline='middle';c.font='16px KaiTi,SimSun,serif';
-  const hw=95+c.measureText(hint).width/2;
+  const hw=(touch?78:95)+c.measureText(hint).width/2;
   const fade=c.createLinearGradient(-hw-24,0,hw+24,0);
   fade.addColorStop(0,'#14221e00');fade.addColorStop(.14,'#14221ede');fade.addColorStop(.86,'#14221ede');fade.addColorStop(1,'#14221e00');
   c.fillStyle=fade;c.beginPath();c.moveTo(-hw-24,-15);c.lineTo(10,-19);c.lineTo(hw+22,-16);c.lineTo(hw+25,13);c.lineTo(3,18);c.lineTo(-hw-25,16);c.fill();
@@ -73,7 +77,9 @@ export function waymark(c,g,tracking){
   else {c.rotate(Math.PI/4);c.strokeStyle='#efbe7d';c.strokeRect(-6,-6,12,12);c.fillRect(-3.5,-3.5,7,7)}
   c.restore();
   c.textAlign='left';c.fillStyle='#ffe5ae';c.font='20px "Maple Ink",KaiTi,serif';c.fillText(near?'古枫印':'丹枫谷',-hw+42,1);
-  c.strokeStyle='#d7caaaab';c.strokeRect(-hw+117,-9.7,19,19);c.textAlign='center';
-  c.font='bold 14px Georgia,serif';c.fillStyle='#fff9e6';c.fillText(key,-hw+126.5,.8);
-  c.textAlign='left';c.font='16px KaiTi,SimSun,serif';c.fillText(hint,-hw+145,1);c.restore();
+  if(!touch){
+    c.strokeStyle='#d7caaaab';c.strokeRect(-hw+117,-9.7,19,19);c.textAlign='center';
+    c.font='bold 14px Georgia,serif';c.fillStyle='#fff9e6';c.fillText(key,-hw+126.5,.8);
+  }
+  c.textAlign='left';c.font='16px KaiTi,SimSun,serif';c.fillText(hint,-hw+(touch?112:145),1);c.restore();
 }

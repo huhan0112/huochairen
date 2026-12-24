@@ -2,6 +2,7 @@ import {mix,cos,sin,PI,TAU,abs,proj,hypot,atan2,clamp,DEPTH,HEIGHT,HERO_SCALE,bl
 import {INK,DARK,RED,CREAM,line,oval,ink,poly,spear,glow,gleam} from './paint.js';
 
 import {drawOutfit} from './outfit.js';
+import {bladeLook} from './attire.js';
 import {travelBody,fieldHat,hatUnder,hatTies} from './travel-draw.js';
 
 function tapered(c,a,b,widthA,widthB,color){
@@ -100,6 +101,26 @@ function face(c,q,ghost,p){
   }
   c.restore();
 }
+// A single-edged sabre has a fine, continuous back and a broadened belly
+// that curls into the point. All layers meet at the exact combat tip.
+function sabre(c,w,l,h,b,hot,view){
+  const bow=Math.min(b,l*.14),base='#142b41';
+  const ridge=(a,b)=>c.bezierCurveTo(l*.42,a,l*.76,b,l,0);
+  c.beginPath();c.moveTo(0,-h*.75);
+  ridge(-h*.72-bow*.45,-bow*1.9-h*1.53);
+  c.bezierCurveTo(l*.85,h*1.29-bow*.59,l*.61,h*.96-bow*.51,0,h*.86);
+  c.closePath();c.strokeStyle=base;c.lineJoin='round';c.lineWidth=view?1.15:2.75;c.stroke();
+  c.fillStyle=w.steel;c.fill();
+  c.beginPath();c.moveTo(0,-h*.75);ridge(-h*.72-bow*.45,-bow*1.9-h*1.53);
+  c.bezierCurveTo(l*.77,-bow*1.36-h*.76,l*.43,-bow*.31,0,-h*.18);
+  c.fillStyle=w.spine;c.fill();
+  c.beginPath();c.moveTo(0,h*.09);ridge(-bow*.36,h*.27-bow*.79);
+  c.bezierCurveTo(l*.85,h*1.29-bow*.59,l*.61,h*.96-bow*.51,0,h*.86);
+  c.fillStyle=hot?'#ffffff':'#c1dbfa';c.fill();
+  c.beginPath();c.moveTo(1,h*.68);ridge(h*.83-bow*.41,h*.96-bow*.73);
+  c.strokeStyle='#ffffff';c.lineWidth=view?.68:1.1;c.stroke();
+  line(c,[[.5,-h*.76],[l*.08,-h*.87],[l*.13,-h*.25],[.5,h*.63]],'#70654a',view?.51:1.04);
+}
 // All sword geometry is expressed in local grip space. It is the only layer
 // that knows how to draw profiles, so a new weapon never edits the arms.
 export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
@@ -114,14 +135,21 @@ export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
     line(c,[[0,0],[s,-b],[l,0]],w.edge+'6b',h*4.9);
     glow(c,l,0,22,w.edge,.72);
   }
-  const body=[[0,-h],[l*.13,-h*(thick?1.35:1)],[s,-h*.7-b],[l,0],[s,h*.75-b],[l*.13,h*1.04],[0,h]];
-  line(c,[...body,body[0]],'#0c242b',view?.85:2.5);
-  poly(c,body,w.steel);
-  poly(c,[[0,.15],[l*.16,-.1],[s,-b],[l,0],[s,h*.78-b],[0,h]],w.spine);
-  line(c,[[2,-h*.73],[l*.13,-h*(thick?1.24:.9)],[s,-h*.63-b],[l,0]],'#fffde9',view?.51:1.42);
-  line(c,[[4,.1],[s,-b],[l,0]],hot?'#ffffff':w.edge,view?.52:1.18);
+  if(w.dual)sabre(c,w,l,h,b,hot,view);
+  else{
+    const body=[[0,-h],[l*.13,-h*(thick?1.35:1)],[s,-h*.7-b],[l,0],[s,h*.75-b],[l*.13,h*1.04],[0,h]];
+    line(c,[...body,body[0]],'#0c242b',view?.85:2.5);
+    poly(c,body,w.steel);
+    poly(c,[[0,.15],[l*.16,-.1],[s,-b],[l,0],[s,h*.78-b],[0,h]],w.spine);
+    line(c,[[2,-h*.73],[l*.13,-h*(thick?1.24:.9)],[s,-h*.63-b],[l,0]],'#fffde9',view?.51:1.42);
+    line(c,[[4,.1],[s,-b],[l,0]],hot?'#ffffff':w.edge,view?.52:1.18);
+  }
   if(thick){
-    for(let j=0;j<4;j++)poly(c,[[9+j*6,-1.95],[11+j*6,0],[9+j*6,1.9],[7+j*6,0]],'#ffce6a');
+    line(c,[[l*.03,h*.62],[l*.14,h*.71],[l*.76,h*.48],[l*.92,h*.17]],'#d99b49',view?.54:1.28);
+    for(let j=0;j<4;j++){
+      const x=l*(.08+j*.047),d=Math.min(1.95,l*.018);
+      poly(c,[[x,-d],[x+d,0],[x,d],[x-d,0]],'#ffce6a');
+    }
   }
   line(c,[[-grip,0],[0,0]],'#162228',5.42);
   line(c,[[-grip,0],[0,0]],w.hilt,3.48);
@@ -140,6 +168,16 @@ export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
     oval(c,.5,0,2.43,2.43,'#322317');oval(c,.5,0,1.75,1.75,w.trim);
     poly(c,[[-.7,0],[.5,-1.17],[1.7,0],[.5,1.17]],w.color);
     oval(c,-grip,0,3,3,'#161512');oval(c,-grip,0,2.25,2.25,w.trim);oval(c,-grip-.3,0,.98,.98,w.hilt);
+  }
+  if(w.id==='sun'){
+    oval(c,0,0,4.1,4.25,'#5b301b');oval(c,0,0,3.4,3.58,'#f8aa49');
+    oval(c,-.52,-.84,1.78,1.83,'#ffefad');
+    for(const k of [-1,1])line(c,[[1,4*k],[4.3,8*k],[2.9,13.2*k]],'#d29d4b',1.65);
+  }else if(w.id==='moon'){
+    c.beginPath();c.arc(.95,0,4.7,.91,5.37);c.strokeStyle='#ecfaff';c.lineWidth=1.94;c.stroke();
+    oval(c,1.5,0,1.54,1.54,'#79bce5');
+  }else if(w.id==='stream'){
+    for(const k of [-1,1])spear(c,-1.2,k*3.4,4.5,k*10,1.93,'#53c4aa');
   }
   const wave=time*2.9;
   const flash=(time%3.73)/.68;
@@ -162,9 +200,10 @@ export function drawSword(c,pose,w,time,ghost=null,hot=false,view=null){
     c.restore();return;
   }
   const end=proj(blade.pommel),ay=sin(time*5.1);
-  const tail=[end[0]-6-5*sin(wave),end[1]+13+ay*2];
-  line(c,[end,[end[0]-2,end[1]+6],tail],w.tassel,1.47);
-  spear(c,tail[0]+1,tail[1]-3,tail[0]-4,tail[1]+4+ay,1.95,w.tassel);
+  const [joint,tail]=blade.knot?.map(proj)||[[end[0]-2,end[1]+6],[end[0]-6-5*sin(wave),end[1]+13+ay*2]];
+  line(c,[end,joint,tail],w.tassel,1.57);
+  oval(c,...joint,1.75,1.75,w.trim);
+  spear(c,joint[0],joint[1],tail[0]*1.37-joint[0]*.37,tail[1]*1.37-joint[1]*.37,2.44,w.tassel);
 }
 export function heroShadow(c,p){
   const q=p.pose;
@@ -177,7 +216,8 @@ export function heroShadow(c,p){
   for(const list of [q.L,q.R,q.left,q.right])line(c,list.map(cast),col,p.outfit?.body?.travel?10.6:8);
   line(c,[cast(q.hip),cast(q.head)],col,12);
   oval(c,...cast(q.head),p.outfit?.head?.travel?21:14,8,col,.23);
-  line(c,[cast(q.blade.guard),cast(q.blade.tip)],col,4);
+  line(c,[cast(q.blade.guard),cast(q.blade.tip)],col,p.weapon.twoHanded?8:4);
+  if(q.offBlade)line(c,[cast(q.offBlade.guard),cast(q.offBlade.tip)],col,4);
   c.globalAlpha=.54;
   for(const leg of [q.L,q.R])if(leg[2][2]<13)glow(c,...proj([leg[2][0],leg[2][1],0]),11,'#263b31',.69,.4);
   c.restore();
@@ -227,7 +267,7 @@ function costume(c,p,ghost,cache,flash){
     cell=cache.actor.get(d);
     if(!cell){cell=surface(d);cache.actor.set(d,cell)}
   }
-  if(cell.pose!==p.pose||cell.outfit!==p.outfit||cell.frame!==p.fabric||cell.flash!==flash){
+  if(cell.pose!==p.pose||cell.style!==p.style||cell.parts!==p.parts||cell.outfit!==p.outfit||cell.frame!==p.fabric||cell.flash!==flash){
     cell.pen.clearRect(-120,-156,240,216);
     paintTravellingFigure(cell.pen,p,ghost);
     if(flash){
@@ -237,7 +277,7 @@ function costume(c,p,ghost,cache,flash){
       pen.fillStyle=CREAM;pen.globalAlpha=.76;pen.fillRect(-120,-156,240,216);
       pen.restore();
     }
-    cell.pose=p.pose;cell.outfit=p.outfit;cell.frame=p.fabric;cell.flash=flash;
+    cell.pose=p.pose;cell.style=p.style;cell.parts=p.parts;cell.outfit=p.outfit;cell.frame=p.fabric;cell.flash=flash;
   }
   c.drawImage(cell.canvas,-120,-156,240,216);
 }
@@ -248,11 +288,14 @@ export function drawHero(c,p,ghost=null,cache=null){
   if(!ghost&&p.wound>0){
     glow(c,0,-43,63,'#ff4824',.64);
   }
-  const bladeBack=q.blade.tip[1]<-20&&q.blade.hand[1]<9;
+  const behind=b=>b.tip[1]<-20&&b.hand[1]<9;
+  const bladeBack=behind(q.blade),offBack=q.offBlade&&behind(q.offBlade);
   const flash=!ghost&&p.wound>.109;
   const hot=!ghost&&p.action?.kind==='attack'&&p.action.swung&&p.action.t/p.action.dur<p.action.cut.active[1]+.082;
-  const sword=()=>drawSword(c,q,p.weapon,p.clock,ghost,hot);
-  if(bladeBack)sword();
+  const steel=bladeLook(p.weapon,p.parts?.[5]??p.style);
+  const sword=b=>drawSword(c,{blade:b},steel,p.clock,ghost,hot&&b===q.edge);
+  if(offBack)sword(q.offBlade);
+  if(bladeBack)sword(q.blade);
   if(!ghost)scarf(c,p,q);
   const hip=proj(q.hip),neck=proj(q.neck),head=proj(q.head);
   if(p.look){
@@ -279,14 +322,18 @@ export function drawHero(c,p,ghost=null,cache=null){
     face(c,q,ghost,p);
     if(!ghost)drawOutfit(c,p,q,proj,p.clock);
   }
-  if(!bladeBack)sword();
+  if(q.offBlade&&!offBack)sword(q.offBlade);
+  if(!bladeBack)sword(q.blade);
   if(!ghost){
     const hand=proj(q.right[2]);
     if(!p.look||!bladeBack)oval(c,...hand,4.3,4.48,INK);
+    const frontLeft=q.offBlade?!offBack:q.c.grip>.8&&!bladeBack;
+    if(frontLeft)oval(c,...proj(q.left[2]),4.3,4.48,INK);
     if(flash){
       c.globalAlpha=.76;
       if(p.look&&cache){
         if(!bladeBack)oval(c,...hand,4.3,4.48,CREAM);
+        if(frontLeft)oval(c,...proj(q.left[2]),4.3,4.48,CREAM);
       }else{
         for(const group of [q.L,q.R,q.left,q.right,[q.hip,q.neck]])line(c,group.map(proj),CREAM,6.8);
         oval(c,...head,13,13,CREAM);

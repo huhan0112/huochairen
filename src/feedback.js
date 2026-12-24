@@ -67,8 +67,18 @@ export class Feedback{
     ac.bodies=(ac.bodies||0)+1;
     const n=this.add(g,crit?'crit':strong?'heavy':'hit',e.id,damage*100,e.x,
       e.y*DEPTH-e.r*(e.elite?2.45:2)-10,a,e.elite);
+    if(ac.bodies===3&&!g.fx.reduced){
+      const [x,y,z]=pt;
+      g.fx.ring(x,y,z,69,g.p.weapon.edge,.148,.45);
+      g.fx.shakeAt(a,strong?4.3:2.67);
+    }
     if(crit){
       this.criticalHits++;
+      if(!g.fx.reduced&&(!ac.crits||e.elite)){
+        const [x,y]=pt;
+        g.fx.stain(x,y,Math.max(23,e.r*1.44),'#351f26',.61);
+        g.fx.ring(...pt,e.elite?72:42,'#eeb75c',.125,.57);
+      }
       ac.crits=(ac.crits||0)+1;
       if(!ac.best||e.elite&&!ac.best.elite){
         const [x,y,z]=pt;
@@ -97,7 +107,7 @@ export class Feedback{
     g.sound(big?'ink':'ring');
     g.fx.shakeAt(a,big?6:3.8);
     const extra=(big?.035:.022)/Math.sqrt(ac.rate);
-    g.p.freeze+=max(0,extra-(ac.extra||0));ac.extra=extra;ac.peak=level;
+    g.p.freeze=min(.122,g.p.freeze+max(0,extra-(ac.extra||0)));ac.extra=extra;ac.peak=level;
   }
   focusView(g){
     const item=this.focus;

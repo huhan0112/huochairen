@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {field,slots,trials,quality,settle,collection,fieldKill,filled,empty,dressed,LIMIT,MAX_CLEARS} from '../设计提案/守印/掉落.js';
+import {field,slots,trials,quality,settle,collection,fieldKill,filled,empty,dressed,LIMIT,MAX_CLEARS} from '../src/seal/loot.js';
 import {baseStats} from '../src/growth.js';
 const zeros=()=>0,high=()=>.999999;
 test('each distribution partitions all 10,000 outcomes, including boundary draws',()=>{
@@ -35,7 +35,11 @@ test('pity is confined to ember runs, resets on natural gold and favours missing
   assert.equal(b.rarePity,1);
 });
 test('wild eligibility, cooldown and the next-elite guarantee are independent of dungeon clears',()=>{
-  const b=collection();assert.equal(fieldKill(b,3,900,zeros),null);
+  const b=collection();assert.equal(fieldKill(b,5,900,zeros),null);
+  for(const k of [3,4]){
+    assert.equal(fieldKill(collection(),k,181,()=>.002),null);
+    assert.equal(fieldKill(collection(),k,0,zeros).q,0);
+  }
   assert.equal(b.fieldTime,0);assert.ok(fieldKill(b,0,0,zeros));
   assert.equal(fieldKill(b,2,44.9,zeros),null);settle(b,1,zeros);
   assert.ok(fieldKill(b,1,.1,zeros));
