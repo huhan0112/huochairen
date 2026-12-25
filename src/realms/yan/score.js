@@ -1,6 +1,8 @@
 // One grounded phrase. All tracks share the same clock, in seconds.
 // Impact beats act as landmarks, not pauses between animation clips.
 export const duration=4.4;
+// Approved tempo. Keep authoring time and the 120 Hz take intact.
+export const defaultRate=1.5;
 export const chapters=[
   [0,'听风','定睛松肩，枪随身沉'],
   [.28,'进步','蹬地开弓，一步探出'],

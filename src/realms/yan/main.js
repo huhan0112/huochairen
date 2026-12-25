@@ -1,6 +1,7 @@
+import {createStudy} from './study.js';
 import {STEP} from '../../math.js';
 import {bake,frames} from './pose.js';
-import {chapters,duration} from './score.js';
+import {chapters,duration,defaultRate} from './score.js';
 import {paintYan} from './costume.js';
 import {background,leaves,compareLabels,dust,wake} from './stage.js';
 import {recordHero,paintReference} from './reference.js';
@@ -22,18 +23,38 @@ function sideView(q){
 async function start(){
   const bg=await background();
   const gamePoses=bake(),solo=gamePoses.map(sideView);
-  let hero,frame=0,last=-1,playing=true,rate=1,time=0,previous=performance.now();
+  let hero,frame=0,last=-1,playing=true,rate=defaultRate,time=0,previous=performance.now();
+  let study=null,studying=false,studyTime=0;
+  const showStudy=on=>{
+    studying=on;
+    main.classList.toggle('study',on);
+    $('#study').textContent=on?'返回演武':'原画对照';
+    $('#study').setAttribute('aria-pressed',String(on));
+    canvas.setAttribute('aria-label',on?'左侧是断风崖首领原画，右侧是使用同一套衣甲的燕回。点击返回演武。':'燕回的回风枪演示。空格暂停，左右方向键逐帧。');
+    if(on)study(c,Math.floor(studyTime/STEP)%frames);
+    else draw();
+    previous=performance.now();
+  };
+  $('#study').onclick=async()=>{
+    if(!study){
+      $('#study').disabled=true;
+      try{study=await createStudy(bg,sideView)}
+      finally{$('#study').disabled=false}
+    }
+    showStudy(!studying);
+  };
   function draw(){
     const q=settings.compare?gamePoses[frame]:solo[frame];
     c.drawImage(bg,0,0);leaves(c,q.t);
     c.save();
-    if(settings.compare){c.translate(414,531);c.scale(1.76,1.76)}
-    else{c.translate(830,main.classList.contains('clean')?663:602);c.scale(3.23,3.23)}
+    if(settings.compare){c.translate(424,549);c.scale(1.57,1.57)}
+    else if(main.classList.contains('clean')){c.translate(850,681);c.scale(3.025,3.025)}
+    else{c.translate(852,642);c.scale(2.9,2.9)}
     if(!settings.bones)wake(c,settings.compare?gamePoses:solo,frame);
     dust(c,q);paintYan(c,q,settings);c.restore();
     if(settings.compare){
       hero??=recordHero();
-      paintReference(c,hero[frame],1180,531,1.76);
+      paintReference(c,hero[frame],1180,549,1.57);
       compareLabels(c);
     }
     let index=0;
@@ -45,8 +66,9 @@ async function start(){
       $('#caption').textContent=chapters[index][2];last=index;
     }
     seek.value=frame;track.style.setProperty('--fill',frame*100/(frames-1)+'%');
-    $('#clock').textContent=q.t.toFixed(2)+' / '+duration.toFixed(2)+' s';
-    seek.setAttribute('aria-valuetext',chapters[index][1]+' '+q.t.toFixed(2)+' 秒');
+    const elapsed=(q.t/rate).toFixed(2);
+    $('#clock').textContent=elapsed+' / '+(duration/rate).toFixed(2)+' s';
+    seek.setAttribute('aria-valuetext',chapters[index][1]+' '+elapsed+' 秒');
   }
   function pause(paused){
     playing=!paused;previous=performance.now();
@@ -58,7 +80,10 @@ async function start(){
     draw();previous=performance.now();
   }
   function loop(now){
-    if(playing){
+    if(studying){
+      studyTime=(studyTime+Math.max(0,Math.min(.1,(now-previous)*.001)))%duration;
+      study(c,Math.floor(studyTime/STEP)%frames);
+    }else if(playing){
       time=(time+Math.max(0,Math.min(.1,(now-previous)*.001))*rate)%duration;
       const j=Math.floor(time/STEP)%frames;
       if(j!==frame){frame=j;draw()}
@@ -74,9 +99,12 @@ async function start(){
     const dot=document.createElement('b');dot.style.left=round(t)*100/(frames-1)+'%';track.prepend(dot);
   }
   const speeds=document.querySelectorAll('[data-rate]');
-  for(const el of speeds)el.onclick=()=>{
-    rate=Number(el.dataset.rate);for(const b of speeds)b.setAttribute('aria-pressed',String(b===el));
-  };
+  function setRate(next){
+    rate=next;
+    for(const b of speeds)b.setAttribute('aria-pressed',String(Number(b.dataset.rate)===rate));
+    draw();previous=performance.now();
+  }
+  for(const el of speeds)el.onclick=()=>setRate(Number(el.dataset.rate));
   for(const key of Object.keys(settings)){
     const el=$('#'+key);
     el.onclick=()=>{
@@ -86,9 +114,15 @@ async function start(){
     };
   }
   const clean=()=>{main.classList.toggle('clean');draw()};
-  $('#clean').onclick=clean;canvas.onclick=()=>main.classList.contains('clean')?clean():pause(playing);
+  $('#clean').onclick=clean;canvas.onclick=()=>studying?showStudy(false):main.classList.contains('clean')?clean():pause(playing);
   document.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey)return;
+    if(e.code==='KeyR'&&!e.repeat&&!main.classList.contains('clean')){$('#study').click();return}
+    if(studying){
+      if(e.key==='Escape')showStudy(false);
+      if(e.code==='Space')e.preventDefault();
+      return;
+    }
     if(e.code==='Space'){e.preventDefault();if(!e.repeat)pause(playing)}
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       e.preventDefault();go(frame+(e.key==='ArrowLeft'?-1:1));
@@ -99,6 +133,6 @@ async function start(){
     if(e.code==='KeyB')$('#bones').click();
     if(e.key==='Escape'&&main.classList.contains('clean'))clean();
   });
-  go(0,false);main.classList.add('ready');requestAnimationFrame(loop);
+  setRate(defaultRate);main.classList.add('ready');requestAnimationFrame(loop);
 }
 start().catch(error=>{console.error(error);$('#status').textContent='画卷未能打开，请使用新版桌面浏览器。'});

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {STEP,offset,sub,keyframe,wrap} from '../../math.js';
 import {UPPER,FORE} from '../../release.js';
-import {bake,LENGTH,frames} from './pose.js';
-import {body,weapon,chapters,contacts,duration,lead,rear,leadRoll,rearRoll} from './score.js';
+import {bake,portrait,LEG,UPPER_SCALE,HEAD,LENGTH,frames} from './pose.js';
+import {body,weapon,chapters,contacts,duration,defaultRate,lead,rear,leadRoll,rearRoll} from './score.js';
 
 const take=bake();
 const dist=(a,b)=>Math.hypot(...sub(a,b));
@@ -28,19 +28,19 @@ test('one continuous take has ordered beats and well formed foot tracks',()=>{
 test('both wrists follow the same rigid shaft, with constant limb lengths',()=>{
   for(const q of take){
     close(dist(q.tip,q.butt),LENGTH);
-    close(dist(q.ferrule,q.tip),25);
+    close(dist(q.ferrule,q.tip),30);
     close(dist(q.right[2],offset(q.butt,q.axis,q.tail)),0);
     close(dist(q.left[2],offset(q.butt,q.axis,q.tail+q.gap)),0);
-    close(dist(q.neck,q.hip),33);
-    for(const limb of [q.left,q.right]){close(dist(limb[0],limb[1]),UPPER);close(dist(limb[1],limb[2]),FORE)}
-    for(const limb of [q.L,q.R]){close(dist(limb[0],limb[1]),25);close(dist(limb[1],limb[2]),26)}
+    close(dist(q.neck,q.hip),33*UPPER_SCALE);
+    for(const limb of [q.left,q.right]){close(dist(limb[0],limb[1]),UPPER*UPPER_SCALE);close(dist(limb[1],limb[2]),FORE*UPPER_SCALE)}
+    for(const limb of [q.L,q.R]){close(dist(limb[0],limb[1]),25*LEG);close(dist(limb[1],limb[2]),26*LEG)}
   }
 });
 test('toe pivots stay planted with no skating or unintended flight',()=>{
   for(const [i,q] of take.entries()){
     const p=take.at(i-1);
     assert.ok(q.feet.some(foot=>foot.planted),'no support at '+q.t);
-    assert.ok(q.hip[2]>=keyframe(body,q.t)[2]-1.7,'forced squat at '+q.t);
+    assert.ok((q.hip[2]-.92)/LEG+.92>=keyframe(body,q.t)[2]-1.7,'forced squat at '+q.t);
     for(const [j,key] of ['L','R'].entries()){
       close(dist(q.feet[j].pos,q[key][2]),0);
       const toe=q[key][3];assert.ok(toe[2]>0);
@@ -65,7 +65,11 @@ test('no elbow or knee flips, and the full pose closes cleanly at the loop',()=>
   for(const [key,max] of Object.entries(limits)){
     const points=take.map(q=>Array.isArray(q[key][0])?q[key][1]:q[key]);
     for(const [j,p] of points.entries()){
-      assert.ok(dist(p,points.at(j-1))<max,key+' jumped at '+take[j].t);
+      // Compare against the approved motion in its original local space.
+      const d=points.at(j-1),prev=take.at(j-1);
+      const toSource=(p,hip)=>key==='L'||key==='R'||key==='hip'?p.map(v=>v/LEG):
+        p.map((v,i)=>(v-hip[i])/UPPER_SCALE+hip[i]/LEG);
+      assert.ok(dist(toSource(p,take[j].hip),toSource(d,prev.hip))<max,key+' jumped at '+take[j].t);
     }
   }
   for(const key of ['L','R','right','left','hip','neck','head','tip','butt','silk','hair','fringe']){
@@ -113,4 +117,24 @@ test('the spear keeps travelling from the parry through the sweep',()=>{
   }
   assert.ok(turn< -Math.PI*2);
   assert.ok(at(contacts[3]).hip[0]-at(2.76).hip[0]>11);
+});
+
+test('approved tempo and tall silhouette survive the retarget',()=>{
+  close(defaultRate,1.5);close(duration/defaultRate,176/60);
+  close(contacts[0]/defaultRate,.45);
+  const q=take[0];
+  assert.ok((q.head[2]*.86+HEAD)/(2*HEAD)>5,'shortened standing silhouette');
+  assert.ok(dist(q.L[0],q.L[1])+dist(q.L[1],q.L[2])>1.8*dist(q.hip,q.neck));
+  assert.ok(LEG>UPPER_SCALE);
+});
+test('portrait keeps the same equipment, stance and attachment points while breathing',()=>{
+  const still=bake(portrait);
+  for(const q of still){
+    for(const leg of ['L','R'])close(dist(q[leg][3],still[0][leg][3]),0);
+    close(dist(q.tip,q.butt),LENGTH);
+    close(dist(q.butt,q.right[2]),8);
+    close(dist(q.butt,q.left[2]),118.21);
+    for(const [cloth,pin] of [['hair','helm'],['silk','pin'],['fringe','ferrule']])close(dist(q[cloth][0],q[pin]),0);
+  }
+  assert.ok(dist(still[0].hair.at(-1),still[70].hair.at(-1))>1);
 });

@@ -41,11 +41,13 @@ svg{width:1.32cqw;height:1.32cqw;vertical-align:middle;fill:currentColor}
 .speeds span{font:1.15cqw KaiTi,serif;margin-right:.3cqw}
 #status{position:absolute;top:45%;left:0;right:0;text-align:center;font-size:1.5cqw;letter-spacing:.5cqw}
 main:not(.ready) nav,main:not(.ready) footer,main.clean nav,main.clean footer,.ready #status{display:none}
+main.study footer,main.study nav button:not(#study){display:none}
 </style></head><body>
 <main>
 <canvas width="1600" height="900" aria-label="燕回的回风枪演示。空格播放或暂停，左右方向键逐帧，数字一至八跳至各式。"></canvas>
 <div id="status">铺开画卷</div>
 <nav aria-label="画面">
+<button id="study" aria-pressed="false" title="查看首领原画和同姿衣甲（R）">原画对照</button>
 <button id="compare" aria-pressed="false" title="和游戏原有主角同屏对照（C）">主角对照</button>
 <button id="bones" aria-pressed="false" title="查看燕回的关节和枪杆（B）">骨骼</button>
 <button id="cloth" aria-pressed="false" title="收起背旗与盔缨，查看肩背轮廓">收起旗缨</button>
@@ -62,7 +64,7 @@ main:not(.ready) nav,main:not(.ready) footer,main.clean nav,main.clean footer,.r
 <span id="clock"></span>
 </div>
 <div id="caption"></div>
-<div class="speeds"><span>速度</span><button data-rate=".25" aria-pressed="false">0.25×</button><button data-rate=".5" aria-pressed="false">0.5×</button><button data-rate="1" aria-pressed="true">1×</button><button data-rate="1.25" aria-pressed="false">1.25×</button><button data-rate="1.5" aria-pressed="false">1.5×</button></div>
+<div class="speeds"><span>速度</span><button data-rate=".25" aria-pressed="false">0.25×</button><button data-rate=".5" aria-pressed="false">0.5×</button><button data-rate="1" aria-pressed="false">1×</button><button data-rate="1.25" aria-pressed="false">1.25×</button><button data-rate="1.5" aria-pressed="false">1.5×</button></div>
 </div>
 </footer>
 </main><script>__SCRIPT__</script></body></html>
