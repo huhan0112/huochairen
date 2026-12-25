@@ -24,14 +24,20 @@ with sync_playwright() as pw:
     p.mouse.move(860,360);p.mouse.down();p.wait_for_timeout(720);p.mouse.up()
     assert '命中 0' not in label(),label()
     shot('bamboo')
+    key('r');key('q')
+    p.wait_for_function("document.querySelector('#hint').textContent.startsWith('掠江')")
+    p.wait_for_timeout(660);key('e')
+    p.wait_for_function("document.querySelector('#hint').textContent.startsWith('回雪')")
+    shot('skills')
     key('2');assert p.locator('#wardrobe').count()==0;select('subject',1);select('sample',2)
-    p.locator('#auto').click()
+    assert not p.locator('#auto').count()
+    p.keyboard.down('j')
     p.wait_for_function("!document.querySelector('#count').textContent.includes('盾挡 0')")
     assert '落日' in label(),(label(),errors)
-    shot('shield')
-    key('q');assert p.locator('#slow').get_attribute('aria-pressed')=='true'
+    p.keyboard.up('j');shot('shield')
+    key('z');assert p.locator('#slow').get_attribute('aria-pressed')=='true'
     key('p');before=label();p.wait_for_timeout(300);assert label()==before
-    key('p');key('q');key('v')
+    key('p');key('z');key('v')
     select('sample',1);select('rate',2);key('3')
     for k in [2,3,4,5,6]:
         select('subject',k);p.wait_for_timeout(570 if k!=6 else 1360)
@@ -54,8 +60,8 @@ with sync_playwright() as pw:
     # Quarter-speed gives real pointer/keyboard input time to reach the
     # posted prompt without exposing, writing or stepping the game state.
     select('subject',7);select('sword',0);select('rate',1)
-    assert p.locator('#auto').get_attribute('aria-pressed')=='false'
-    key('q')
+    assert p.locator('#auto').count()==0
+    key('z')
     select('sample',4)
     cue(p);p.mouse.move(742,355);p.mouse.down(button='right');score(p,'弹剑',1)
     p.keyboard.down('j');score(p,'反击',1);p.keyboard.up('j')
@@ -64,9 +70,9 @@ with sync_playwright() as pw:
     shot('reply')
     select('sample',3);cue(p);p.mouse.click(742,355,button='right')
     score(p,'弹剑',1);score(p,'架剑',1)
-    key('q');select('subject',0);select('sample',5);select('sword',1);select('rate',2)
-    p.locator('#auto').click();score(p,'处决',1);shot('execution')
-    p.locator('#auto').click();key('r')
+    key('z');select('subject',0);select('sample',5);select('sword',1);select('rate',2)
+    p.keyboard.down('j');score(p,'处决',1);shot('execution')
+    p.keyboard.up('j');key('r')
     key('h');p.mouse.click(742,355,button='middle');p.wait_for_timeout(120)
     assert '架剑 0' in p.inner_text('#response')
     p.mouse.down(button='right');score(p,'架剑',1)

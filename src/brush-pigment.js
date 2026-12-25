@@ -1,14 +1,12 @@
-﻿import alea from 'alea';
+import alea from 'alea';
 import {offscreen} from './paint.js';
 import {PI,TAU,cos,sin} from './math.js';
 
 // A paper tooth shared by sword washes and cinnabar. Painting an extra frame
 // must never draw from the game's combat or loot random sequence.
-const pigments=new WeakMap();
-export function pigment(c,color){
-  let inks=pigments.get(c);
-  if(!inks)pigments.set(c,inks=new Map());
-  if(!inks.has(color)){
+const pigments=new WeakMap(),plates=new Map();
+function sheet(color){
+  if(!plates.has(color)){
     const size=96,plate=offscreen(size,size),b=plate.getContext('2d',{willReadFrequently:true});
     const rng=alea('scroll-fiber'),pixels=b.createImageData(size,size),data=pixels.data;
     const rgb=parseInt(color.slice(1),16);
@@ -22,9 +20,24 @@ export function pigment(c,color){
       const x=rng()*size,y=rng()*size;
       b.moveTo(x,y);b.lineTo(x+rng()*7-3.5,y+rng()*3-1.5);
     }
-    b.stroke();inks.set(color,c.createPattern(plate,'repeat'));
+    b.stroke();plates.set(color,plate);
   }
+  return plates.get(color);
+}
+export function pigment(c,color){
+  let inks=pigments.get(c);
+  if(!inks)pigments.set(c,inks=new Map());
+  if(!inks.has(color))inks.set(color,c.createPattern(sheet(color),'repeat'));
   return inks.get(color);
+}
+// The caller has clipped the exact capsule. In Chromium, a pattern from a
+// CPU canvas used by fillRect can push the entire field into software raster
+// until the backing store is recreated. Stamp the same seeded fibres in the
+// same local coordinates. Do not stretch them as a charge advances.
+export function stampLane(c,x,y,w,h){
+  const plate=sheet('#b5230e'),s=plate.width;
+  for(let j=Math.floor(y/s)*s;j<y+h;j+=s)
+    for(let i=Math.floor(x/s)*s;i<x+w;i+=s)c.drawImage(plate,i,j);
 }
 
 // Walk the true perimeter of a circle or capsule in its own ground plane.

@@ -7,9 +7,13 @@ import alea from 'alea';
 import {Game,NEUTRAL} from '../src/game.js';
 const before=process.argv[2]?await import(pathToFileURL(resolve(process.argv[2]))):null;
 const seconds=+(process.argv[3]||45);
+const original=process.argv.find(s=>s.startsWith('--baseline='))?.slice(11)||'0.10.0';
 function walk(Game,level,seed,path){
   Math.random=alea('probe',seed,level,path);
   const g=new Game({seed,wide:process.argv.includes('--wide')});
+  // Isolate encounters at a constant rank. Survey marks would otherwise
+  // open an upgrade choice and pause this no-combat camera route.
+  g.run.earn=()=>{};
   g.run.history=Array.from({length:level-1},()=>[1,0]);
   const p=g.p,seen=new Set(),near=new Set();
   let x=0,y=0,empty=0,gap=0,peak=0,count=0;
@@ -35,7 +39,7 @@ function walk(Game,level,seed,path){
 }
 console.log('level,version,travels,seen,within330,meanVisible,maxVisible,longestEmptySeconds');
 for(const level of [1,10,30,60,100]){
- for(const [name,cls] of [['0.10.0',before?.Game],['0.11.0',Game]]){
+ for(const [name,cls] of [[original,before?.Game],['0.12.0',Game]]){
   if(!cls)continue;
   let rows=[];
   for(const seed of ['Jade','Moon','Willow'])for(let path=0;path<3;path++)rows.push(walk(cls,level,seed,path));

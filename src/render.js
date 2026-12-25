@@ -9,6 +9,7 @@ import {culled,propShadow,warning,prop,spirit,animal,contactMasks} from './entit
 import {tell,combatSigns} from './danger-art.js';
 import {maskSpirit,arrowTell} from './mask-art.js';
 const danger=(c,e,g,front)=>(e.move.kind==='arrow'?arrowTell:tell)(c,e,g,front);
+import {skillFloor,skillDeck} from './skill-ink.js';
 import {groundFx,frontFx,slash,flashLayer} from './draw-fx.js';
 
 // A brush-thin crescent under the feet. It appears on a change, remains
@@ -107,7 +108,7 @@ export class Renderer{
       if(e.kind==='pit'||e.kind==='lotus')prop(c,e,g,art);else queue.push(e);
     }
     if(g.passage)art.drawFerry?.(c,g,art,g.passage.gate);
-    groundFx(c,g,art);
+    groundFx(c,g,art);skillFloor(c,g);
     for(const e of g.land.animals)if(!culled(e)&&abs(e.x-cam.x)<cam.halfW+86&&abs(e.y-cam.y)<cam.halfH+118)queue.push(e);
     for(const e of g.foes){
       if(abs(e.x-cam.x)>cam.halfW+158||abs(e.y-cam.y)>cam.halfH+209)continue;
@@ -171,5 +172,6 @@ export class Renderer{
       c.globalAlpha=.047*g.fx.light;c.fillStyle='#fff4bc';c.fillRect(0,0,W,H);c.globalAlpha=1;
     }
     c.setTransform(matrix);floaters(c,g,view,this.battleInk);combatSigns(c,g,this.ratio);c.resetTransform();
+    skillDeck(c,g);
   }
 }

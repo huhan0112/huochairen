@@ -54,12 +54,11 @@ with sync_playwright() as pw:
                 results.append(result)
                 p.mouse.up();p.keyboard.up(name)
                 p.evaluate('ink.step(132)')
-    # Hold a real mouse button while E is enabled, then give control back.
+    # One edge arms E. Releasing the mouse cannot resume a hidden attack.
     p.keyboard.press('e');p.mouse.move(1240,381);p.mouse.down()
-    assert p.evaluate('''()=>{const q=ink.input();return q.fire&&!q.auto&&Math.abs(q.aim)<.1}''')
-    p.mouse.up();assert p.evaluate('ink.input().auto')
-    p.keyboard.press('e')
-    assert not p.evaluate('ink.input().auto')
+    assert p.evaluate("()=>{const q=ink.input();return q.fire&&q.skill==='e'&&!q.auto&&Math.abs(q.aim)<.1}")
+    p.mouse.up()
+    assert p.evaluate('()=>{const q=ink.input();return !q.auto&&!q.fire&&!q.skill}')
     p.keyboard.press('1');p.keyboard.down('d');p.keyboard.press('Shift')
     p.mouse.down();p.evaluate('ink.step(19)')
     assert p.evaluate("ink.g.p.action.cut.id==='dash'")
@@ -74,11 +73,11 @@ with sync_playwright() as pw:
         if(roll&&a?.kind==='attack')return a.cut.id;
       }
     }""")
-    assert rolling=='roll',rolling
+    assert rolling is None,rolling
     p.mouse.up();p.keyboard.up('a')
     p.evaluate('ink.step(140)')
     assert p.evaluate('ink.g.p.action===null&&ink.g.fx.trails.length===0')
     browser.close()
 assert not errors and not network,(errors,network)
 print(json.dumps({'engine':engine,'game':hashlib.sha256(game.read_bytes()).hexdigest(),'rows':results,
-      'mouseOverridesAuto':True,'evades':['dash','roll'],'errors':errors,'requests':len(network)},indent=2))
+      'manualOnly':True,'evades':['dash'],'errors':errors,'requests':len(network)},indent=2))

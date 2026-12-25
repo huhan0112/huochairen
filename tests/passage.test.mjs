@@ -4,8 +4,8 @@ import alea from 'alea';
 import {Game,NEUTRAL} from '../src/game.js';
 import {Land} from '../src/world.js';
 import {FieldKit} from '../src/field-kit.js';
-import {Journey,need} from '../src/growth.js';
-import {Passage,OPEN,CYCLE,GRID,REVEAL,ferry,distance,landmarkKey} from '../src/passage.js';
+import {Journey,need,killXP} from '../src/growth.js';
+import {Passage,OPEN,CYCLE,GRID,REVEAL,ferry,distance,landmarkKey,bearing as compass,direction,nearestFerry} from '../src/passage.js';
 import {nearbyShrines} from '../src/maple-shrine.js';
 import {snapshot,restore,validate} from '../src/archive.js';
 import {example} from '../src/seal/trial.js';
@@ -159,4 +159,78 @@ test('stopping between observation steps and reopening a scroll never peels more
     const state=snapshot(g),copy=restore(state);
     assert.deepEqual(copy.passage.snapshot(),state.passage);
   }
+});
+test('material bearings use world north relative to the hero and never unmask a map cell',()=>{
+  const g=traveller(5),p=g.passage,origin={x:1852,y:-709};
+  const winds=['东','东南','南','西南','西','西北','北','东北'];
+  for(let i=0;i<8;i++){
+    const s={x:origin.x+Math.cos(i*Math.PI/4)*1000,y:origin.y+Math.sin(i*Math.PI/4)*1000};
+    assert.equal(compass(origin,s),winds[i]);assert.equal(direction(origin,s),winds[i]+'方');
+    assert.equal(compass(s,origin),winds[(i+4)%8]);
+  }
+  assert.equal(compass(origin,origin),'此处');
+  assert.equal(direction(origin,{...origin,x:origin.x+145,kind:'bell'}),'已抵达');
+  assert.equal(direction(origin,{...origin,x:origin.x+145,kind:'maple'}),'东方');
+  const before=p.snapshot(),first=p.guide(g);
+  assert.ok(first&&!p.seen(first.x,first.y));assert.equal(p.guideKind(g),'maple');
+  assert.equal(p.toggleGuide(g),false);assert.equal(p.guide(g),null);
+  level(g,10);
+  assert.equal(p.guide(g),p.gate);assert.equal(p.guideKind(g),'bell');
+  assert.equal(p.toggleGuide(g),false);assert.equal(p.guide(g),null);
+  assert.equal(p.toggleGuide(g),true);assert.equal(p.guide(g),p.gate);
+  assert.deepEqual(before,p.snapshot());
+  assert.ok(!p.hasFerry&&!p.known.size&&!p.seen(p.gate.x,p.gate.y));
+  move(g,first);p.toggle(g);assert.equal(p.focusSite().kind,'maple');
+  assert.equal(p.guide(g).kind,'bell');assert.equal(p.known.size,1);
+  p.stage=3;assert.equal(p.guide(g),null);
+});
+test('ferry bearings stay with the closest bank across positive and negative sector seams',()=>{
+  const land=new Land('seam-guide',true);
+  for(const [i,j] of [[0,0],[2,-5],[-3,1],[-40,-41]])for(const a of [-1,1]){
+    const x=(i+a*.499)*sector,y=(j-.467)*sector;
+    const sites=[];
+    for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++)sites.push(ferry(land,u,v));
+    assert.equal(distance(nearestFerry(land,x,y),{x,y}),Math.min(...sites.map(s=>distance(s,{x,y}))));
+  }
+});
+test('unseen land and the first approach to a gate award XP exactly once across save and return',()=>{
+  const g=traveller(10),p=g.passage,s=p.gate;
+  const initial=g.run.xp;
+  p.observe(g,true);assert.equal(g.run.xp,initial);
+  const discover=(g,x,y)=>{g.p.x=x;g.p.y=y;g.passage.observe(g,true)};
+  discover(g,s.x,s.y+90);const after=g.run.xp;
+  assert.ok(g.survey.site&&after-initial>=6*killXP(10,0));
+  const saved=snapshot(g),back=restore(saved);
+  assert.equal(back.run.xp,after);
+  discover(back,0,0);discover(back,s.x,s.y+90);
+  assert.equal(back.run.xp,after);assert.deepEqual(back.passage.snapshot(),p.snapshot());
+  discover(back,s.x+2090,s.y);assert.ok(back.run.xp>after);
+  assert.ok(!back.survey.site);
+});
+test('walking XP is banked only from actual movement, capped, and spent by a kill exactly once',()=>{
+  const g=traveller(1),unit=killXP(1,0);
+  g.land.stream=()=>{};g.land.tree.clear();g.land.animals=[];g.land.props=[];
+  for(let i=0;i<670;i++)g.tick(STEP,{...NEUTRAL,aim:0,skill:i===0?'q':null});
+  assert.equal(g.roadCredit||0,0);
+  for(let i=0;i<690;i++)g.tick(STEP,{...NEUTRAL,mx:1});
+  assert.equal(g.roadCredit,unit*4);
+  const before=g.run.xp,foe={x:50,y:0,xp:unit,kind:0,phase:1};
+  g.grant(foe);assert.equal(g.run.xp,before+unit*5);
+  g.grant(foe);assert.equal(g.run.xp,before+unit*6);
+  const wall=g.p.x;
+  g.land.separate=p=>{p.x=wall};
+  for(let i=0;i<100;i++)g.tick(STEP,{...NEUTRAL,mx:1});
+  assert.equal(g.roadCredit,0);
+});
+test('compass wording does not flicker across a sector boundary or inherit an unrelated target',()=>{
+  const origin={x:0,y:0};
+  const at=deg=>({x:2000*Math.cos(deg*Math.PI/180),y:2000*Math.sin(deg*Math.PI/180)});
+  assert.equal(compass(origin,at(22),'东南'),'东南');
+  assert.equal(compass(origin,at(24),'东'),'东');
+  assert.equal(compass(origin,at(28),'东'),'东南');
+  assert.equal(compass(origin,at(-158),'西北'),'西北');
+  assert.equal(compass(origin,at(-172),'西北'),'西');
+  assert.equal(compass(origin,at(-22),'东北'),'东北');
+  const g=traveller(10);g.passage.headings.bell={word:'东北',id:'0,0'};
+  assert.equal(g.passage.bearing(origin,{...at(-22),kind:'bell',id:'1,0'}),'东');
 });

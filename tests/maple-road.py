@@ -67,6 +67,7 @@ with sync_playwright() as pw:
         assert ev('ink.valley.game.tier')==i
         key('e')
         ev('ink.valley.step(228)')
+        assert ev("ink.valley.game.lastSkill.cut.slot==='e'&&ink.valley.game.p.cooldown.e>0")
         shot('trial-'+str(i))
         key('p');scene('paused')
         tick=ev('ink.valley.game.time');ev('ink.valley.step(55)')
@@ -96,7 +97,7 @@ with sync_playwright() as pw:
             key('p');click('#result [data-home]');scene('home')
         else:
             key('p')
-            if not p.locator('#auto').get_attribute('aria-pressed')=='true':key('e')
+            assert not p.locator('#auto').count()
             pilot=(root/'tests/duel-input.mjs').read_text('utf8').replace('export function','function')
             ev('()=>{'+pilot+';let a=ink.valley,s={};window.advanceBattle=(n,until)=>{for(let i=0;i<n&&a.scene==="fight";i++){let g=a.game;if(until&&g.waves.boss?.move)return;a.step(8,{mx:0,my:0,aim:null,fire:false,click:false,sword:null,...duelInput(g,2,s)})}}}')
             ev('advanceBattle(550,true)');shot('boss')

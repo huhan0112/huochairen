@@ -4,6 +4,7 @@ import {Passage,distance,landmarkKey} from './passage.js';
 import {need} from './growth.js';
 import {ferryTour} from './tide-tour.js';
 import {Expedition} from './expedition.js';
+import {skillKey,clearCombatInput} from './skills.js';
 import {Game,NEUTRAL} from './game.js';
 import {SWORDS,FORMS} from './weapons.js';
 import {DEPTH,STEP,HERO_SCALE,CAMERA_LIFT,WIDE_ZOOM,atan2,hypot,clamp} from './math.js';
@@ -31,13 +32,14 @@ async function boot(){
   art.landscape=landscape;art.drawFerry=drawFerry;
   let g=null,renderer=null,ceremony=null;
   let interrupted=false,revision=0,retry=0;
-  let keys=new Set(),mx=null,my=null,left=false,auto=false,pause=false;
+  let keys=new Set(),mx=null,my=null,left=false,skill=null,pause=false;
   let click=false,guard=false,evade=null,sword=null,heldCard=-1,lastSave=0,numbers=true;
   let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let storage=null;
   try{storage=window.localStorage}catch{}
   const book=new Archive(storage);
-  let tracking=false,shakeScale=1;
+  let shakeScale=1;
+  const tracking=()=>!!(g&&(g.passage.focus||g.passage.guide(g)));
   const road=mapleRoad(sound,save,settings=>{
     if(settings){
       reduced=g.fx.reduced=settings.reduced;shakeScale=g.fx.shakeScale=settings.shakeScale;
@@ -47,9 +49,8 @@ async function boot(){
     canvas.inert=false;canvas.style.cursor='crosshair';
     sound.pause(pause||document.hidden||interrupted);draw();
   });
-  const expedition=new Expedition({sound,save,leave({ascended,auto:setting,fromBag,entered}){
+  const expedition=new Expedition({sound,save,leave({ascended,fromBag,entered}){
     if(entered||ascended)pause=false;
-    tracking=!!g.passage.focus;auto=setting;
     flush();renderer.prevTime=g.time;canvas.inert=false;canvas.style.cursor='crosshair';
     sound.pause(pause||document.hidden||interrupted);
     if(ascended)beginChoice();
@@ -59,7 +60,7 @@ async function boot(){
   function openBook(type,fromBag=false){
     if(!g||interrupted||road.active||expedition.active||ceremony||g.p.down)return;
     flush();menu.dismiss();save();canvas.inert=true;touch?.update(false,false,false,false);
-    expedition.open(g,art,type,{auto,fromBag,paused:pause,guest:book.slot===null,shrine:()=>browse()});
+    expedition.open(g,art,type,{fromBag,paused:pause,guest:book.slot===null,shrine:()=>browse()});
   }
   road.openMaterials=()=>openBook('goods',true);
   function browse(type=null){
@@ -67,7 +68,7 @@ async function boot(){
     if(!type&&!atShrine(g))return;
     flush();menu.dismiss();save();canvas.inert=true;
     touch?.update(false,false,false,false);
-    road.enter(g,art,{type,auto,numbers,where:pause?'暂停':'山野',guest:book.slot===null});
+    road.enter(g,art,{type,numbers,where:pause?'暂停':'山野',guest:book.slot===null});
   }
   const menu=gallery(book,play,sound,preview);
   const touch=fieldTouch(command=>{
@@ -75,11 +76,10 @@ async function boot(){
     sound.unlock();
     if(command==='shrine'){
       if(atShrine(g))return browse();
-      tracking=g.passage.toggle(g);
+      g.passage.toggleGuide(g);
     }
     else if(command==='leave')return back(false);
     else if(command==='bag')return browse('bag');
-    else if(command==='auto')auto=!auto;
     else if(command==='guard')guard=true;
     else if(command==='sword'){
       const i=SWORDS.indexOf(g.p.weapon);
@@ -89,7 +89,7 @@ async function boot(){
   });
   function showPad(){
     if(touch)touch.update(!!g&&!road.active&&!expedition.active&&!ceremony&&!pause&&!interrupted&&!g.p.down,
-      !!g&&atShrine(g),!!tracking,!!auto);
+      !!g&&atShrine(g),tracking());
   }
   // Only deterministic pigments are prepared. No game, RNG state, archive
   // write, live world or player clock is touched before a slot is chosen.
@@ -131,7 +131,7 @@ async function boot(){
   }
   function play(i,file){
     if(interrupted)return false;
-    flush();auto=!!touch;pause=false;saveFailed=false;
+    flush();pause=false;saveFailed=false;
     // A guest runs the very same overworld and challenge, without a slot.
     if(file.showcase)file={data:tourData(),raw:null,showcase:true};
     if(file.ferry)file={data:ferryTour(),raw:null,ferry:true};
@@ -153,7 +153,7 @@ async function boot(){
       next.passage.reveal(tree.x,tree.y);
       next.passage.focus=landmarkKey(tree);next.passage.known.set(next.passage.focus,tree);
     }
-    tracking=!!next.passage.focus;next.openedAt=next.time;next.notedLevel=next.run.level;
+    next.openedAt=next.time;next.notedLevel=next.run.level;
     const view=new Renderer(context,art,next,paper,touch?.88:WIDE_ZOOM);
     cancelAnimationFrame(warming);paper=freshSeed=null;
     book.open(i,file.raw);g=next;renderer=view;g.fx.reduced=reduced;g.fx.shakeScale=shakeScale;
@@ -206,12 +206,12 @@ async function boot(){
   canvas.addEventListener('contextrestored',recover);
   function back(force){
     if(!force&&!save())return;
-    book.close();flush();g=renderer=ceremony=null;auto=pause=false;showPad();
+    book.close();flush();g=renderer=ceremony=null;pause=false;showPad();
     sound.pause(true);menu.show();
     if(force)menu.toast('已返回画卷');
   }
   function beginChoice(){
-    guard=click=false;sword=evade=null;heldCard=-1;
+    flush();
     ceremony=new Ceremony(renderer,shards);
     canvas.style.cursor='default';
     sound.play('rise');
@@ -230,11 +230,14 @@ async function boot(){
     const ax=((mx-innerWidth*.5)/renderer.scale+focus.dx)/focus.zoom+g.cam.x-g.p.x;
     const ay=(((my-innerHeight*.5)/renderer.scale+focus.dy)/focus.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
     const aim=mx===null||hypot(ax,ay)<10?null:atan2(ay,ax);
-    const result={mx:x/l,my:y/l,aim,fire:left,auto:!left&&(keys.has('KeyJ')||auto),evade,sword,click,guard};
-    guard=click=false;evade=null;sword=null;
+    const result={mx:x/l,my:y/l,aim,fire:left||keys.has('KeyJ'),skill,evade,sword,click,guard};
+    guard=click=false;skill=evade=sword=null;
     return result;
   }
-  function flush(){touch?.reset();keys.clear();left=guard=click=false;evade=null;sword=null;mx=my=null;heldCard=-1}
+  function flush(){
+    touch?.reset();keys.clear();left=guard=click=false;skill=evade=sword=mx=my=null;heldCard=-1;
+    if(g)clearCombatInput(g.p);
+  }
   function pointer(e){
     if(interrupted||road.active||expedition.active)return;
     mx=e.clientX;my=e.clientY;
@@ -328,10 +331,9 @@ async function boot(){
     keys.add(k);
     if(k==='ShiftLeft'||k==='ShiftRight')evade='dash';
     if(k==='KeyJ')click=true;
-    if(k==='KeyE')auto=!auto;
+    if(skillKey(k))skill=skillKey(k);
     if(k==='KeyG'){
-      tracking=g.passage.toggle(g);
-      if(!tracking)menu.toast(g.passage.known.size?'已取消追踪':'尚未发现地标 · T 查看山河图');
+      if(!g.passage.toggleGuide(g))menu.toast(g.passage.muted||g.passage.known.size?'已收起指引 · G 恢复':'尚未发现地标 · T 查看山河图');
       draw();
     }
     if(k==='Digit4'&&g.travel.quickSword())sword=3;
@@ -380,26 +382,30 @@ async function boot(){
     if(!g||road.active||interrupted)return;
     if(expedition.active){expedition.paint();return}
     if(ceremony)ceremony.draw();
-    else {renderer.draw();progress(context,g,pause,!!touch);if(!pause){waymark(context,g,tracking,!!touch);drawFind(context,g,!!touch);drawSwap(context,g,!!touch)}}
+    else {renderer.draw();progress(context,g,pause,!!touch);if(!pause){waymark(context,g,!!g.passage.focus,!!touch);drawFind(context,g,!!touch);drawSwap(context,g,!!touch)}}
   }
   // High-refresh monitors can request several renders per 120 Hz tick.
   // A repeated frame contains no new animation, contacts or input.
-  let changed=false;
+  // A stalled display must not fast-forward an unseen half second of
+  // attacks and input. Preserve fixed simulation ticks; drop stale debt
+  // after 100 ms, including on resuming a throttled or suspended window.
+  let changed=false,stepsThisFrame=0;
   const loop=GameLoop({fps:120,clearCanvas:false,context,
-    update:dt=>{step(dt);changed=true},render:()=>{
+    update:dt=>{if(++stepsThisFrame<=12){step(dt);changed=true}},render:()=>{
+      stepsThisFrame=0;
       if(changed&&(!pause||expedition.fighting))draw();
       changed=false;
     }
   });
   if(manual||q.has('inspect')){
-    window.ink={get expedition(){return expedition},get shrine(){return g&&nearest(g)},get valley(){return road.screen},get tracking(){return tracking},forms:FORMS,get g(){return g},get renderer(){return renderer},get ceremony(){return ceremony},sound,input,loop,draw,
+    window.ink={get expedition(){return expedition},get shrine(){return g&&nearest(g)},get valley(){return road.screen},get tracking(){return tracking()},forms:FORMS,get g(){return g},get renderer(){return renderer},get ceremony(){return ceremony},sound,input,loop,draw,
       step(n,controls=null,render=true){
-        for(let i=0;i<n;i++)step(STEP,controls===null?null:{...NEUTRAL,...controls,evade:i===0?controls.evade:null,guard:i===0&&controls.guard,click:i===0?controls.click:false});
+        for(let i=0;i<n;i++)step(STEP,controls===null?null:{...NEUTRAL,...controls,skill:i===0?controls.skill:null,evade:i===0?controls.evade:null,guard:i===0&&controls.guard,click:i===0?controls.click:false});
         if(render)draw();
       },
       status:()=>g?{time:g.time,stats:g.stats,x:g.p.x,y:g.p.y,act:g.p.action?.kind,
         weapon:g.p.weapon.id,foes:g.foes.length,leaves:g.fx.particles.length,ground:renderer.ground.cache.size,hp:g.p.hp,
-        level:g.run.level,xp:g.run.xp,choices:g.run.choices,attributes:g.run.stats,auto,pause,profile:road.active&&road.screen.scene==='bag'}:null
+        level:g.run.level,xp:g.run.xp,choices:g.run.choices,attributes:g.run.stats,auto:false,skills:{...g.p.cooldown},pause,profile:road.active&&road.screen.scene==='bag'}:null
     };
   }
   if(manual&&!q.has('gallery')){menu.hide();play(null,{data:null,raw:null})}

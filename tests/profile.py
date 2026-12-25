@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     press('Enter');step(6)
     assert status()['level']==1
     press('e');p.keyboard.down('a');step(132)
-    pressed=status();assert pressed['auto'] and pressed['stats']['strikes']>0
+    pressed=status();assert not pressed['auto'] and pressed['stats']['strikes']==1 and pressed['skills']['e']>0
     p.mouse.down()
     press('Tab');p.mouse.up()
     p.keyboard.up('a')
@@ -52,7 +52,7 @@ with sync_playwright() as pw:
     p.mouse.wheel(0,-315)
     p.evaluate("ink.step(578,{mx:1,auto:true,sword:2,evade:'roll'})")
     second=p.evaluate("""()=>({same:sig()===before,zoom:ink.renderer.goalZoom,auto:ink.status().auto})""")
-    assert second['same'] and second['auto'] and second['zoom']==first['zoom']
+    assert second['same'] and not second['auto'] and second['zoom']==first['zoom']
     assert p.locator('#room [data-skin],#room [data-lift],#room [data-keep-skin]').count()==0
     result['frozen']={'before':first,'whileOpen':second}
     # C now opens the catalogue. Looking at a locked item, demonstrating
@@ -87,7 +87,7 @@ with sync_playwright() as pw:
     p.mouse.click(*point(close))
     assert not opened() and not p.evaluate('ink.sound.paused')
     assert p.evaluate('sig()===before')
-    assert p.evaluate('()=>{const i=ink.input();return !i.mx&&!i.my&&!i.click&&!i.fire&&!i.evade&&i.sword==null&&i.auto}')
+    assert p.evaluate('()=>{const i=ink.input();return !i.mx&&!i.my&&!i.click&&!i.fire&&!i.evade&&i.sword==null&&!i.auto&&!i.skill}')
     step(7);assert status()['time']>first['time']
     press('p');before=status()['time']
     press('Tab');step(462)

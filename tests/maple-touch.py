@@ -49,8 +49,8 @@ with sync_playwright() as pw:
         p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(70);field(1)
         fit('#journeyPad button')
     shot('field');fit('#journeyPad button')
-    assert p.locator('[data-cmd=auto]').get_attribute('aria-pressed')=='true'
-    tap('[data-cmd=auto]');before=ev('ink.g.p.y')
+    assert not p.locator('[data-cmd=auto]').count()
+    before=ev('ink.g.p.y')
     stick('#pad',0,-.37);field(96);finger('End')
     assert ev('ink.g.p.y')<before-180
     assert p.locator('#touch-seal').inner_text()=='触印'
@@ -66,9 +66,10 @@ with sync_playwright() as pw:
     ev('ink.valley.advanceIntro(.5)');fit('#skip');tap('#skip');scene('fight');assert ev('ink.valley.game.time')==0
     for name in ['#clock','#stage','#hp','#pause']:
         assert p.locator(name).evaluate("el=>getComputedStyle(el).color")=='rgb(255, 247, 223)',name
-    shot('fight');fit('#touchpad button,#stick,#auto,#pause,#sound')
+    shot('fight');fit('#touchpad button,#stick,#pause,#sound')
     tap('#cycle');step(6);assert ev('ink.valley.game.p.weapon.name')!=ev('ink.g.p.weapon.name')
-    tap('#auto');step(42)
+    assert not p.locator('#auto').count()
+    p.touchscreen.tap(210,390);step(42)
     stick('#stick',.36,0);step(43)
     assert ev('ink.valley.game.p.x')>30
     # Keep the stick held while a second finger triggers a roll.
@@ -77,7 +78,7 @@ with sync_playwright() as pw:
     assert ev('ink.valley.game.stats.rolls')==1
     checks.append('portrait field stick, entry, skippable passage, switch, attack, two-finger roll')
     p.set_viewport_size({'width':844,'height':390});step(6)
-    shot('wide-fight');fit('#touchpad button,#stick,#auto,#pause,#sound')
+    shot('wide-fight');fit('#touchpad button,#stick,#pause,#sound')
     tap('[data-dodge=dash]');step(44)
     assert ev('ink.valley.game.stats.dashes')==1
     tap('#pause');scene('paused');shot('paused');fit('#result button')

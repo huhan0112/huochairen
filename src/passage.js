@@ -1,7 +1,7 @@
 import alea from 'alea';
 import {site,nearbyShrines} from './maple-shrine.js';
 import {TILE} from './world-scale.js';
-import {need} from './growth.js';
+import {need,killXP,MAX_LEVEL} from './growth.js';
 
 // Positions are pegged to the four-way lanes shared by chunk corners.
 // Every macro-region has its own ferry. Its river bank is chosen independently
@@ -9,6 +9,20 @@ import {need} from './growth.js';
 const cells=new WeakMap(), SECTOR=64*TILE;
 const D=Math.hypot;
 export const distance=(a,b)=>D(a.x-b.x,a.y-b.y);
+// Bearings always start at the hero, independent of view centre, zoom,
+// camera projection or facing. Screen Y increases southward.
+const winds=['东','东南','南','西南','西','西北','北','东北'];
+export function bearing(p,s,last=''){
+  if(s.x===p.x&&s.y===p.y)return '此处';
+  const a=Math.atan2(s.y-p.y,s.x-p.x)*4/Math.PI,i=winds.indexOf(last);
+  // Hold the current word for an extra 4.5 degrees either side of a
+  // boundary. The arrow continues to use the exact heading every frame.
+  if(i>=0&&Math.abs((a-i+20)%8-4)<=.6)return last;
+  return winds[(Math.round(a)+8)%8];
+}
+export function direction(p,s,last=''){
+  return distance(p,s)<=(s.kind==='bell'?150:135)?'已抵达':bearing(p,s,last)+'方';
+}
 export const cellKey=(x,y)=>x+','+y;
 export const REVEAL=720, GRID=160, OPEN=300, CYCLE=900;
 export const GOODS=[
@@ -63,6 +77,19 @@ export function ferry(land,i=0,j=0){
 }
 export function localFerry(land,x,y){
   return ferry(land,Math.round(x/SECTOR),Math.round(y/SECTOR));
+}
+// A macro-region boundary is not necessarily a watershed. Only evaluate a
+// neighbour if its maximum placement radius could beat the current ferry.
+export function nearestFerry(land,x,y){
+  const a=Math.round(x/SECTOR),b=Math.round(y/SECTOR);
+  let best=ferry(land,a,b),d=D(best.x-x,best.y-y);
+  if(d+12000<SECTOR-Math.max(Math.abs(x-a*SECTOR),Math.abs(y-b*SECTOR)))return best;
+  for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
+    if(i===a&&j===b||D(x-i*SECTOR,y-j*SECTOR)>d+12000)continue;
+    const other=ferry(land,i,j),r=D(other.x-x,other.y-y);
+    if(r<d||r===d&&other.id<best.id){best=other;d=r}
+  }
+  return best;
 }
 export function readSite(land,key){
   const [kind,id]=key.split(':'),[i,j]=id.split(',').map(Number);
@@ -125,30 +152,47 @@ export class Passage{
   }
   reveal(x,y){
     const u=Math.floor(x/GRID),v=Math.floor(y/GRID);
+    let marks=0;
     for(let i=u-5;i<=u+5;i++)for(let j=v-5;j<=v+5;j++){
       if(((i+.5)*GRID-x)**2+((j+.5)*GRID-y)**2>REVEAL**2)continue;
       const key=cellKey(Math.floor(i/16),Math.floor(j/16));
       let rows=this.pages.get(key);
       if(!rows)this.pages.set(key,rows=new Uint16Array(16));
-      rows[j&15]|=1<<(i&15);
+      const bit=1<<(i&15);
+      // One survey point per 4x4 area. The fog bit is the receipt. Crossing
+      // a chunk seam, reloading, or doubling back can never pay it twice.
+      if(!(rows[j&15]&bit)&&(i&3)===1&&(j&3)===1)marks++;
+      rows[j&15]|=bit;
     }
+    return marks;
   }
-  observe(g){
+  observe(g,travelling=false){
     const {x,y}=g.p,u=Math.round(x/65),v=Math.round(y/65);
     if(this.u!==u||this.v!==v){
       this.u=u;this.v=v;
       // Reveal from the centre of the observation step. Stopping a few
       // units inside that step and reloading must not grant extra cells.
-      this.reveal(u*65,v*65);
-      this.gate=localFerry(g.land,x,y);
+      const marks=this.reveal(u*65,v*65);
+      let sites=0;
+      this.gate=nearestFerry(g.land,x,y);
       const tree=nearbyShrines(g.land,x,y)[0];
+      this.headings??={};
       for(const s of [this.gate,{...tree,kind:'maple'}]){
+        const word=this.bearing(g.p,s);
+        this.headings[s.kind]={word,id:s.id};
         const key=landmarkKey(s);
         if(!this.known.has(key)&&distance(s,g.p)<525){
-          this.known.set(key,s);this.epoch++;
+          this.known.set(key,s);this.epoch++;sites++;
           if(s.kind==='bell')this.hasFerry=true;
           this.message='发现'+titleOf(s)+' · T 查看山河图';
         }
+      }
+      // No XP when constructing a scroll, looking at the map, or importing.
+      if(travelling&&(marks||sites)&&g.run.level<MAX_LEVEL){
+        const unit=killXP(g.run.level,0);
+        const xp=marks*Math.max(1,Math.round(unit*.64))+sites*unit*6;
+        g.run.earn(xp);g.lastEarn=g.time;
+        g.survey={xp,site:!!sites,at:g.time};
       }
     }
     if(this.tide<0&&this.stage<3&&g.run.level>=10&&this.hasFerry){
@@ -180,14 +224,41 @@ export class Passage{
     this.stage=4;this.epoch++;return true;
   }
   focusSite(){return this.known.get(this.focus)}
+  bearing(p,s){
+    const prev=this.headings?.[s.kind||'maple'];
+    return bearing(p,s,prev?.id===s.id?prev?.word:'');
+  }
+  direction(p,s){
+    const prev=this.headings?.[s.kind||'maple'];
+    return direction(p,s,prev?.id===s.id?prev?.word:'');
+  }
+  // Hints do not create a waypoint or a save record. A manually selected
+  // site stays pinned even after crossing into a different region.
+  guideKind(g){
+    return g.run.level>=10&&this.stage<3?'bell':g.run.level>=5&&g.run.level<10?'maple':'';
+  }
+  guide(g,nearTree=null){
+    const kind=this.guideKind(g);
+    if(!kind||kind===this.muted)return null;
+    if(kind==='bell')return this.gate;
+    return nearTree||nearbyShrines(g.land,g.p.x,g.p.y)[0];
+  }
+  toggleGuide(g){
+    const kind=this.guideKind(g);
+    if(this.focus||this.guide(g)){
+      this.focus='';this.muted=kind;this.hidden=true;return false;
+    }
+    this.muted='';this.hidden=false;
+    if(this.guide(g))return true;
+    return this.toggle(g);
+  }
   // A request for a rumour gives one bearing in words. It never registers a
   // waypoint, opens an unexplored page or enables precise tracking through fog.
   rumour(g){
     const bell=g.run.level>=10&&this.stage<3;
     if(g.run.level<5||[...this.known.values()].some(s=>s.kind===(bell?'bell':'maple')))return '';
     const s=bell?this.gate:nearbyShrines(g.land,g.p.x,g.p.y)[0];
-    const a=Math.atan2(s.y-g.p.y,s.x-g.p.x);
-    const dir=['东','东南','南','西南','西','西北','北','东北'][(Math.round(a*4/Math.PI)+8)%8];
+    const dir=this.bearing(g.p,s);
     return bell?'水面传来钟声，听着像在'+dir+'边。':'一片红枫从'+dir+'边飘来，叶上有一道旧印。';
   }
   canEnter(g){return this.open&&g.run.level>=10&&!this.done&&this.stage<3&&distance(g.p,this.gate)<=150}

@@ -1,6 +1,7 @@
 import {switchLabel} from './seal/loot.js';
 import {covered,defend,ROLES} from './encounter.js';
 import {cancelMove} from './duel.js';
+import {advanceSkill,skillFor,spreadShock} from './skills.js';
 import {advanceMotion} from './motion.js';
 import {guard,slip,deflect,press,specialHit} from './riposte.js';
 import {Land} from './world.js';
@@ -32,10 +33,11 @@ function nextTime(ac,dt){
     u<ac.cut.chain?b+(u-end)*(ac.cut.chain-b)/(ac.cut.chain-end):u;
   return ac.dur*f;
 }
-export const NEUTRAL=Object.freeze({mx:0,my:0,aim:null,fire:false,click:false,auto:false,evade:null,guard:false,sword:null});
+export const NEUTRAL=Object.freeze({mx:0,my:0,aim:null,fire:false,click:false,auto:false,skill:null,evade:null,guard:false,sword:null});
 export function fighter(){
   const p={x:0,y:0,a:.23,vx:0,vy:0,kx:0,ky:0,moveA:0,run:0,phase:0,clock:0,
     action:null,formHistory:[],formIndex:0,lastForm:-10,wait:0,queued:0,evade:null,dodgeBuffer:0,rollCD:0,dashCD:0,
+    cooldown:{q:0,e:0},recharge:{q:0,e:0},pendingSkill:null,
     weapon:SWORDS[0],swap:null,special:0,transition:1,blendTime:.07,guardBuffer:0,guardCD:0,counterUntil:0,
     freeze:0,recoil:0,recoilA:0,immune:0,wound:0,hp:100,maxHP:100,heal:0,down:0,ghost:0,stepIndex:0};
   p.pose=poseAt(p);cloth(p,STEP);
@@ -83,7 +85,12 @@ export class Game{
     this.travel?.kill(this,e);
     if(this.run.level>=MAX_LEVEL)return;
     const value=e.xp??killXP(this.run.level,e.kind);
-    this.run.earn(value);
+    // Walking stores up to four normal foes' worth of travel credit. It
+    // requires an actual kill to cash out. Lunges and holding against a wall
+    // cannot farm it. Not a multiplier on elites, equipment or healing.
+    const bonus=Math.floor(this.roadCredit||0);
+    if(bonus){this.roadCredit-=bonus;this.survey={xp:bonus,road:true,at:this.time}}
+    this.run.earn(value+bonus);
     this.lastEarn=this.time;
     // Light trails are purely visual. Save/reload and merging particles
     // cannot drop or duplicate any of the experience credited on a kill.
@@ -95,7 +102,7 @@ export class Game{
   tick(dt,input=NEUTRAL){
     if(this.run.choices)return;
     const p=this.p,cam=this.cam;
-    if(input.mx||input.my||input.fire||input.click||input.evade||input.guard||input.auto)this.started=true;
+    if(input.mx||input.my||input.fire||input.click||input.evade||input.guard||input.auto||input.skill)this.started=true;
     this.time+=dt;
     if(this.started)this.age+=dt;
     this.difficulty=pressure(this.age,this.run.level);
@@ -123,11 +130,11 @@ export class Game{
     this.land.wildlife(p,dt);
     if(this.started&&!this.quiet&&!p.down)swarm(this,dt);
     if(!p.down){
-      this.advanceLevel();
       if(this.passage){
         if(this.started)this.passage.advance(dt);
-        this.passage.observe(this);
+        this.passage.observe(this,this.started);
       }
+      this.advanceLevel();
     }
     if(!this.started)for(const e of this.foes)e.anim+=dt*2.6;
     const speed=hypot(p.vx,p.vy);
@@ -151,6 +158,8 @@ export class Game{
   timers(dt){
     const p=this.p;
     for(const k of ['recoil','immune','wound','rollCD','dashCD','guardCD','guardBuffer','wait','queued','dodgeBuffer','special','ghost'])p[k]=max(0,p[k]-dt*(k==='recoil'?6.1:1));
+    for(const key of ['q','e'])if(p.cooldown[key]>0)p.cooldown[key]=max(0,p.cooldown[key]-dt);
+    if(p.pendingSkill&&this.time>p.pendingSkill.until)p.pendingSkill=null;
     p.heal+=dt;
     if(p.heal>8&&p.hp<p.maxHP&&p.down<=0){this.heal(20);p.heal=4}
     for(const e of this.changed){
@@ -201,7 +210,8 @@ export class Game{
     this.sound(kind);this.sound('cloth',roll?.95:1.15);
   }
   startAttack(a,input=NEUTRAL){
-    this.beginCut(chooseCut(this.p,this.foes,a,input,this.time),a);
+    const skill=input.skill&&skillFor(this.p.weapon,input.skill);
+    this.beginCut(skill||chooseCut(this.p,this.foes,a,input,this.time),a);
   }
   beginCut(cut,a){
     const p=this.p,w=p.weapon;
@@ -209,11 +219,16 @@ export class Game{
     p.formHistory.unshift(cut.id);
     if(p.formHistory.length>15)p.formHistory.pop();
     p.lastForm=p.clock;p.formIndex++;
-    const rate=this.run.stats.speed/100;
+    const rate=cut.slot?min(1.32,1+(this.run.stats.speed-100)*.0025):this.run.stats.speed/100;
+    if(cut.slot){
+      p.cooldown[cut.slot]=p.recharge[cut.slot]=cut.cool;
+      this.lastSkill={cut,at:this.time};
+    }
     changePose(p,(cut.dash?.038:cut.turn||cut.brace?.085:cut.low?.057:.067)/w.speed/Math.pow(rate,.86));
+    if(cut.slot)p.blendTime=min(.085,cut.dur*(cut.active[0]-.03))/rate;
     p.a=a;
     // An outfit changed between frames cannot change a blade already in motion.
-    p.action={kind:'attack',cut,rootX:p.x,rootY:p.y,sample:this.practice?.group||0,power:this.run.stats.power,crit:this.run.stats.crit,t:0,dur:cut.dur/w.speed,rate,elapsed:0,dir:a,entry:a,pass:0,window:passBounds(cut,0),hit:new Set(),
+    p.action={kind:'attack',cut,rootX:p.x,rootY:p.y,sample:this.practice?.group||0,power:this.run.stats.power,crit:this.run.stats.crit,t:0,dur:cut.slot?cut.dur:cut.dur/w.speed,rate,elapsed:0,dir:a,entry:a,pass:0,window:passBounds(cut,0),hit:new Set(),
       confirmed:false,swung:false,prev:null,trail:null,school:p.school,counter:p.counterUntil>this.time};
     p.counterUntil=0;
     p.queued=0;p.special=0;p.wait=0;
@@ -231,6 +246,16 @@ export class Game{
     const moving=!!(input.mx||input.my);
     const fire=input.fire||input.auto&&(!this.ring||this.foes.some(e=>!e.dead&&!e.withdraw&&dist(e,p)-e.r<201));
     const moveDir=moving?atan2(input.my,input.mx):p.a;
+    // Buffer one edge, including through local hit-stop. Aim belongs to the
+    // press; the blade and stats belong to the eventual release after a swap.
+    if((input.skill==='q'||input.skill==='e')&&p.cooldown[input.skill]<=.12){
+      // A long two-handed basic attack must not swallow a single tap.
+      // Keep the command through its first legal recovery, including the
+      // impact pause. Active-to-active chains keep a short, fixed buffer.
+      const recover=old?.cut&&!old.cut.slot?
+        ((old.cut.active[1]+.025)*old.dur-old.t)/old.rate+.145:0;
+      p.pendingSkill={slot:input.skill,dir:input.aim??(moving?moveDir:p.a),until:this.time+max(.42,recover)};
+    }
     if(input.click)p.queued=old?max(.19,old.dur-old.t+.09):.19;
     if(input.evade){p.evade=input.evade;p.dodgeBuffer=.235}
     if(input.guard&&p.guardCD<.105)p.guardBuffer=.115;
@@ -243,12 +268,15 @@ export class Game{
       old.kind==='guard'&&(old.used||progress>=.79);
     if(evade&&ready&&p[evade+'CD']<=0)this.startEvade(evade,this.aim(input,true));
     else if(p.guardBuffer>0&&ready&&!p.guardCD)guard(this,this.aim(input));
+    if(p.action!==old)p.pendingSkill=null;
     // Local hit-stop only; input and environment keep clocking.
     if(p.freeze>0){p.freeze=max(0,p.freeze-dt);return}
     p.clock+=dt;
-    const chain=fire||p.queued>0;
+    const want=p.pendingSkill;
+    const cast=want&&p.cooldown[want.slot]<=0;
+    const chain=fire||p.queued>0||cast;
     if(p.action===old&&old){
-      const stop=chain?(old.kind==='attack'?old.cut.chain:old.kind==='dash'?.65:
+      const stop=chain?(old.kind==='attack'?cast&&!old.cut.slot?Math.min(old.cut.chain,old.cut.active[1]+.025):old.cut.chain:old.kind==='dash'?.65:
         old.kind==='guard'?old.deflected!=null?(old.deflected+.066)/old.dur:.92:.855):1;
       if(progress>=stop||old.hold){
         // Extra recovery is an opt-in practice control. An evade above can
@@ -270,7 +298,10 @@ export class Game{
         }
         p.swap=null;
       }
-      if(chain)this.startAttack(this.aim(input),input);
+      if(cast){
+        p.pendingSkill=null;
+        this.startAttack(want.dir,{...input,skill:want.slot});
+      }else if(!want&&(fire||p.queued>0))this.startAttack(this.aim(input),input.skill?{...input,skill:null}:input);
     }
     const ac=p.action;
     const next=ac?.hold?ac.t:ac?nextTime(ac,dt):0;
@@ -285,7 +316,7 @@ export class Game{
         // At high attack speeds the clock is warped. Count the additional
         // 60 ms in real time and lock the direction on the first contact.
         if(redirect&&t>=cut.active[0]*.88&&ac.turnUntil==null)ac.turnUntil=this.time+.06;
-        if((t<cut.active[0]*.88+extraAim||redirect&&!ac.confirmed&&this.time<ac.turnUntil)&&fire){
+        if((t<cut.active[0]*.88+extraAim||redirect&&!ac.confirmed&&this.time<ac.turnUntil)&&fire&&!cut.slot){
           // Don't chase a second target behind the hand during a windup.
           // A deliberate reversal will start with the next strike.
           const delta=wrap(this.aim(input)-ac.entry);
@@ -297,15 +328,36 @@ export class Game{
         const a=cut.dash?.03:cut.brace?.346:cut.thrust?.235:.17+heft*.054,b=cut.thrust?.54:cut.brace?.627:.555;
         forward=(ease(nt,a,b)-ease(t,a,b))*cut.advance/dt/Math.pow(ac.rate,.53);
         // Short check-step in place. Avoid sliding across an entire field on hold.
-        if(!moving&&!cut.dash){
+        if(!moving&&!cut.dash&&!cut.slot){
           const target=this.foes.some(e=>!e.dead&&dist(e,p)<226&&cos(toward(p,e)-p.a)>.45);
           forward*=target?.72:.26;
         }
         // A lunge cannot reverse a retreat or pull a strafing character
         // off line. The upper body and blade still extend toward the target.
         const dot=input.mx*cos(p.a)+input.my*sin(p.a);
-        if(moving)forward*=ease(dot,.06,.96);
+        if(moving&&!cut.slot)forward*=ease(dot,.06,.96);
         control=mix(cut.thrust?.64:cut.turn?.82:.88,.9,moving?ease(dot,.84,-.2):0);
+        if(cut.slot){
+          forward=(advanceSkill(cut,nt)-advanceSkill(cut,t))*cut.advance/dt;
+          control=cut.shock?.14:cut.turn?.54:cut.breach?.26:.32;
+          if(cut.breach&&forward>0){
+            // Stop the check-step in front of a close guard. Otherwise the
+            // raised edge would sail over its head before descending.
+            const x=cos(p.a),y=sin(p.a);
+            for(const e of this.foes){
+              if(e.dead||e.withdraw)continue;
+              const dx=e.x-p.x,dy=e.y-p.y,along=dx*x+dy*y;
+              if(along>0&&along<132&&abs(dx*y-dy*x)<e.r+12){
+                const space=max(0,along-e.r-46);
+                forward=min(forward,space/dt);
+                if(dot>0)control*=ease(space,0,48);
+              }
+            }
+          }
+          if(cut.slot==='q'&&!cut.breach&&nt>.185&&nt<.69&&p.ghost<=0){
+            this.fx.ghost(p,.106);p.ghost=.048;
+          }
+        }
         if(!ac.swung&&nt>=cut.active[0]-.043){
           this.sound(cut.turn||cut.strong?'heavy':cut.thrust?'thrust':'swish',p.weapon.speed*(cut.tone||1));
           ac.swung=true;
@@ -337,6 +389,10 @@ export class Game{
     const vx=(p.x-px)/dt,vy=(p.y-py)/dt;
     const distance=hypot(vx,vy),stride=min(hypot(p.vx,p.vy),distance);
     p.travel=distance*dt;
+    if(this.passage&&this.travel&&moving&&normal&&stride>20&&this.run.level<MAX_LEVEL){
+      const unit=killXP(this.run.level,0);
+      this.roadCredit=min(unit*4,(this.roadCredit||0)+dt*min(329,stride)*unit/315);
+    }
     if(normal&&stride>9)p.moveA=angleMix(p.moveA,atan2(p.vy,p.vx),decay(32,dt));
     p.run=mix(p.run,normal?clamp((moving?distance:stride)/267):0,decay(20,dt));
     const alignment=cos(p.moveA-p.a);
@@ -378,6 +434,7 @@ export class Game{
       if(!ac||wet)this.sound(wet?'water':'step');
     }
     if(count===1&&ac?.kind==='attack')this.sweep(ac,nt);
+    if(ac?.cut?.shock)spreadShock(this,ac,nt);
   }
   sweep(ac,t,offset=0){
     const p=this.p,blade=p.pose.edge,cut=ac.cut;
@@ -386,6 +443,10 @@ export class Game{
     const at=v=>[p.x+v[0]*HERO_SCALE,p.y+v[1]*HERO_SCALE,v[2]*HERO_SCALE];
     const tip=at(blade.tip),guard=at(blade.guard),from=[p.x,p.y,blade.hand[2]*HERO_SCALE];
     const outer=[p.x+blade.tipWind[0],p.y+blade.tipWind[1],blade.tipWind[2]*HERO_SCALE];
+    if(cut.wind){
+      const extension=cut.wind*ease(t,cut.active[0]-.08,cut.active[0]+.055)*ease(t,cut.active[1]+.09,cut.active[1]-.03);
+      outer[0]+=blade.dir[0]*extension;outer[1]+=blade.dir[1]*extension;
+    }
     if(!ac.pass&&passAt(cut,t)){
       ac.pass=1;ac.window=passBounds(cut,1);
       ac.hit.clear();ac.trail=null;ac.prev=null;ac.confirmed=false;ac.contact=null;
@@ -440,7 +501,7 @@ export class Game{
     if(t>=start&&t<=end){
       const prev=ac.prev||sample;
       const slices=Math.ceil(hypot(outer[0]-prev.outer[0],outer[1]-prev.outer[1])/12)||1;
-      const range=p.weapon.length+165;
+      const range=p.weapon.length+165+(cut.wind||0);
       const candidates=[...this.foes,...this.land.animals,...this.land.near(p.x,p.y,range)];
       for(const e of candidates){
         if(e.dead||ac.hit.has(e)||abs(e.x-p.x)>range+e.r||abs(e.y-p.y)>range+e.r)continue;
@@ -614,7 +675,7 @@ export class Game{
       p.down=1.18;p.action=null;p.focus=null;this.swapNotice=null;p.formHistory.length=0;p.formIndex=0;p.freeze=0;p.vx=p.vy=0;
       this.stats.downs++;
       this.run=new Journey();this.age=0;this.killsToHeal=0;this.seq=0;this.lights=[];
-      this.deathNotice=3.2;this.feedback.focus=null;
+      this.deathNotice=3.2;this.feedback.focus=null;this.survey=null;this.roadCredit=0;this.lastSkill=null;p.pendingSkill=null;p.cooldown.q=p.cooldown.e=0;
       p.maxHP=100;p.queued=p.special=p.wait=p.dodgeBuffer=0;p.swap=null;
       p.guardCD=p.guardBuffer=p.counterUntil=0;p.answer=null;
       if(this.travel?.fitted)this.travel.equip(this,this.travel.gear);

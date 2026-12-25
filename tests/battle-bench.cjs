@@ -60,7 +60,8 @@ for(let run=0;run<+passes;run++){
  }
  const profile=mode.includes('trace')?await p.context().newCDPSession(p):null;
  if(profile){await profile.send('Profiler.enable');await profile.send('Profiler.start')}
- await p.keyboard.press('e');await p.evaluate(()=>startBattle());
+ await p.mouse.move(+width*.74,+height*.48);await p.mouse.down();
+ await p.evaluate(()=>startBattle());
  if(!mode.includes('equal')){
    await p.waitForTimeout(5750);await p.keyboard.down('d');await p.waitForTimeout(1350);await p.keyboard.press('Shift');
    await p.waitForTimeout(1650);await p.keyboard.up('d');await p.keyboard.down('w');await p.waitForTimeout(3050);

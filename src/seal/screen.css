@@ -25,7 +25,7 @@ h1{font-size:calc(96*var(--u));letter-spacing:.04em;margin-top:.08em}
 nav,.tabs,.pauseKeys{display:flex;align-items:center;gap:1em}
 nav{font:clamp(16px,calc(24*var(--u)),43px)/1.2 var(--kai);letter-spacing:.07em}
 nav i{height:.9em;width:1px;background:#fff6d68a}
-nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hover:enabled,#auto:hover:enabled{color:#ffda90}
+nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hover:enabled{color:#ffda90}
 #bagCount{font:.73em/1 Georgia;color:#ffe3b2}
 #stone{position:absolute;left:calc(50% + max(21.05vw,37.38vh));top:calc(50% - max(8.5vw,15.1vh));width:calc(92*var(--u));height:calc(92*var(--u));margin:calc(-46*var(--u)) 0 0 calc(-46*var(--u))}
 #stone b,#stone b:before,#stone b:after{position:absolute;border-radius:50%;border:1px solid #ffed9d;inset:28%;box-shadow:0 0 1em #e95b1b}
@@ -59,7 +59,7 @@ nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hov
 .footband{inset:auto 0 0;align-items:end;background:linear-gradient(transparent,#0b211ee8);padding:0 3.7vw 3.2vh}
 .headband button,.footband button{pointer-events:auto}
 .corner h2{font-size:calc(35*var(--u));margin-bottom:.25em}
-.corner small,.pauseKeys,.guide,#auto{font:clamp(14px,calc(19*var(--u)),28px)/1.28 var(--kai)}
+.corner small,.pauseKeys,.guide,.skillKeys{font:clamp(14px,calc(19*var(--u)),28px)/1.28 var(--kai)}
 .corner small{color:#ffedbd}
 .clock{position:absolute;top:1.7vh;left:50%;text-align:center;transform:translateX(-50%)}
 .clock:before{content:"";position:absolute;inset:-1.5em -2.6em -.8em;z-index:-1;background:radial-gradient(ellipse,#0e211dcb 10%,#0e211db5 36%,transparent 72%)}
@@ -68,13 +68,13 @@ nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hov
 #sound{display:inline-flex;gap:.45em;align-items:center;padding:.18em .36em .23em;transition:color .15s}
 #sound:before{content:"";width:.37em;height:.37em;transform:rotate(45deg);border:1px solid currentColor}
 #sound[aria-pressed="true"]{color:#ffe09f}#sound[aria-pressed="true"]:before{background:#ffdb86;box-shadow:0 0 7px #ffcb6377}
-.pauseKeys,.corner small,#auto,#bossLife{font-family:var(--brush)}
+.pauseKeys,.corner small,.skillKeys,#bossLife{font-family:var(--brush)}
 .pauseKeys{padding-top:.37em}.pauseKeys button{white-space:nowrap}
 .guide{font-size:clamp(13px,calc(17.5*var(--u)),30px);opacity:.93}
 .life{flex:0 0 16%;white-space:nowrap}.life span{font:1.32em/1 var(--brush)}
 .life b{float:right;font:.96em/1.3 Georgia}.life>div,#bossLife>div{margin-top:.41em;position:relative;background:#212122bf;border:1px solid #f7df9d;padding:2px;box-shadow:0 1px 4px #08090640;transform:skewX(-15deg)}
 .life i,#bossLife i{height:calc(6*var(--u));display:block;background:linear-gradient(90deg,#a32113,#fd5b28)}
-#auto[aria-pressed="true"]{color:#ffe098}
+.skillKeys{color:#ffe098}
 #bossLife{position:absolute;left:50%;bottom:9.5%;transform:translateX(-50%);width:min(26vw,44vh);text-shadow:0 1px 3px #421f10;color:#ffedbf;text-align:center;font:calc(21*var(--u))/1 var(--kai);pointer-events:none}
 #bossLife span{background:linear-gradient(90deg,transparent,#3b2119da 23%,#392117d1 77%,transparent);padding:.22em 2em}
 #bossLife i{background:linear-gradient(90deg,#952316,#cc481c)}

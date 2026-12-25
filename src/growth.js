@@ -1,8 +1,8 @@
 // Each of the 99 choices is stored as a compact pair. Recompute stats on load,
 // so fractional bonuses cannot drift across repeated saves or be applied twice.
 export const MAX_LEVEL=100;
-// Denser waves leave per-enemy payouts unchanged. Existing archives keep
-// their exact XP and thresholds. Only damage-confirmed kills give points.
+// Leave thresholds unchanged: old scrolls keep both their exact XP and their
+// progress. Rebalance future earnings, including newly explored land.
 export {killXP} from './encounter.js';
 export const RANKS=[
   {name:'普通',mult:1,hue:'#edf1dc'},

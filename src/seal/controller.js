@@ -1,3 +1,4 @@
+import {skillKey,skillHelp,clearCombatInput} from '../skills.js';
 import {SWORDS} from '../weapons.js';
 import {warnAt,contains} from '../threats.js';
 import {CATALOGUE} from '../catalogue.js';
@@ -28,7 +29,7 @@ const coarse=matchMedia('(pointer:coarse)').matches;
 let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gameArgs=new URLSearchParams(location.search);
 const manual=gameArgs.has('probe');
-let art,map,atlas,g,view,scene='home',auto=coarse,raf=0,previous=null,carry=0,toastTimer,ready=false;
+let art,map,atlas,g,view,scene='home',skill=null,raf=0,previous=null,carry=0,toastTimer,ready=false;
 let left=false,click=false,parry=false,mouse=null,evade=null,sword=null,stick=null,move=[0,0],stage=-1;
 let guard=0,unsealTime=0,interrupted=false,paintRevision=0,retry=0;
 // This compact battle, unlike the open world, repaints a single full-screen
@@ -63,7 +64,7 @@ function goBack(){
 }
 function enter(travel,type){
   state.travel=travel;state.book=travel.kit.book;state.sword=travel.sword;state.gear=travel.kit.gear.slice();state.series=travel.kit.series.slice();
-  state.d=travel.level>=trials[travel.kit.lastTier??0].level?(travel.kit.lastTier??0):0;finished=false;auto=travel.auto;reduced=travel.reduced;
+  state.d=travel.level>=trials[travel.kit.lastTier??0].level?(travel.kit.lastTier??0):0;finished=false;reduced=travel.reduced;
   $('sound').textContent=sound.muted?'静音':'声音开';$('sound').setAttribute('aria-pressed',!sound.muted);
   $('openMaterials').hidden=!host?.openMaterials||travel.showcase||type!=='bag';
   if(type){prior='away';setScene(type);paperBook.show(type)}else home();
@@ -77,7 +78,8 @@ function notice(text){
   toastTimer=setTimeout(()=>$('toast').hidden=true,1700);
 }
 function resetInput(){
-  parry=click=left=false;sword=evade=mouse=stick=null;
+  parry=click=left=false;skill=sword=evade=mouse=stick=null;
+  if(g)clearCombatInput(g.p);
   keys.clear();move=[0,0];$('stick').firstElementChild.style.transform='';
 }
 function setScene(s){
@@ -127,13 +129,6 @@ function sheet(type,reward){
 function select(d){
   if(!trials[d]||state.travel&&trials[d].level>state.travel.level)return;
   state.d=d;refresh();
-}
-function toggleAuto(){
-  auto=!auto;autoLabel();
-}
-function autoLabel(){
-  $('auto').innerHTML=(auto?'自动挥剑 · 开':'自动挥剑 · 关')+' <kbd>E</kbd>';
-  $('auto').setAttribute('aria-pressed',auto);
 }
 function toggleSound(){
   sound.mute();$('sound').textContent=sound.muted?'静音':'声音开';
@@ -218,8 +213,8 @@ function pause(){
   if(scene!=='fight')return;
   setScene('paused');
   $('result').innerHTML='<span class="serial">丹 枫 谷　/　'+g.rule.name+'</span><h2>暂歇</h2><p class="summary">击破守卫阵，斩退朱枫山魈。</p>'+
-  '<p class="resNotes">'+(coarse?'摇杆移动，按住挥剑，点「换」换武器。<br>点「滚」「冲」闪避，点「弹」格挡。':'WASD 移动　·　左键挥剑　·　E 自动　·　右键 弹反<br>Shift 闪避　·　1 / 2 / 3 换武器'+(g.gear[5]>=0?'　·　4 '+g.steel.name:''))+
-  '<br>临击闪避或弹剑后出剑反击，破势后再出剑处决。<br>冲撞和地面攻击不可格挡。失守或离开不消耗首胜与保底。</p>'+
+  '<p class="resNotes">'+(coarse?'摇杆移动，按住挥剑，点「换」换武器。<br>点「滚」「冲」闪避，点「弹」格挡。':'WASD 移动　·　左键挥剑　·　右键 弹反<br>Shift 闪避　·　1 / 2 / 3 换武器'+(g.gear[5]>=0?'　·　4 '+g.steel.name:''))+
+  '<br>'+skillHelp(g.p.weapon)+'<br>临击闪避或弹剑后出剑反击，破势后再出剑处决。<br>冲撞和地面攻击不可格挡。失守或离开不消耗首胜与保底。</p>'+
   '<div class="endBtns"><button data-home>放弃本次守印</button><button class="red" data-resume>继续守印</button></div>';
 }
 function resume(){
@@ -238,11 +233,11 @@ function input(){
     const ay=(((mouse[1]-innerHeight*.5)/view.scale+f.dy)/f.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
     if(Math.hypot(ax,ay)>10)aim=Math.atan2(ay,ax);
   }
-  const o={mx:x/len,my:y/len,aim,fire:left,auto:!left&&(keys.has('KeyJ')||auto),click,evade,sword,guard:parry};
-  parry=click=false;evade=sword=null;return o;
+  const o={mx:x/len,my:y/len,aim,fire:left||keys.has('KeyJ'),skill,click,evade,sword,guard:parry};
+  parry=click=false;skill=evade=sword=null;return o;
 }
 function run(count,controls){
-  for(let i=0;i<count&&g.status==='fighting';i++)g.step(controls?{...controls,evade:i?null:controls.evade,guard:!i&&controls.guard,click:i?false:controls.click}:input());
+  for(let i=0;i<count&&g.status==='fighting';i++)g.step(controls?{...controls,skill:i?null:controls.skill,evade:i?null:controls.evade,guard:!i&&controls.guard,click:i?false:controls.click}:input());
   draw();
   if(g.status!=='fighting')finish();
 }
@@ -297,7 +292,7 @@ function beginEncounter(){
   view=new SealView(context(),art,g,scenery);
   $('guide').textContent='WASD 移动　左键 挥剑　右键 弹反　Shift 闪避　1–3 换刃'+(g.gear[5]>=0?'　4 '+g.steel.name:'');
   if(coarse)$('guide').textContent='';
-  autoLabel();setScene('fight');draw();schedule();
+  setScene('fight');draw();schedule();
 }
 function bind(){
   const canvas=$('play'),pad=$('stick');
@@ -317,7 +312,6 @@ function bind(){
     if(b.id==='viewArt')setScene('art');
     if(b.id==='returnArt')home();
     if(b.id==='sound')toggleSound();
-    if(b.id==='auto')toggleAuto();
     if(b.id==='cycle'&&scene==='fight')sword=(Math.max(0,+b.dataset.current)+1)%(g.gear[5]>=0?4:3);
     if(b.id==='pause')pause();
     if(e.detail>0)b.blur();
@@ -340,7 +334,7 @@ function bind(){
       if(e.repeat)return;
       if(k==='Escape'||k==='KeyP'||k==='Tab')pause();
       else if(k==='KeyM')toggleSound();
-      else if(k==='KeyE')toggleAuto();
+      else if(skillKey(k))skill=skillKey(k);
       else if(k==='KeyJ')click=true;
       else if(k==='ShiftLeft'||k==='ShiftRight')evade='dash';
       else if(/^Digit[1234]$/.test(k))sword=+k[5]-1;

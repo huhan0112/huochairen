@@ -64,6 +64,14 @@ function controls(p) {
       const spin=ac.cut.turn?k[0]*RAD:0;
       const tiltA=ac.cut.turn?c.hip:a;
       c.face=a+spin+(ac.cut.turn?0:k[1]*RAD*.19);
+      if(ac.cut.slot){
+        // Eyes find the next quarter-turn before the shoulders; sight
+        // settles on the chosen heading before the sword comes to rest.
+        const u=ease(t,.026,.18)*ease(t,.955,.77);
+        const switchFoot=ac.cut.twin?ease(t,.392,.46)*ease(t,.57,.47):0;
+        c.face+=ac.cut.turn?(-.48+.33*switchFoot)*u:
+          ac.cut.thrust?-.18*u:ac.cut.twin?-.24*sin(t*TAU)*u:-.17*u;
+      }
       c.leanX=cos(tiltA)*k[2]; c.leanY=sin(tiltA)*k[2];
       c.drop=k[3]+r*2;
       c.arm=a+k[4]*RAD; c.reach=k[5]; c.handZ=k[6];
@@ -198,13 +206,37 @@ function foot(p,c,sign) {
     const push=ease(u,.04,.39)*ease(u,.64,ac.cut.chain);
     const lead=sign===1;
     const turn=ac.cut.turn,weight=standing*ease(u,0,.12)*ease(u,.8,1);
-    const lift=turn?sin(PI*clamp((u-(lead?.12:.43))/.39)):
+    let lift=turn?sin(PI*clamp((u-(lead?.12:.43))/.39)):
       sin(PI*clamp((u-(lead?.045:.52))/(lead?.32:.31)));
+    if(ac.cut.slot&&turn){
+      // Phase the ankle to the *solved* pelvis, including any hit stop.
+      // One sole brakes while its partner swings round. The cycle repeats
+      // on every revolution, including the second arc of the paired cut.
+      const angle=2*(a-ac.dir),pivot=.47*sign*sin(angle);
+      const toe=clamp(.52+.57*sign*cos(angle));
+      const grounded=local(a+pivot,offsetF*.76,sign*widen*.82,3.2);
+      pos=blend(pos,grounded,weight);
+      lift=toe*toe*(3-2*toe);
+    }else if(ac.cut.slot){
+      // Toe-off, flight and the rear foot catching up are aligned with
+      // the root curve. The two short sabre steps exchange support feet.
+      const arc=(from,to)=>sin(PI*clamp((u-from)/(to-from)));
+      if(ac.cut.twin)lift=lead?1.47*arc(.048,.306)+.88*arc(.551,.791):
+        .8*arc(.145,.373)+1.98*arc(.418,.69);
+      else if(ac.cut.thrust)lift=lead?1.9*arc(.081,.48):2.21*arc(.246,.686);
+      else if(ac.cut.breach)lift=lead?1.84*arc(.13,.484):1.17*arc(.351,.746);
+      else if(ac.cut.shock)lift=lead?1.48*arc(.233,.548):.51*arc(.386,.578);
+    }
     const heavy=p.weapon.art==='weight'&&ac.cut.drop;
     const reach=lead?6+clamp(ac.cut.advance/9,0,7)+5.4*c.open:-(2+clamp(ac.travel||0,0,heavy?16:10));
     if(heavy&&!lead)pos[2]+=standing*ease(u,.26,.45)*ease(u,.7,.54)*4.8;
     pos[2]+=weight*lift*(turn?13:lead?6:5);
-    const bias=turn?0:standing*push*reach;
+    let bias=turn?0:standing*push*reach;
+    if(ac.cut.slot&&ac.cut.twin&&!turn){
+      const second=ease(u,.343,.631)*ease(u,.934,.758);
+      bias-=sign*24*second*standing;
+    }
+    if(ac.cut.shock)bias*=.55;
     pos[0]+=cos(a)*bias;pos[1]+=sin(a)*bias;
   }
   if(c.dash>0)return blend(pos,local(a,sign===1?23:-38,sign*8,sign===1?12:7),c.dash);
@@ -457,18 +489,25 @@ export function cloth(p,dt){
   const pts=p.silk;
   pts[0]=pin;
   const pull=q.c.collar||0;
-  const fast=clamp(hypot(p.vx,p.vy)/330);
+  const action=p.action,cut=action?.cut;
+  const u=cut?.slot?clamp(action.t/action.dur):0;
+  const rush=cut?.slot==='q'?ease(u,.09,.31)*ease(u,.81,.53):0;
+  const spin=cut?.slot&&cut.turn?ease(u,.09,.26)*ease(u,.95,.73):0;
+  const fast=clamp(hypot(p.vx,p.vy)/330+rush*.74);
   for(let i=1;i<pts.length;i++){
     const cur=pts[i],old=p.oldSilk[i],f=i/12;
     const damp=p.action?.kind==='dash'?.74:.893;
     const vx=(cur[0]-old[0])*damp,vy=(cur[1]-old[1])*damp,vz=(cur[2]-old[2])*damp;
     p.oldSilk[i]=cur;
     const flutter=sin(p.clock*(6+fast*8)-i*.49);
-    const lift=-265+fast*328+570*flutter+(pin[2]-cur[2])*35;
+    const lift=-265+fast*328+570*flutter+(pin[2]-cur[2])*35+spin*f*639;
     const flow=-420+210*flutter,drag=1090*(1-f*.47)*(1-fast);
-    const chase=p.action?.kind==='dash'?4770:0;
-    pts[i]=[cur[0]+vx+(flow-(drag+chase)*cos(a)-4*p.vx)*dt*dt,cur[1]+vy+
-       (295*sin(i*.36-p.clock*4)-(drag+chase)*sin(a)-4*p.vy)*dt*dt,Math.max(3,cur[2]+vz+lift*dt*dt)];
+    const chase=action?.kind==='dash'?4770:rush*2390;
+    // The free end lags behind a turn; the sewn knot stays on the neck.
+    const curl=spin*f*2470;
+    const yaw=a+.54+f*.7;
+    pts[i]=[cur[0]+vx+(flow-(drag+chase)*cos(a)-4*p.vx-curl*cos(yaw))*dt*dt,cur[1]+vy+
+       (295*sin(i*.36-p.clock*4)-(drag+chase)*sin(a)-4*p.vy-curl*sin(yaw))*dt*dt,Math.max(3,cur[2]+vz+lift*dt*dt)];
   }
   if(pull){
     // Catch the scarf close to its knot. Release before the elbow drops.

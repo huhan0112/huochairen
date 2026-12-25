@@ -1,3 +1,4 @@
+import {skillFor} from './skills.js';
 import {RANKS,GIFTS,preview,need} from './growth.js';
 import {PI,TAU,cos,sin,max,min,clamp,frac,ease,mix,hypot,DEPTH,HERO_SCALE} from './math.js';
 import {glow,gleam,oval,line,poly,offscreen,spear} from './paint.js';
@@ -277,6 +278,14 @@ export function progress(c,g,pause=false,touch=false){
     diamond(c,start-4,0,4,gold);diamond(c,end+4,0,4,gold);
     if(a>0&&!g.fx.reduced)glow(c,fill,0,25,'#ffe793',a,.6);
     diamond(c,fill,0,5,pearl);
+    if(g.survey&&g.time-g.survey.at<1.15&&!pause&&g.age>5.5){
+      const dt=g.time-g.survey.at;
+      c.save();c.globalAlpha=ease(dt,1.15,.62)*ease(dt,0,.1);
+      c.translate(start+44,g.fx.reduced?-22:-17-8*ease(dt,0,.92));
+      glow(c,0,0,81,'#102827',.84,.25);
+      text(c,(g.survey.site?'发现地标':g.survey.road?'行战':'探图')+'  +'+g.survey.xp,0,0,13.5,'#d6ffed',numbers,600);
+      c.restore();
+    }
   }
   if(!pause&&g.age<5.5&&!g.deathNotice&&!g.stats.downs){
     c.globalAlpha=ease(g.age,5.5,3.8);
@@ -294,13 +303,17 @@ export function progress(c,g,pause=false,touch=false){
     c.resetTransform();c.globalAlpha=1;c.fillStyle='#081e22a8';c.fillRect(0,0,w,h);
     c.translate(w/2,h/2);c.scale(s,s);
     text(c,'暂 停',0,-26,58,pearl,brush);
+    for(const [index,key] of ['q','e'].entries()){
+      const cut=skillFor(g.p.weapon,key);
+      text(c,key.toUpperCase()+'  '+cut.name+'　·　'+cut.hint+'　·　冷却 '+cut.cool+' 秒',0,-226+index*31,16,pearl,numbers);
+    }
     text(c,'鼠标右键 弹反    ·    Shift 闪避    ·    T 山河图',0,-159,16,gold,numbers);
     text(c,'临击闪避或弹剑后出剑反击，敌人破势时再出剑处决',0,-126,15,pearl,numbers);
     text(c,'冲撞、震地与落枫不可格挡，需避开红印',0,-98,15,pearl,numbers);
     text(c,'P 继续战斗     ·     Esc 保存并返回画卷',0,36,18,gold,numbers);
     text(c,'N 伤害数字     ·     V 减弱特效     ·     M 声音',0,69,15,pearl,numbers);
     text(c,'[ / ] 镜头震动 '+Math.round(g.fx.shakeScale*100)+'%     ·     减弱特效 '+(g.fx.reduced?'开':'关'),0,176,15,pearl,numbers);
-    text(c,'G 追踪已发现地点    ·    F 交互    ·    Tab 行囊',0,142,15,pearl,numbers);
+    text(c,'G 收放方位指引    ·    F 交互    ·    Tab 行囊',0,142,15,pearl,numbers);
     text(c,'阵亡清空等级、经验与碎片，保留行囊和地图',0,108,15,gold,numbers);
   }
   c.restore();

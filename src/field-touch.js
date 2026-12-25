@@ -30,11 +30,11 @@ export function fieldTouch(command){
   </style>
   <button id="touch-seal" data-cmd="shrine">寻枫</button>
   <div class="bar"><button data-cmd="bag" title="查看穿戴与行囊">行囊</button><button data-cmd="sword">换刃</button>
-    <button data-cmd="auto">自动</button><button data-cmd="leave">归卷</button></div>
+    <button data-cmd="leave">归卷</button></div>
   <button id="pad" aria-label="移动方向"><i></i></button>
   <div class="actions"><button data-cmd="guard" aria-label="弹剑格挡">弹</button><button data-cmd="roll">滚</button><button data-cmd="dash">冲</button></div>`;
   document.body.append(host);
-  const pad=root.querySelector('#pad'),seal=root.querySelector('#touch-seal'),auto=root.querySelector('[data-cmd=auto]');
+  const pad=root.querySelector('#pad'),seal=root.querySelector('#touch-seal');
   let pointer=null,x=0,y=0;
   function drag(e){
     if(pointer!==e.pointerId)return;
@@ -66,11 +66,10 @@ export function fieldTouch(command){
   });
   let last='';
   return {get x(){return x},get y(){return y},reset,
-    update(show,near,tracking,on){
-      const sig=+show+2*near+4*tracking+8*on;if(sig===last)return;
+    update(show,near,tracking){
+      const sig=+show+2*near+4*tracking;if(sig===last)return;
       last=sig;host.hidden=!show;if(!show){reset();return}
       seal.classList.toggle('near',near);seal.textContent=near?'触印':tracking?'止引':'寻枫';
-      auto.setAttribute('aria-pressed',on);auto.textContent=on?'自动中':'自动';
     }
   };
 }

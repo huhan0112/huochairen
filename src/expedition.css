@@ -37,6 +37,9 @@ main{min-height:0;flex:1}
 .spot small{font-size:.8em;color:#ffe3ad}.spot.selected,.spot:hover{color:white;background:#983922;box-shadow:0 0 0 2px #983922,0 .14em .46em #47371e73}.spot.mini{padding:.12em}
 .place,.ruler{position:absolute;left:1.14em;background:#fffaedee;padding:.6em .86em;border:1px solid #b3a484;box-shadow:0 2px 6px #4a39171f}
 .place{top:1.1em;font-size:1.01em;letter-spacing:.06em}.place b{color:var(--verm)}
+.bearings{border-top:1px solid #baa98088;margin-top:.52em;padding-top:.4em;line-height:1.65;letter-spacing:.015em}
+.bearings span{display:grid;gap:1.05em;grid-template-columns:3.25em 3.45em auto;align-items:baseline}
+.bearings b{color:var(--verm)}.bearings i{font-style:normal;color:var(--jade)}.bearings small{text-align:right}
 .ruler{display:flex;align-items:center;bottom:1.18em;gap:.64em;font-size:.91em}.ruler b{display:inline-block;height:.5em;border:solid #4e5e4f;border-width:0 1px 2px}
 .north{position:absolute;top:1em;right:1.15em;width:4.4em}
 .controls{position:absolute;bottom:1em;right:1.12em;display:grid;gap:.25em}

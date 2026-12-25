@@ -34,7 +34,7 @@ export function gallery(book,onPlay,sound,onPreview){
   const slots=root.querySelector('.slots'),button=root.querySelector('.manage');
   const shortcuts=matchMedia('(pointer:coarse)').matches?
     '<span>左侧移动　·　按住挥剑　·　点「弹」格挡</span><span>寻枫可追踪古枫　·　点归卷保存返回</span>':
-    '<span>WASD 移动　·　左键挥剑　·　右键弹反　·　Shift 闪避</span><span>T 山河图　·　Tab 行囊　·　E 自动　·　Esc 存档返回</span>';
+    '<span>WASD 移动　·　左键挥剑　·　右键弹反　·　Shift 闪避</span><span>T 山河图　·　Tab 行囊　·　Q 突击　·　E 解围　·　Esc 存档返回</span>';
   const visit=root.querySelector('.visit');
   const showcase=root.querySelector('.showcase');
   const ferry=root.querySelector('.ferry');

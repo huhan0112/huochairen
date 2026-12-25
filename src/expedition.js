@@ -1,9 +1,11 @@
 import style from './expedition.css';
 import {Chart} from './cartography.js';
+import {nearbyShrines} from './maple-shrine.js';
 import {tidePainting,tideLoot} from './landscape.js';
 import {GOODS,distance,fmtTime,titleOf,rankOf,landmarkKey,CYCLE} from './passage.js';
 import {challenge,completeRoom,TideTrial} from './tide-trial.js';
 import {FerryView} from './tide-stage.js';
+import {skillKey,skillHelp,clearCombatInput} from './skills.js';
 import {need} from './growth.js';
 import {DEPTH,HERO_SCALE} from './math.js';
 import {area} from './ecology.js';
@@ -38,11 +40,11 @@ export class Expedition{
   get fighting(){return this.scene==='battle'}
   get pass(){return this.field.passage}
   q(s){return this.el.querySelector(s)}
-  clear(){this.keys.clear();this.guard=this.left=this.click=false;this.mouse=this.evade=this.sword=null}
+  clear(){this.keys.clear();this.guard=this.left=this.click=false;this.mouse=this.skill=this.evade=this.sword=null;if(this.game)clearCombatInput(this.game.p)}
   blur(){this.clear();if(this.fighting)this.pause()}
   open(g,assets,type,settings){
     this.field=g;this.assets=assets;this.options=settings;
-    this.auto=settings.auto;this.host.hidden=false;this.selected=this.pass.focus;
+    this.host.hidden=false;this.selected=this.pass.focus;
     this.homeView=null;this.game=null;this.view=null;this.entered=false;
     this.clear();this.sound.pause(true);
     if(type==='gate')this.selected=landmarkKey(this.pass.gate);
@@ -53,7 +55,7 @@ export class Expedition{
     this.host.hidden=true;this.scene='away';this.el.replaceChildren();
     if(this.entered)this.field.p.immune=Math.max(this.field.p.immune,1.25);
     this.view=this.game=this.canvas=this.timer=this.gauge=null;this.save();
-    this.leave({ascended,auto:this.auto,fromBag:this.options.fromBag,entered:this.entered});
+    this.leave({ascended,fromBag:this.options.fromBag,entered:this.entered});
     this.field=null;
   }
   pictures(){
@@ -80,7 +82,11 @@ export class Expedition{
     const main=this.q('main');
     if(type==='map'){
       main.className='map';
-      main.innerHTML='<div class="mapbox"><canvas aria-label="山河图，滚轮缩放，拖动平移"></canvas><div class="landmarks"></div><div class="place"><b>所在</b>　'+where+'　·　'+g.run.level+' 级</div>'+compass+'<div class="ruler"><b></b><span></span></div><div class="controls"><button data-do="overview" title="总览已探索区域（Home）" aria-label="总览已探索区域"><svg viewBox="0 0 24 24" width="64%" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/><path d="M6 16l5-8 3 5 1-2 3 5Z"/></svg></button><button data-do="plus" title="放大">＋</button><button data-do="center" title="回到侠客身边">◎</button><button data-do="minus" title="缩小">−</button></div></div><aside></aside>';
+      const tree=nearbyShrines(g.land,g.p.x,g.p.y)[0];
+      const row=(s,level)=>'<span><i>'+titleOf(s)+'</i><b>'+p.direction(g.p,s)+'</b><small>'+
+        (g.run.level<level?level+' 级开放':s.kind==='bell'&&p.stage>=3?'已完成':p.known.has(landmarkKey(s))?nSteps(g.p,s):'未探明')+'</small></span>';
+      const bearings='<div class="bearings" aria-label="相对侠客的方位">'+row({...tree,kind:'maple'},5)+row(p.gate,10)+'</div>';
+      main.innerHTML='<div class="mapbox"><canvas aria-label="山河图，滚轮缩放，拖动平移"></canvas><div class="landmarks"></div><div class="place"><b>所在</b>　'+where+'　·　'+g.run.level+' 级'+bearings+'</div>'+compass+'<div class="ruler"><b></b><span></span></div><div class="controls"><button data-do="overview" title="总览已探索区域（Home）" aria-label="总览已探索区域"><svg viewBox="0 0 24 24" width="64%" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/><path d="M6 16l5-8 3 5 1-2 3 5Z"/></svg></button><button data-do="plus" title="放大">＋</button><button data-do="center" title="回到侠客身边">◎</button><button data-do="minus" title="缩小">−</button></div></div><aside></aside>';
       this.chart=new Chart(this.q('.mapbox'),g,this.assets,key=>{this.selected=key;this.sidebar()});
       if(this.homeView)[this.chart.x,this.chart.y,this.chart.zoom]=this.homeView;
       else if(g.run.level>1&&p.pages.size>5)this.chart.zoom=.149;
@@ -97,7 +103,7 @@ export class Expedition{
     const shape=kind||near.type;
     const sheet=this.assets.landscape.parts[shape];
     const title=selected?titleOf(selected):near.name;
-    const known=selected?rankOf(selected)+' 级开启　·　距此 '+nSteps(g.p,selected):'身在此处　·　以侠客为中心';
+    const known=selected?rankOf(selected)+' 级　·　'+p.direction(g.p,selected)+'　·　'+nSteps(g.p,selected):'身在此处　·　以侠客为中心';
     const focused=!!selected&&p.focus===this.selected;
     let detail,buttons='';
     if(gate){
@@ -138,7 +144,7 @@ export class Expedition{
     const p=this.pass,g=this.field,gate=this.nearestGate(),near=gate&&distance(gate,g.p)<=150;
     const open=near&&p.canEnter(g),tier=g.run.level>=10;
     const label=p.stage>=3?'查看材料':!tier?'十级开启':!near?'追踪渡口':!p.open?'渡口已封':p.stage?'继续第'+(p.stage+1)+'关':'踏入渡口　→';
-    const tip=p.stage>=3?(p.done?'开脉已成。':'材料已经收入行囊，十级经验满后可突破。'):!near?'距此 '+nSteps(g.p,gate)+'。到江岸铜钟旁按 F 入渡。':'关门只拦后来人。境内不限时，战败可重试当前关。';
+    const tip=p.stage>=3?(p.done?'开脉已成。':'材料已经收入行囊，十级经验满后可突破。'):!near?p.direction(g.p,gate)+'，距此 '+nSteps(g.p,gate)+'。到江岸铜钟旁按 F 入渡。':'关门只拦后来人。境内不限时，战败可重试当前关。';
     main.innerHTML='<div class="hero"><div class="painting"><img alt="江潮退去，石阶直入钟腹"></div><aside><div class="eyebrow">十级秘境　·　入场有时</div><h2>沉钟渡</h2><div class="verse">江潮一退，石阶直入钟腹。</div><div class="section"><h3>'+this.tideStatus()+'</h3><div class="gauge"><i style="left:'+maxZero(p.tide/CYCLE*100)+'%"></i></div><div class="row"><small>开渡 5 分钟</small><small>封渡 10 分钟</small></div></div><p>'+tip+'</p><div class="tail"><div class="actions">'+btn('rules','开渡规则')+btn(p.stage>=3?'goods':!near?'findBell':'enter',label,true,p.stage<3&&near&&!open||!tier&&p.stage<3)+'</div></div></aside></div>'+
       '<div class="sub"><h2>渡中三关</h2><span class="jade">每关固定给材料，离开也保留已结算的进度。</span></div><div class="stages">'+GOODS.map((m,i)=>'<div class="stage">'+art(i)+'<div><h3>'+['壹','贰','叁'][i]+'　'+m.phase+'</h3><p>'+m.note+'</p>'+cmd('goods',m.name+' × '+m.n+(p.stage>i?'　已取':'　↗'),'jade')+'</div></div>').join('')+'</div>';
     this.q('.painting img').src=tidePainting;
@@ -149,7 +155,7 @@ export class Expedition{
     main.className='shelf';
     const g=this.field,p=this.pass,counts=p.materials(),gate=this.nearestGate(),xp=g.run.xp;
     const status=p.done?'经脉已通':g.run.level<10?'十级解锁':p.ready(g.run)?'圆满 · 可开脉':xp>=need(10)?'圆满 · 待集齐':'经验 '+xp+' / '+need(10);
-    const hint=p.done?'开脉已成，材料已消耗。':p.stage===3?'请在十级经验圆满时开脉。':gate?'沉钟渡　·　'+this.tideStatus():'在江岸寻找古铜钟。亲自走近后，山河图会记下入口。';
+    const hint=p.done?'开脉已成，材料已消耗。':p.stage===3?'请在十级经验圆满时开脉。':gate?'沉钟渡　·　'+p.direction(g.p,gate)+'　·　'+this.tideStatus():'沉钟渡在侠客的'+p.direction(g.p,p.gate)+'。走近江岸的古铜钟即可发现。';
     main.innerHTML='<div class="meta"><h3>十级圆满　·　鸣钟开脉</h3><span class="jade">'+status+'</span></div><div class="cards">'+GOODS.map((m,i)=>
       '<div class="card"><span class="phase">'+['壹','贰','叁'][i]+'　'+m.role+'</span>'+art(i)+'<div class="row"><h2>'+m.name+'</h2><span class="amount">'+(p.done?'已用':counts[i]+' / '+m.n)+'</span></div><p>'+note[i]+'</p><div class="meta"><span class="jade">'+m.source+' · 必得 '+m.n+'</span><small>'+(p.done?'开脉已成':p.stage>i?'已集齐':'待收集')+'</small></div></div>').join('')+
       '</div><div class="row ledger"><div><h2>鸣钟开脉</h2><small>十级　→　十一级</small></div><div><p>'+hint+'</p><p>'+(p.done?'继续游历山河，收录行装。':'一次完整通关即可集齐。经验圆满后，多出的经验保留到突破。')+'</p></div>'+
@@ -177,6 +183,7 @@ export class Expedition{
     }else if(id==='follow'||id==='findBell'){
       const key=id==='findBell'?landmarkKey(this.nearestGate()):this.selected;
       p.focus=id==='follow'&&p.focus===key?'':key;
+      p.muted=p.focus?'':p.guideKind(g);p.hidden=!p.focus;
       this.options.fromBag=false;this.exit();
     }else if(id==='rules'){
       this.dialog('退潮开渡','<p>达到十级并发现渡口时，首次立即开放五分钟。其后每十五分钟一潮，开五分钟，封十分钟。</p><p>只计算在山野、渡口与渡内战斗的时间。暂停、地图、行囊、查看规则与离线均停表。退潮前一分钟会提醒你。</p><p>入渡后无需赶时间。战败可重试，离开后保留已过关卡，下次开放时从未过的关卡继续。</p>',btn('dismiss','明白了',true));
@@ -195,7 +202,7 @@ export class Expedition{
     if(!game)return;
     this.chart?.destroy();this.chart=null;
     this.entered=true;this.options.fromBag=false;this.options.paused=false;this.game=game;this.scene='battle';this.clear();this.sound.unlock();this.sound.pause(false);
-    this.el.innerHTML='<div class="arena"><canvas aria-label="沉钟渡战斗"></canvas><div class="hud"><div class="row"><div class="panel"><small>沉钟渡　/　'+['壹','贰','叁'][game.index]+'</small><h3>'+GOODS[game.index].phase+'</h3></div><div class="panel objective"><b></b><div class="hp" hidden><i></i></div><small></small></div><div class="panel player"><div class="row2"></div><div class="hp"><i></i></div><small></small>　'+cmd('pause','暂停')+'</div></div><div class="panel info">WASD 移动　左键挥剑　右键弹反　Shift 闪避　1–'+(game.gear[5]===-1?'3':'4')+' 换剑　E 自动</div></div></div>';
+    this.el.innerHTML='<div class="arena"><canvas aria-label="沉钟渡战斗"></canvas><div class="hud"><div class="row"><div class="panel"><small>沉钟渡　/　'+['壹','贰','叁'][game.index]+'</small><h3>'+GOODS[game.index].phase+'</h3></div><div class="panel objective"><b></b><div class="hp" hidden><i></i></div><small></small></div><div class="panel player"><div class="row2"></div><div class="hp"><i></i></div><small></small>　'+cmd('pause','暂停')+'</div></div><div class="panel info">WASD 移动　左键挥剑　右键弹反　Shift 闪避　1–'+(game.gear[5]===-1?'3':'4')+' 换剑　Q 突击　E 解围</div></div></div>';
     const canvas=this.q('canvas');
     this.canvas=canvas;this.view=new FerryView(canvas.getContext('2d'),this.assets,game);
     canvas.oncontextmenu=e=>e.preventDefault();
@@ -213,7 +220,7 @@ export class Expedition{
   pause(){
     if(!this.fighting)return;
     this.scene='paused';this.clear();this.sound.pause(true);
-    this.dialog('暂歇片刻','<p>挑战不限时。退出后已结算的材料保留，未完成的一关须在下一次入场时重试。</p><p>左键挥剑　·　右键弹反　·　Shift 闪避</p>',btn('leave','离开秘境')+btn('resume','继续挑战',true));
+    this.dialog('暂歇片刻','<p>挑战不限时。退出后已结算的材料保留，未完成的一关须在下一次入场时重试。</p><p>左键挥剑　·　右键弹反　·　Shift 闪避</p><p>'+skillHelp(this.game.p.weapon)+'</p>',btn('leave','离开秘境')+btn('resume','继续挑战',true));
   }
   key(e){
     const k=e.code;
@@ -223,7 +230,7 @@ export class Expedition{
     if(this.fighting){
       if(['Escape','KeyP','Tab'].includes(k))return this.pause();
       this.keys.add(k);
-      if(k==='KeyE')this.auto=!this.auto;
+      if(skillKey(k))this.skill=skillKey(k);
       if(k==='KeyJ')this.click=true;
       if(k==='ShiftLeft'||k==='ShiftRight')this.evade='dash';
       if(/^Digit[1234]$/.test(k))this.sword=Number(k[5])-1;
@@ -264,8 +271,8 @@ export class Expedition{
       const ay=(((this.mouse[1]-innerHeight*.5)/this.view.scale+focus.dy)/focus.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
       if(Math.hypot(ax,ay)>10)aim=Math.atan2(ay,ax);
     }
-    const input={mx:x/len,my:y/len,aim,fire:this.left,auto:!this.left&&(this.keys.has('KeyJ')||this.auto),click:this.click,guard:this.guard,sword:this.sword,evade:this.evade};
-    this.guard=this.click=false;this.sword=this.evade=null;
+    const input={mx:x/len,my:y/len,aim,fire:this.left||this.keys.has('KeyJ'),skill:this.skill,click:this.click,guard:this.guard,sword:this.sword,evade:this.evade};
+    this.guard=this.click=false;this.skill=this.sword=this.evade=null;
     return input;
   }
   step(dt,commands){
@@ -304,14 +311,14 @@ export class Expedition{
     const message=g.index===0?'渡卫　'+w.remaining+' / 3':g.index===1?'潮眼　'+w.remaining+' / 2':'守钟人'+(b&&b.hp<=b.maxHp*.5?'　·　回响':'');
     const hint=g.index===2&&b?.move?(b.move.kind==='quake'?'震地　·　闪出红圈':'横锤　·　右键弹反'):notices[g.index];
     const hp=Math.ceil(p.hp),max=Math.ceil(p.maxHP);
-    const id=[message,hint,hp,max,p.weapon.id,b?.hp,this.auto].join('/');
+    const id=[message,hint,hp,max,p.weapon.id,b?.hp].join('/');
     if(this.hudText===id)return;
     this.hudText=id;this.q('.objective b').textContent=message;
     this.q('.objective small').textContent=hint;
     if(b){this.q('.objective .hp').hidden=false;this.q('.objective .hp i').style.width=maxZero(100*b.hp/b.maxHp)+'%'}
     this.q('.player .row2').textContent=p.weapon.name+'　'+hp+' / '+max;
     this.q('.player .hp i').style.width=maxZero(100*p.hp/p.maxHP)+'%';
-    this.q('.player small').textContent=this.auto?'自动挥剑':'手动挥剑';
+    this.q('.player small').textContent='入渡后不限时';
   }
 
 }

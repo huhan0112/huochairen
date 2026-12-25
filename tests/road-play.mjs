@@ -6,12 +6,13 @@ import {Game,NEUTRAL} from '../src/game.js';
 import {FieldKit} from '../src/field-kit.js';
 import {need} from '../src/growth.js';
 import {snapshot,restore} from '../src/archive.js';
-for(let seed=0;seed<3;seed++)for(let mode=0;mode<4;mode++){
+const duration=Number(process.argv[2]||1200),runs=Number(process.argv[3]||3);
+for(let seed=0;seed<runs;seed++)for(let mode=0;mode<4;mode++){
  Math.random=alea('road',seed,mode);
  const g=new Game({wide:true,seed:'river'+seed});
  const k=new FieldKit();k.attach(g);let highest=1,at5=-1,at10=-1,cap=-1,mob=0;
  g.cam.halfW=1080;g.cam.halfH=789;
- for(let i=0;i<120*155;i++){
+ for(let i=0;i<120*duration;i++){
    const level=g.run.level,t=i/120;
    if(g.run.choices){let ix=g.run.choices.findIndex(c=>c[0]===0||c[0]===1);g.take(ix<0?0:ix);if(g.run.choices)continue}
    if(level>highest){highest=level;if(highest===5)at5=+t.toFixed(1);if(highest===10)at10=+t.toFixed(1)}

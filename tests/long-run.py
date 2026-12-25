@@ -43,10 +43,14 @@ with sync_playwright() as pw:
             }
             if(trial.time-last>.049){
               const {mx,my,evade}=duelInput(trial,mode,s);last=trial.time;
-              for(const [k,value] of Object.entries({KeyW:my<-.38,KeyS:my>.38,KeyA:mx<-.38,KeyD:mx>.38})){
+              for(const [k,value] of Object.entries({KeyJ:true,KeyW:my<-.38,KeyS:my>.38,KeyA:mx<-.38,KeyD:mx>.38})){
                 if(value!==held.has(k)){key(k,value);if(value)held.add(k);else held.delete(k)}
               }
-              if(evade){const code=evade==='roll'?'Space':'ShiftLeft';key(code,true);key(code,false)}
+              if(evade){key('ShiftLeft',true);key('ShiftLeft',false)}
+              else if(!trial.p.action){
+                const slot=!trial.p.cooldown.e?'KeyE':!trial.p.cooldown.q?'KeyQ':null;
+                if(slot){key(slot,true);key(slot,false)}
+              }
             }
             requestAnimationFrame(frame)
           }
@@ -61,7 +65,7 @@ with sync_playwright() as pw:
     start=time.monotonic();nextAt=30;lastTime=-1;stalled=0;rounds=0
     log['rounds']=[]
     def play():
-        if p.locator('#auto').get_attribute('aria-pressed')=='false':key('e')
+        assert not p.locator('#auto').count()
         key(str(1+rounds%3))
         ev('runRound('+str([2,0,2,1,2][rounds%5])+')')
     play()

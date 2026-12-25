@@ -19,11 +19,11 @@ const result=await build({absWorkingDir:process.cwd(),entryPoints:[practice?'./s
 const js=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
 const start='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'+
   '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'+
-  '<meta name="application-version" content="'+pkg.version+'"><title>画中行 · '+(practice?'练剑场':'山河潮生')+'</title><style>html,body{background:#ece7cd;margin:0;overflow:hidden;overscroll-behavior:none}canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:crosshair;user-select:none}</style></head>'+
+  '<meta name="application-version" content="'+pkg.version+'"><title>画中行 · '+(practice?'练剑场':'风引六式')+'</title><style>html,body{background:#ece7cd;margin:0;overflow:hidden;overscroll-behavior:none}canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:crosshair;user-select:none}</style></head>'+
   // Let the browser load two silent PCM samples concurrently with the art.
   // Never play this clip. Web Audio still starts only on the user's gesture.
   '<body><audio hidden preload="auto" src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA"></audio>'+
-  '<canvas id="scroll" aria-label="画中行，WASD 移动，按住 J 自动挥剑，Shift 闪避，鼠标右键弹反，T 山河图，Tab 或 B 查看行囊与装备，G 追踪，靠近地标按 F 交互"></canvas>';
+  '<canvas id="scroll" aria-label="画中行，WASD 移动，左键或 J 挥剑，Q 突击，E 解围，Shift 闪避，鼠标右键弹反，T 山河图，Tab 或 B 查看行囊与装备，G 追踪，靠近地标按 F 交互"></canvas>';
 const notices=credits.join('\n\n').replaceAll('\r\n','\n');
 const end='\n<!--\nOpen source notices\n'+notices.replaceAll('--','- -')+'\n--></body></html>';
 const out=process.argv[2]||'dist/Inkbound.html';

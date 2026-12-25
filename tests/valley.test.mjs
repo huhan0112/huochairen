@@ -66,7 +66,7 @@ test('pack gaps and the quiet phase survive a v3 round trip and old saves remain
   const legacy=restore(data);assert.equal(legacy.waves.lull,0);assert.equal(legacy.run.xp,g.run.xp);
 });
 test('camera-scale and density changes grant only the new XP on real, non-capped kills',()=>{
-  for(const [l,unit,cap] of [[1,91,9],[5,87,9],[6,94,9],[9,96,9],[10,79,12],[12,72,12],[20,75,12],[30,75,16],[40,83,16],[60,100,19],[80,118,19]]){
+  for(const [l,unit,cap] of [[1,6,9],[5,7,9],[9,8,9],[10,9,12],[12,9,12],[20,10,12],[30,11,16],[40,12,16],[60,16,19],[80,19,19]]){
     assert.deepEqual([0,1,2,3,4].map(k=>killXP(l,k)),[1,1.3,3,1.4,2].map(w=>Math.round(w*unit)));
     assert.equal(pressure(1100,l).cap,cap);
   }

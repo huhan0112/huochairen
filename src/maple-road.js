@@ -15,7 +15,7 @@ export const atShrine=g=>dist(g.p,nearest(g))<=REACH;
 export function mapleRoad(sound,save,leave){
   let el,api,field;
   const host={sound,get active(){return !!el&&!el.hidden},
-    enter(g,art,{type,auto,numbers,where,guest}){
+    enter(g,art,{type,numbers,where,guest}){
       field=g;
       if(!el){
         el=document.createElement('section');el.id='maple';el.setAttribute('aria-label','丹枫谷与行囊');
@@ -34,7 +34,7 @@ export function mapleRoad(sound,save,leave){
       api.enter({kit,showcase:!!g.showcase,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
         hp:g.p.hp,useHerb(){
           const healed=kit.useHerb(g);this.hp=g.p.hp;if(healed)save();return healed;
-        },sword:kit.sword,id:type?null:nearest(g).id,where,auto,numbers,guest,reduced:g.fx.reduced,shakeScale:g.fx.shakeScale},type);
+        },sword:kit.sword,id:type?null:nearest(g).id,where,numbers,guest,reduced:g.fx.reduced,shakeScale:g.fx.shakeScale},type);
     },
     key:e=>api.key(e),
     get screen(){return api},
@@ -63,13 +63,17 @@ export function waymark(c,g,tracking,touch=false){
   const p=g.p;if(p.down)return;
   const pass=g.passage,tree=nearbyShrines(g.land,p.x,p.y)[0];
   const gate=pass?.gate,here=gate&&distance(p,gate)<525?gate:dist(p,tree)<525?tree:null;
-  const aim=here||tracking&&pass?.focusSite();
+  const manual=tracking&&pass?.focusSite();
+  const hintSite=pass?.guide(g,tree);
+  const interact=here&&distance(p,here)<=(here.kind==='bell'?150:REACH);
+  const aim=interact?here:manual||hintSite||(!pass?.hidden&&here);
   if(!aim)return;
   const bell=aim.kind==='bell',near=dist(p,aim)<=(bell?150:REACH);
   const rest=bell?0:g.travel.remaining(aim.id);
   const angle=Math.atan2((aim.y-p.y)*DEPTH,aim.x-p.x),steps=Math.ceil(dist(aim,p)/10);
+  const found=pass?.known.has((bell?'bell:':'maple:')+aim.id);
   const hint=near?(bell?(pass.done?'已开脉':g.run.level<10?'十级开启':pass.stage===3?'查看材料':pass.open?'入渡 '+fmtTime(pass.remaining):'开渡 '+fmtTime(pass.remaining)):
-    rest?'歇印 '+Math.ceil(rest)+' 秒':g.run.level<5?'五级开启':'触印'):steps+' 步';
+    rest?'歇印 '+Math.ceil(rest)+' 秒':g.run.level<5?'五级开启':'触印'):pass.direction(p,aim)+(found?' · '+steps+' 步':' · 未探明');
   const key=near?'F':'G',w=c.canvas.width,h=c.canvas.height;
   const s=Math.min(w/348,Math.max(w/1750,Math.min(h/765,1.7),.84));
   const size=near?1.07:1,unit=s*size;
@@ -90,5 +94,12 @@ export function waymark(c,g,tracking,touch=false){
     c.strokeStyle='#d7caaaab';c.strokeRect(-hw+117,-9.7,19,19);c.textAlign='center';
     c.font='bold 14px Georgia,serif';c.fillStyle='#fff9e6';c.fillText(key,-hw+126.5,.8);
   }
-  c.textAlign='left';c.font='16px KaiTi,SimSun,serif';c.fillText(hint,-hw+(touch?112:145),1);c.restore();
+  c.textAlign='left';c.font='16px KaiTi,SimSun,serif';c.fillText(hint,-hw+(touch?112:145),1);
+  // Keep an explicit map pin intact when level ten is reached. Let the
+  // player see the material bearing even while following that earlier pin.
+  if(hintSite?.kind==='bell'&&!bell){
+    c.textAlign='center';c.fillStyle='#112e2cd9';c.fillRect(-89,22,178,26);
+    c.fillStyle='#ffdf9f';c.fillText('沉钟渡 · '+pass.direction(p,hintSite),0,35);
+  }
+  c.restore();
 }

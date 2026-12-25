@@ -91,3 +91,23 @@ test('mixed apparel selects an attached prop, and the weak mode keeps the same a
   const m=new PortraitMotion();sample(m,p,0);m.perform(.1);
   assert.deepEqual(joints(sample(m,p,1.53)),joints(sample(m,p,1.53,true)));
 });
+test('idle inspection transfers weight to the wrists without drifting soles or clipping the steel',()=>{
+  for(let blade=0;blade<4;blade++){
+    const w=hero(5,blade).weapon;
+    let prior,peak=0,opposite=0;
+    const start=portraitPose(5,w,false,true);
+    for(let k=0;k<=452;k++){
+      const t=5+k/120,q=portraitPose(t,w,false,true);
+      mounted(q,w);
+      peak=Math.max(peak,dist(q.blade.tip,start.blade.tip));
+      if(q.offBlade)opposite=Math.max(opposite,dist(q.offBlade.tip,start.offBlade.tip));
+      if(prior)assert.ok(dist(q.blade.tip,prior.blade.tip)<4,'smooth edge '+blade);
+      prior=q;
+      const b=portraitPoint(q.blade.tip);
+      assert.ok(b[0]<1252&&b[1]>0&&b[1]<650,'framing '+blade+' '+b);
+    }
+    assert.ok(peak>20);
+    if(w.dual)assert.ok(opposite>30);
+    assert.deepEqual(portraitPose(6.45,w,true),portraitPose(0,w,true));
+  }
+});

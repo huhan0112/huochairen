@@ -1,6 +1,6 @@
 import {TAU,PI,cos,sin,clamp,min,max,mix,ease,DEPTH} from './math.js';
 import {glow,gleam,oval,line,poly,spear,sprite,offscreen} from './paint.js';
-import {pigment,vermilion} from './brush-pigment.js';
+import {stampLane,vermilion} from './brush-pigment.js';
 import {committed,warnAt,contains} from './threats.js';
 import {posture,PARRY,GUARD,GUARD_CD,glanceable} from './riposte.js';
 
@@ -36,8 +36,8 @@ function wash(c,m,r,advance){
   if(m.line)c.globalAlpha*=.74;
   c.drawImage(plate,advance-r,-r,r*2+(m.line?m.length-advance:0),r*2);
   if(m.line){
-    c.globalAlpha*=.41;c.fillStyle=pigment(c,'#b5230e');
-    c.fillRect(advance-r,-r,r*2+m.length-advance,r*2);
+    c.globalAlpha*=.41;
+    stampLane(c,advance-r,-r,r*2+m.length-advance,r*2);
   }
   c.restore();
 }
