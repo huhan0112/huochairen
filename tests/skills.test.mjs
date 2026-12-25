@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {UPPER_SCALE} from '../src/proportions.js';
 import {Game,NEUTRAL} from '../src/game.js';
 import {STEP,TAU,cos,sin,sub,hypot,offset} from '../src/math.js';
 import {skillFor,skillKey,clearCombatInput} from '../src/skills.js';
@@ -133,7 +134,7 @@ test('all six skills keep the two-bone arm and hand sockets connected through th
     for(let i=0;i<174;i++){
       const pose=g.p.pose.display||g.p.pose;
       for(const [s,e,h] of [pose.left,pose.right]){
-        assert.ok(Math.abs(d(s,e)-21)<.001&&Math.abs(d(e,h)-22)<.001);
+        assert.ok(Math.abs(d(s,e)-21*UPPER_SCALE)<.001&&Math.abs(d(e,h)-22*UPPER_SCALE)<.001);
       }
       assert.equal(pose.right[2],pose.blade.hand);
       if(sword===1)assert.ok(d(pose.left[2],offset(pose.blade.hand,pose.blade.dir,-14))<.001);

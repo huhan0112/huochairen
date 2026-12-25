@@ -98,7 +98,7 @@ small{font-size:1.09cqw;color:var(--muted)}
 .badge .hp:after,.badge .hp:before{display:none}
 .hud .enemy{left:33.5%;width:33%;top:2.5%;padding:.58cqw 1.25cqw;text-align:center}
 .hud .enemy:empty,.hud .hint:empty{display:none}
-.hud .hint{left:50%;transform:translateX(-50%);bottom:12%;padding:.43cqw 1.25cqw;color:#ffe2ab}
+.hud .hint{left:50%;transform:translate(-50%,-50%);top:85%;padding:.43cqw 1.25cqw;color:#ffe2ab}
 .pause{top:2.5%;right:1.6%;padding:.6cqw 1cqw}
 .hud footer{left:50%;bottom:1.6%;transform:translateX(-50%);padding:.5cqw 1.5cqw;display:flex;gap:1.55cqw;white-space:nowrap;font-size:1.2cqw}
 .hud b{font-weight:400;color:#ffdb92}

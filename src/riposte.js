@@ -39,7 +39,7 @@ export function deflect(g,e){
   ac.used=true;
   const perfect=ac.t<=PARRY;
   g.sound('clink',perfect?1.23:.89);
-  g.fx.flash(p.x+cos(ac.dir)*26,p.y+sin(ac.dir)*26,46*HERO_SCALE,
+  g.fx.flash(p.x+cos(ac.dir)*26,p.y+sin(ac.dir)*26,61*HERO_SCALE,
     perfect?54:27,ac.dir,perfect?'#b8fff4':'#ffd480',.13);
   if(!perfect){signal(g,'格挡');return .4}
   ac.deflected=ac.t;

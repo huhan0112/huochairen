@@ -6,6 +6,7 @@ import {bladeLook} from './attire.js';
 import {drawSword} from './swordsman.js';
 import {drawOutfit} from './outfit.js';
 import {portraitPoint as xy,portraitPose} from './portrait-rig.js';
+import {HEAD_SCALE} from './proportions.js';
 
 const INK='#100f0f';
 function brush(c,color,x,y,...curves){
@@ -36,7 +37,7 @@ function gaze(c,q,t,reduced,covered){
   c.restore();
 }
 function tuft(c,head,q,t,strength){
-  c.save();c.translate(...head);c.rotate(.101*q.tip);
+  c.save();c.translate(...head);c.rotate(.101*q.tip);c.scale(HEAD_SCALE,HEAD_SCALE);
   const a=sin(2.69*t)*strength,b=sin(2.27*t+1.9)*strength;
   const hair='#111112';
   brush(c,hair,-8,-40,[-15,-52,-14,-69,-36,-75],[-45,-78,-52,-77,-58,-74],

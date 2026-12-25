@@ -1,7 +1,7 @@
 import {names} from './duo.js';
 import {STEP,clamp,DEPTH,HEIGHT} from '../math.js';
 import {kit,motion} from './motion-library.js';
-import {actor,line} from './actors.js';
+import {actor} from './actors.js';
 import {rehearsal,stages,start,facings} from './rehearsal.js';
 import {chain} from './yan/encounter.js';
 const yanMoves={phrase:'回风四式',vault:'错步压枪',lift:'迟来刺',drive:'贯崖冲',wheel:'绷旗回扫',return:'垂旗返刺',
@@ -22,7 +22,7 @@ export function openManual(view,which,reduced,leave){
    <footer><div class="timeRow"><button id="play">暂停</button><button id="prev" title="后退一帧">‹</button><button id="nextFrame" title="前进一帧">›</button>
     <strong id="beat"></strong><div class="scrub"><i id="contact"></i><input aria-label="动作进度" id="seek" min="0" max="1000" type="range" value="0"></div><output id="elapsed"></output>
     <select aria-label="播放速度" id="speed"><option value="1">实战速度</option><option value=".65">0.65 倍</option><option value=".25">0.25 倍</option></select></div>
-    <div class="footnote"><span>空格 播放或暂停　 ·　 ← → 逐帧　 ·　 B 骨骼</span><span>朱线为出招判定　／　每秒 120 帧</span></div></footer></div>`;
+    <div class="footnote"><span>空格 播放或暂停　 ·　 ← → 逐帧　 ·　 B 骨骼</span><span>下方刻度标出击时机　／　每秒 120 帧</span></div></footer></div>`;
   for(const [key,no] of Object.entries(stages)){
     const b=document.createElement('button');b.textContent=names[key];b.dataset.role=key;
     b.onclick=()=>{role=key;clip=moves(key)[0];playing=true;select()};
@@ -38,12 +38,6 @@ export function openManual(view,which,reduced,leave){
     while(probe.g.time<probe.duration){
       for(let n=0;n<4;n++)probe.advance();
       const p=probe.e.rig.pose;
-      if(role==='wind'&&clip==='return'&&probe.e.strike){
-        const {origin,a,len}=probe.e.strike;
-        const x=origin.x+Math.cos(a)*len,y=(origin.y+Math.sin(a)*len)*DEPTH-25;
-        top=Math.min(top,y);bottom=Math.max(bottom,y);
-        left=Math.min(left,x);right=Math.max(right,x);
-      }
       for(const v of [p.head,p.tip,p.butt,p.offTip,...p.arms.flat(),...p.legs.flat()]){
         const y=v[1]*DEPTH-v[2]*HEIGHT;
         top=Math.min(top,y);bottom=Math.max(bottom,y);
@@ -86,12 +80,8 @@ export function openManual(view,which,reduced,leave){
     const {e,g,contact,lock,duration}=model;
     c.clearRect(0,0,1500,750);c.save();c.lineCap=c.lineJoin='round';
     c.translate(...center);c.scale(zoom,zoom);
-    c.globalAlpha=.55;
-    for(const rad of [62,112,166]){
-      c.beginPath();c.ellipse(0,0,rad,rad*.28,0,0,Math.PI*2);c.strokeStyle='#95754e58';c.lineWidth=.52;c.stroke();
-    }
-    line(c,'#95683164',.65,[-188,0],[188,0]);
-    c.globalAlpha=1;
+    // Only the actor's contact shadow grounds the pose. No measuring
+    // circles or baseline that could be mistaken for a weapon guide.
     actor(c,g,e,rig);c.restore();
     id('play').textContent=playing?'暂停':'播放';
     id('seek').value=1000*at/duration;id('elapsed').textContent=at.toFixed(2)+' 秒';

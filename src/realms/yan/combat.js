@@ -172,7 +172,7 @@ function stepFeet(e,r,t,clip,u){
 const single=['hip','neck','head','tip','butt','ferrule','helm','pin'];
 const chains=['L','R','left','right'];
 export function mountYan(e){
-  e.rig={s:size,a:e.a,x:e.x,y:e.y,vx:0,vy:0,travel:0,stride:0,feet:[],trail:[],
+  e.rig={s:size,a:e.a,x:e.x,y:e.y,vx:0,vy:0,travel:0,stride:0,feet:[],
     controls:ready.slice(),open:0,speed:0,streams:[
       ['hair','helm',stream(21,3.7,'plume')],['silk','pin',stream(25,5.05,'flag')],
       ['fringe','ferrule',stream(14,2.85,'tuft')]]};
@@ -216,9 +216,4 @@ export function animateYan(e,t){
   r.pose={head:world(q.head),pelvis:world(q.hip),chest:world(q.neck),tip:world(q.tip),
     butt:world(q.butt),grip:world(q.left[2]),offTip:world(q.ferrule),
     arms:[q.left.map(world),q.right.map(world)],legs:[q.L.map(world),q.R.map(world)]};
-  const hot=(m&&m.hit-t<.15)||(e.strike&&t-e.strike.at<.115);
-  if(hot&&!e.dead&&!r.open&&(!r.trail.length||t-r.trail.at(-1).t>.012)){
-    r.trail.push({t,p:r.pose.tip,q:blend(r.pose.grip,r.pose.tip,.54)});
-  }
-  while(r.trail.length&&t-r.trail[0].t>.105)r.trail.shift();
 }

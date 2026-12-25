@@ -4,6 +4,7 @@ import {PI,DEPTH,HEIGHT,mix,clamp,sin,cos,proj,blend,atan2,hypot,add,offset} fro
 import {line,oval,poly,spear} from './paint.js';
 import {mapleLeaf,stitch,pendant} from './attire-ink.js';
 import {dyes} from './attire.js';
+import {HEAD_SCALE} from './proportions.js';
 import {headwear} from './headwear.js';
 import {backPiece} from './mechanism.js';
 import {dressAxes} from './drape.js';
@@ -323,10 +324,10 @@ function hatFrame(q){
   const a=dressAxes(q.c,q.c.face),tuck=q.c.crouch;
   const tilt=.24-.1*tuck-.19*q.c.dash-.29*(q.c.nod||0);
   const normal=offset(a.up,a.front,-tilt);
-  const axis=proj(normal),r=20.7-tuck*3.5;
-  const centre=proj(offset(q.head,normal,11.65-3.2*tuck));
+  const axis=proj(normal),r=18.2-tuck*3;
+  const centre=proj(offset(q.head,normal,(11.65-3.2*tuck)*HEAD_SCALE));
   const facing=near(normal)/Math.sqrt((DEPTH*DEPTH+HEIGHT*HEIGHT)*(1+tilt*tilt));
-  return {a,centre,r,facing,angle:atan2(axis[0],-axis[1]),height:hypot(...axis)*12.6};
+  return {a,centre,r,facing,angle:atan2(axis[0],-axis[1]),height:hypot(...axis)*11.2};
 }
 export function hatUnder(q){return hatFrame(q).facing<0}
 export function fieldHat(c,p,ghost){
@@ -334,7 +335,7 @@ export function fieldHat(c,p,ghost){
   const q=p.pose,{centre,r,facing,angle,height}=hatFrame(q);
   if(style>=5){
     c.save();c.translate(...proj(q.head));c.rotate(angle);
-    const k=.254*(1-.26*q.c.crouch);
+    const k=.254*HEAD_SCALE*(1-.26*q.c.crouch);
     c.scale(k,k);
     if(ghost)oval(c,0,-37,43,21,ghost);
     else headwear(c,style,p.clock||0,true);
@@ -392,8 +393,8 @@ export function fieldHat(c,p,ghost){
 export function hatTies(c,q){
   const o=dressAxes(q.c,q.c.face);
   if(o.frontDepth<-.2)return;
-  const knot=proj(place(q.head,o,6,0,-11));
-  const left=proj(place(q.head,o,.6,-11.8,7)),right=proj(place(q.head,o,.6,11.8,7));
+  const knot=proj(place(q.head,o,4.8,0,-8.5));
+  const left=proj(place(q.head,o,.5,-9.2,5.5)),right=proj(place(q.head,o,.5,9.2,5.5));
   line(c,[left,knot,right],'#b0894d',1.05);
   oval(c,...knot,1.7,1.6,'#b3371b');
 }

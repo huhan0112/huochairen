@@ -1,9 +1,10 @@
 import alea from 'alea';
 import {Renderer} from './render.js';
 import {paintFootfalls} from './seal/footfalls.js';
+import {STAGE_SCALE} from './arena.js';
 import {DEPTH,TAU,clamp,ease} from './math.js';
 import {offscreen,oval,line,poly,glow} from './paint.js';
-import {swellProgress} from './tide-trial.js';
+import {eyeSockets,swellProgress} from './tide-trial.js';
 const {sin,cos,PI,min,max,hypot}=Math;
 const stroke=(c,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.stroke()};
 function arc(c,x,y,r,start,end,col,w){
@@ -43,13 +44,16 @@ function planks(c,r){
     for(let v=-280;v<275;v+=6)line(c,[[sx-4,v-2],[sx+4,v+2]],'#5d4931b5',1.8);
   }
 }
+// Quiet tile inlays are permanent scenery. The pulse lives on each eye.
 function waterSeal(c){
-  for(const sign of [-1,1]){
-    c.save();c.translate(sign*201,-26);
-    for(let k=0;k<7;k++){
-      const d=47+16*k;
-      arc(c,0,0,d,.2*k,PI*1.55+.2*k,'#185f5960',2);
-      arc(c,0,0,d+3,.2*k,PI*1.5+.2*k,'#f9fad79c',1.8);
+  for(const [x,y] of eyeSockets){
+    c.save();c.translate(x/STAGE_SCALE,y/STAGE_SCALE);
+    for(let i=-2;i<=2;i++){
+      const width=37-4*i*i;
+      c.beginPath();c.moveTo(-width,i*10);
+      c.bezierCurveTo(-11,i*10-13,11,i*10+13,width,i*10);
+      c.strokeStyle='#225b5659';c.lineWidth=3;c.stroke();
+      c.strokeStyle='#e1e4aa9c';c.lineWidth=1;c.stroke();
     }
     c.restore();
   }
@@ -161,6 +165,12 @@ function eye(c,g,e,art){
   c.drawImage(art.landscape.materials,818,94,505,520,-22,-22,44,44);c.restore();
   arc(c,0,0,26,t*1.6,t*1.6+TAU*.73,'#ebfffb',2.2);
   arc(c,0,0,30,-t*1.7,-t*1.7+TAU*.48,'#177b76',2.5);
+  const pulse=g.waves.swells.find(s=>s.e===e);
+  if(pulse){
+    const u=swellProgress(pulse,g);
+    glow(c,0,0,32,'#ffac59',.28+u*.7);
+    oval(c,0,0,4+10*u,4+10*u,'#fff1b5');
+  }
   if(e.flash>0)oval(c,0,0,22,22,'#fff5d390');
   c.fillStyle='#132e31';c.fillRect(-25,-44,50,5);c.fillStyle='#66e4cd';c.fillRect(-24,-43,48*e.hp/e.maxHp,3);
   c.restore();
@@ -218,13 +228,6 @@ function keeper(c,g,e){
   line(c,[[-29,-1],[-16,-7],[4,-8],[29,-1]],gold,3);
   for(let k=-2;k<=2;k++)line(c,[[k*3,-25],[k*8,-7]],'#a68951',2);
   arc(c,0,-32,6,PI,TAU,'#be8a48',3);c.restore();
-  if(sweep&&e.state==='rush'&&!g.fx.reduced){
-    for(let i=1;i<=6;i++){
-      const a=m.a+(2*max(0,hit-.046*i)-1)*m.half*m.side;
-      const end=[hand[0]+cos(a)*facing*111,hand[1]+(sin(a)*DEPTH*.82-.2)*111];
-      line(c,[end,off(size)],'rgba(255,218,121,'+(.32-i*.045)+')',10-i);
-    }
-  }
   const support=off(-18);
   line(c,[[neck[0]-9,neck[1]+7],[-10,hip[1]-14],support],ink,10);
   line(c,[off(-34),off(size)],'#302d24',8);line(c,[off(-34),off(size)],'#9e733c',3);
@@ -256,6 +259,7 @@ class FerryPaper{
   draw(c,g,w,h){
     const t=g.fx.reduced?0:g.time;
     c.save();
+    c.translate(g.cam.x,g.cam.y*DEPTH);
     const bg=this.art.landscape.portal;
     const width=w*1.25,height=max(h*1.35,width*.48);
     const [left,top,span]=[[.31,.33,.69],[.34,.10,.61],[.31,0,.69]][g.index];
@@ -270,25 +274,21 @@ class FerryPaper{
       const dx=x*w*1.2+sin(a*31+t)*9,dy=y*h*.61+124;
       line(c,[[dx,dy],[dx+14*b+9,dy+sin(t*1.3+a*11)*1.6]],'rgba(220,255,242,'+(.15+a*.44)+')',.8+b);
     }
+    c.restore();c.save();c.scale(STAGE_SCALE,STAGE_SCALE);
     c.drawImage(this.plate,-410,-319,820,660);
     for(let i=0;i<8;i++){
       c.save();c.scale(1,DEPTH);
       const a=t*.081+i*TAU/8;
       arc(c,0,0,330,a,a+.41,['#fce5ab','#95f6e5','#ffda7e'][g.index],3.7);c.restore();
     }
-    paintFootfalls(c,g,()=>{});
-    for(const s of g.waves.swells){
-      const u=swellProgress(s,g);
-      c.save();c.translate(s.e.x,s.e.y*DEPTH);c.scale(1,DEPTH);
-      oval(c,0,0,136,136,'#af27192c');arc(c,0,0,136,0,TAU,'#982f1f',2.8);
-      arc(c,0,0,136*u,0,TAU,'#ffe3a8',4);c.restore();
-    }
     c.restore();
+    paintFootfalls(c,g,()=>{});
   }
   airPass(c,g,w,h,front){
     if(g.fx.reduced||!front)return;
     const t=g.time;
     c.save();
+    c.translate(g.cam.x,g.cam.y*DEPTH);
     for(const [x,y,a,b] of this.wakes){
       const xx=x*w,yy=((y+.5+t*(.13+.21*b))%1-.5)*h-55;
       if(Math.abs(xx)<230&&Math.abs(yy)<220)continue;

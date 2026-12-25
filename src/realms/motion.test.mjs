@@ -50,7 +50,7 @@ test('四向逐步回放时臂长、腿长、双手握距和枪锤长度恒定�
       }
       if(yan)near(distance(p.butt,p.tip),LENGTH*s);
       else near(distance(p.grip,p.tip),toolLength[role]*s);
-      assert.ok(e.rig.trail.length<=9);old=p;
+      assert.equal('trail' in e.rig,false);old=p;
     }
     assert.ok(active,role+'/'+clip);
   }
@@ -70,7 +70,7 @@ test('九类敌人均主动调整位置，活动场地和坐标始终有效',()=
     for(let j=0;j<720;j++){
       g.step();
       for(const e of list){
-        assert.ok(Math.hypot(e.x,e.y)<336);
+        assert.ok(Math.hypot(e.x,e.y)<g.ring);
         assert.ok(Number.isFinite(e.rig.pose.head.reduce((a,b)=>a+b,0)));
       }
     }
@@ -82,7 +82,7 @@ test('九类敌人均主动调整位置，活动场地和坐标始终有效',()=
   assert.deepEqual(roles,new Set(Object.keys(kit)));
 });
 
-test('锁定后玩家绕背不改攻向和落点，出招在预警位置兑现',()=>{
+test('锁定后玩家绕背不改攻向和落点，出招按已锁定的位置判定',()=>{
   for(const [role,key] of [['wind','vault'],['pike','lift'],['saber','fleche'],['forge','leap'],['bow','draw'],['hook','chain']]){
     const {g,e,advance}=rehearsal(role,key);
     while(!e.plan?.origin)advance();
@@ -95,7 +95,7 @@ test('锁定后玩家绕背不改攻向和落点，出招在预警位置兑现',
   }
 });
 
-test('破架的硬直期暂停脚步与招式，已经发出的预警不会滞后造成伤害',()=>{
+test('破架的硬直期暂停脚步与招式，被打断的招式不会滞后造成伤害',()=>{
   const g=new Duo(0,2),e=g.boss;g.begin(e);
   for(let i=0;i<31;i++)g.step();
   assert.ok(e.plan);g.interrupt(e,1.4);

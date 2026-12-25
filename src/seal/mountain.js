@@ -1,3 +1,4 @@
+import {STAGE_SCALE} from '../arena.js';
 import {clamp,DEPTH,ease,sin,cos,TAU} from '../math.js';
 import {glow,oval,gleam} from '../paint.js';
 import {compression} from '../feedback.js';
@@ -73,13 +74,13 @@ export function mountain(c,g,art,stage,w,h){
   const {cam,tier}=g,t=g.fx.reduced?0:g.time;
   const home=g.waves.readyAt!=null?ease(g.time,g.waves.readyAt-1.34,g.waves.readyAt+.3)*(g.waves.defeated?0:1):0;
   const dx=cam.x*.81+sin(t*.113)*11,dy=cam.y*DEPTH*.81+cos(t*.16)*6;
-  const skyScale=max((w+140)/1672,(h+154)/941);
+  const skyScale=max((w+330)/1672,(h+270)/941);
   c.save();
   c.drawImage(stage.clouds,dx-836*skyScale,dy-470.5*skyScale,1672*skyScale,941*skyScale);
   // Soft cloud streaks drifting below the rim.
   for(let i=0;i<8;i++){
     const x=(((.618*i+.009*t)%1)-.5)*1.42*w;
-    glow(c,x,dy+sin(i*8.17)*.45*h,251,'#fffdf1',.61,.21);
+    glow(c,dx+x,dy+sin(i*8.17)*.45*h,251,'#fffdf1',.61,.21);
   }
   if(tier){
     const wash=c.createLinearGradient(0,dy-h*.55,0,dy+h*.55);
@@ -91,7 +92,9 @@ export function mountain(c,g,art,stage,w,h){
     c.globalCompositeOperation='source-over';
     if(tier===2)glow(c,dx+w*.22,dy-h*.35,h*.56,'#9ccdfe',.44,.77);
   }
-  const width=clamp(w*.967,940,1388);
+  // Keep painted stones stationary as the camera widens with distance.
+  c.save();c.scale(STAGE_SCALE,STAGE_SCALE);
+  const width=1320;
   c.drawImage(stage.terrace,-width*.503,-427,width,789);
   // The roots grip the back stones above the actual playable boundary.
   c.drawImage(art.relics,520,13,828,686,-258,-478,262,218);
@@ -102,6 +105,7 @@ export function mountain(c,g,art,stage,w,h){
   c.drawImage(art.fern.base,-width*.341,-242,48,39);
   c.drawImage(art.rock.base,width*.328,-238,64,45);
   c.drawImage(art.plume.base,width*.36,-235,42,39);
+  c.restore();
   if(tier||home>0){
     c.globalAlpha=[0,.13,.27][tier]+home*(tier===2?.095:.16);
     c.fillStyle=['#462139','#bd4a2f','#122751'][tier];c.fillRect(dx-w,dy-h,w*2,h*2);
@@ -110,7 +114,7 @@ export function mountain(c,g,art,stage,w,h){
   if(tier===2){
     // Embers ride the updraught outside the playable circle. Use isolated
     // warm motes only, so they can never be read as a warning outline.
-    c.save();c.globalCompositeOperation='screen';
+    c.save();c.scale(STAGE_SCALE,STAGE_SCALE);c.globalCompositeOperation='screen';
     const flicker=.9+.1*sin(4*t);
     glow(c,-102,-361,89,'#ee671b',.84*flicker);
     for(const [x,y] of [[-269,-301],[122,-328]]){

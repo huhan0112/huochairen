@@ -2,8 +2,14 @@
 // Portrait; every socket otherwise uses the battle rig's X / depth / Z basis.
 import {twoBone,cos,sin,PI,offset,keyframe,ease,blend,mix} from './math.js';
 import {gestureChannels,propMotion,windowed} from './portrait-motion.js';
+import {LEG,UPPER_SCALE,HEAD_SCALE} from './proportions.js';
 import {mountSword} from './outfit.js';
 export const portraitPoint=p=>[p[0],650-p[2]];
+// This orthographic stage has a fixed waterline and a fixed sword frame.
+// Fit the additional leg length into its headroom. Keep the planted feet,
+// original arm IK lengths and every weapon socket in portrait units.
+const rise=Math.round(150*(LEG/UPPER_SCALE-1));
+export {rise as portraitRise};
 const at=(x,y,d=0)=>[x,d,650-y];
 const axis=(angle,depth=0)=>[cos(angle)*cos(depth),cos(angle)*sin(depth),-sin(angle)];
 // A glance precedes the wrist by a few frames. The small follow-through
@@ -43,17 +49,17 @@ export function portraitPose(t,w,reduced=false,compact=false,action=null){
   const weight=keyframe(transfer,cycle)[0]*rate;
   const breath=(sin(t*1.83)+.14*sin(t*3.66-.29))*rate;
   const shift=weight*mix(heavy?6.1:9.3,8,bridge)+2.3*sin(t*1.08)*rate-(a?.twist||0)*.48+(heavy?-4.7:dual?-2.1:3.3)*settle;
-  const x=822+shift,y=409-1.95*breath+3.1*(1-weight*weight)+(heavy?3:0)*(1-bridge)+(a?3*a.flick+5*a.bob:0)+(heavy?6.8*settle-4.8*edge:1.6*settle);
+  const x=822+shift,y=409-rise-1.95*breath+3.1*(1-weight*weight)+(heavy?3:0)*(1-bridge)+(a?3*a.flick+5*a.bob:0)+(heavy?6.8*settle-4.8*edge:1.6*settle);
   const nx=x+3.5*weight+1.7*breath+mix(heavy?7:1,2,bridge)-2.8*release*(1-bridge)-(a?.twist||0)+settle*(heavy?3:-2.8),ny=y-115-breath*2.18+check*1.4+2.3*eyes;
   const tip=.09+.071*weight+glance*.28+.03*breath+(a?.dip||0);
-  const hip=at(x,y),neck=at(nx,ny),head=at(nx+1+tip*13,ny-66+glance*3+.63*breath);
-  const L=twoBone(at(x-3,y+2),at(705,642,-13),[-.37,1,.01],139,134);
-  const R=twoBone(at(x+3,y+1),at(898,637,99),[.34,-1,0],139,134);
+  const hip=at(x,y),neck=at(nx,ny),head=at(nx+1+tip*13,ny-66*HEAD_SCALE+glance*3+.63*breath);
+  const L=twoBone(at(x-3,y+2),at(705,642,-13),[-.37,1,.01],139+rise*.5,134+rise*.5);
+  const R=twoBone(at(x+3,y+1),at(898,637,99),[.34,-1,0],139+rise*.5,134+rise*.5);
   const flutter=sin(t*1.42)*rate,wrist=sin(t*1.87+.34)*rate;
   const shoulder=at(nx+13,ny+7-check*2.8,4);
-  let goal=heavy?at(x+56+flutter*1.9+check*4,409-2*breath-check*4,74):
+  let goal=heavy?at(x+56+flutter*1.9+check*4,409-rise-2*breath-check*4,74):
     raised?at(nx+124+flutter*3.3-check*5.8,ny+24+2.8*wrist-13*check,20):
-    at((dual?924:917)+shift*.81+flutter*3.4+check*3,(dual?428:438)-2*breath+wrist*2.9-check*4,11);
+    at((dual?924:917)+shift*.81+flutter*3.4+check*3,(dual?428:438)-rise-2*breath+wrist*2.9-check*4,11);
   // Straight sword turns to show the edge, a heavy grip settles back
   // towards the ribs, and the two sabres uncurl on staggered wrists.
   goal[0]+=(heavy?-11:raised?-6:dual?14:12)*edge;
@@ -76,7 +82,7 @@ export function portraitPose(t,w,reduced=false,compact=false,action=null){
   const blade=mountSword(right[2],axis(angle,depth),w,1,scale);
   let counter=heavy?offset(blade.hand,blade.dir,-w.gripGap*scale):
     at(nx-(dual?97:100)+sin(1.51*t)*2.4*rate-3*weight-16*release-3.2*offCheck,
-      (dual?425:442)-breath*3-1.5*check-18*release-7.6*offCheck,dual?25:6);
+      (dual?425:442)-rise-breath*3-1.5*check-18*release-7.6*offCheck,dual?25:6);
   let offAngle=PI-.74-.028*sin(t*1.6+1)*rate+.051*offCheck;
   if(dual){
     counter[0]-=11*counterDraw;counter[1]+=7*counterDraw;counter[2]+=3*counterDraw;

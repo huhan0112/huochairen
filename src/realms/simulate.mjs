@@ -28,7 +28,7 @@ function pilot(g,policy=1){
       if(m.kind==='hammer'&&left<.34&&dist(p,m.q)<135){
         go=true;fire=false;skill=null;
         move=toward(p,e)+PI;
-        if(hypot(p.x+cos(move)*155,p.y+sin(move)*155)>308)move=toward(p,{x:0,y:0});
+        if(hypot(p.x+cos(move)*155,p.y+sin(move)*155)>g.ring-28)move=toward(p,{x:0,y:0});
         if(left<.087&&!p.dashCD)evade='dash';
       }
     }

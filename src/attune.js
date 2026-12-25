@@ -49,7 +49,7 @@ export class Ceremony{
     this.tall=w/h<.98;
     this.scale=this.tall?min(w/416,h/726):min(w/1110,h/704);
     this.col=clamp(w/this.scale*.25,295,346);
-    this.origin=[(g.p.x-g.cam.x)*r.scale*r.ratio/this.scale,((g.p.y-g.cam.y)*DEPTH-43*HERO_SCALE)*r.scale*r.ratio/this.scale];
+    this.origin=[(g.p.x-g.cam.x)*r.scale*r.ratio/this.scale,((g.p.y-g.cam.y)*DEPTH-57*HERO_SCALE)*r.scale*r.ratio/this.scale];
     this.frame=offscreen(w,h);
     this.frame.getContext('2d').drawImage(c.canvas,0,0);
     this.shade=offscreen(w,h);
@@ -242,7 +242,7 @@ export function motes(c,g){
     const t=clamp((g.time-e.at)/.42),f=ease(t,.2,1);
     const sway=sin(t*PI),k=e.size;
     const x=mix(e.x,p.x,f)+cos(e.angle)*sway*36;
-    const y=mix(e.y*DEPTH-24,p.y*DEPTH-42*HERO_SCALE,f)+sin(e.angle)*sway*28-sway*28;
+    const y=mix(e.y*DEPTH-24,p.y*DEPTH-56*HERO_SCALE,f)+sin(e.angle)*sway*28-sway*28;
     const col=k>2?'#ffc255':'#78fff1';
     c.globalAlpha=g.fx.reduced?.55:.95;
     glow(c,x,y,11*k,col,.82);
@@ -309,7 +309,7 @@ export function progress(c,g,pause=false,touch=false){
     }
     text(c,'鼠标右键 弹反    ·    Shift 闪避    ·    T 山河图',0,-159,16,gold,numbers);
     text(c,'临击闪避或弹剑后出剑反击，敌人破势时再出剑处决',0,-126,15,pearl,numbers);
-    text(c,'冲撞、震地与落枫不可格挡，需避开红印',0,-98,15,pearl,numbers);
+    text(c,'冲撞、震地与落枫不可格挡，用 Shift 闪避',0,-98,15,pearl,numbers);
     text(c,'P 继续战斗     ·     Esc 保存并返回画卷',0,36,18,gold,numbers);
     text(c,'N 伤害数字     ·     V 减弱特效     ·     M 声音',0,69,15,pearl,numbers);
     text(c,'[ / ] 镜头震动 '+Math.round(g.fx.shakeScale*100)+'%     ·     减弱特效 '+(g.fx.reduced?'开':'关'),0,176,15,pearl,numbers);

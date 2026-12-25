@@ -2,9 +2,11 @@ import {RAD,PI,STEP,clamp,cos,sin,sub,add,unit,offset,blend,local,aim3,
   keyframe,mix,ease,twoBone,hypot,wrap} from '../../math.js';
 import {UPPER,FORE} from '../../release.js';
 import {body,weapon,lead,rear,leadRoll,rearRoll,duration} from './score.js';
+import {LEG,UPPER_SCALE,HEAD,THIGH,SHIN} from '../../proportions.js';
+
 // Retarget the approved joint angles rather than stretching the drawing.
 // Scale leg space about the floor, and upper-body space about the pelvis.
-export const LEG=1.37,UPPER_SCALE=1.13,HEAD=10.35;
+export {LEG,UPPER_SCALE,HEAD};
 export const LENGTH=188*UPPER_SCALE,frames=Math.round(duration/STEP);
 const legPoint=([x,y,z])=>[x*LEG,y*LEG,.92+(z-.92)*LEG];
 const upper=([x,y,z])=>[x*UPPER_SCALE,y*UPPER_SCALE,z*UPPER_SCALE];
@@ -38,7 +40,7 @@ function leg(hip,h,foot,sign){
   const base=add(hip,local(h,0,4*sign*LEG));
   const yaw=h+wrap(foot.angle-h)*.53;
   const pole=local(yaw,1,sign*.38,-.15);
-  const bones=twoBone(base,foot.pos,pole,25*LEG,26*LEG);
+  const bones=twoBone(base,foot.pos,pole,THIGH,SHIN);
   bones.push(add(bones[2],foot.toe));return bones;
 }
 export const toeTracks=t=>[ankle(lead,leadRoll,t,-1),ankle(rear,rearRoll,t,1)];

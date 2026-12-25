@@ -2,9 +2,10 @@ import {piece} from '../catalogue.js';
 import {dressAppearance} from '../glamour.js';
 import {mountIdle} from '../rig.js';
 // A single-room, opt-in encounter. Reuses the live combat step, poses, sword
-// curves, enemy behaviour, hit stop, warning footprints and camera effects.
+// curves, enemy behaviour, hit stop, attack timing and camera effects.
 import {Game,NEUTRAL} from '../game.js';
-import {DEPTH,STEP,TAU} from '../math.js';
+import {followArena} from '../arena.js';
+import {STEP} from '../math.js';
 import {Journey} from '../growth.js';
 import {SWORDS} from '../weapons.js';
 import {setLook} from '../drape.js';
@@ -85,7 +86,7 @@ export class SealTrial extends Game{
       if(this.waves.defeated)this.mark=null;
       tickHazards(this);
     }
-    this.cam.x=.095*this.p.x;this.cam.y=.097*this.p.y-39/DEPTH;
+    followArena(this);
     // A rush originating near the rim may end just outside the ward.
     for(const e of this.foes)if(!e.dead&&!e.move&&!e.withdraw)this.land.separate(e,e.r);
     if(this.p.down||this.stats.downs){this.status='lost';return}

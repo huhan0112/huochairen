@@ -205,7 +205,7 @@ export function frontFx(c,g){
   for(const e of g.fx.particles){
     const u=e.life/e.max,s=e.size*(.5+.5*u);
     const x=e.x,y=e.y*DEPTH-e.z*HEIGHT;
-    const dx=x-g.p.x,dy=y-g.p.y*DEPTH+43*HERO_SCALE;
+    const dx=x-g.p.x,dy=y-g.p.y*DEPTH+57*HERO_SCALE;
     c.globalAlpha=clamp(u*3)*(.29+.71*ease(dx*dx+dy*dy*.24,268,1757));
     // Keep dark drops from forming an opaque spot over the mask on the
     // very first frames. Fast splashes fade in as they leave the impact.

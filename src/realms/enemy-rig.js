@@ -42,7 +42,7 @@ export function mountFighter(e){
   if(e.role==='wind')return mountYan(e);
   const s=e.boss?1.2:.96;
   e.rig={x:e.x,y:e.y,s,a:e.a,vx:0,vy:0,travel:0,stride:0,planted:0,
-    feet:[],trail:[],controls:rest.slice(),air:0,lag:e.a,beat:0,lean:0,
+    feet:[],controls:rest.slice(),air:0,lag:e.a,beat:0,lean:0,
     recoil:0,lastHit:-1,open:0};
   animateFighter(e,0);
 }
@@ -162,13 +162,6 @@ export function animateFighter(e,t){
   r.controls=controls(e,t,r);
   feet(e,t,r,f,side);
   solve(e,r,f,side);
-  const trail=r.trail;
-  const hot=r.clip&&r.u>.77&&r.u<1.45&&r.weight>.48&&r.open<.25&&
-    e.role!=='bow'&&e.role!=='coal'&&e.role!=='hook';
-  if(hot&&(!trail.length||t-trail.at(-1).t>.011)){
-    trail.push({t,p:r.pose.tip,q:lerp(r.pose.grip,r.pose.tip,.45)});
-  }
-  while(trail.length&&t-trail[0].t>.12)trail.shift();
 }
 function solve(e,r,f,side){
   const s=r.s,[,lean,drop,twist,reachX,gripZ,yaw,pitch,,jump]=r.controls;

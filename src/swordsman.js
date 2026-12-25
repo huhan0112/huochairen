@@ -1,6 +1,7 @@
 import {mix,cos,sin,PI,TAU,abs,proj,hypot,atan2,clamp,DEPTH,HEIGHT,HERO_SCALE,blend,sub} from './math.js';
 import {INK,DARK,RED,CREAM,line,oval,ink,poly,spear,glow,gleam} from './paint.js';
 
+import {HEAD,HEAD_SCALE} from './proportions.js';
 import {drawOutfit} from './outfit.js';
 import {bladeLook} from './attire.js';
 import {tassel,bead,sun,ring,flower} from './attire-ink.js';
@@ -71,7 +72,8 @@ function scarf(c,p,q){
   strip(1.33,1.83,hp<=.4?'#d67352':'#ffad56');
 }
 function face(c,q,ghost,p){
-  const [x,y]=proj(q.head),f=q.c.face;
+  const f=q.c.face,x=0,y=0;
+  c.save();c.translate(...proj(q.head));c.scale(HEAD_SCALE,HEAD_SCALE);
   const r=13.4,rol=q.c.roll||0;
   const cx=cos(f),cy=sin(f),up=cos(rol),side=sin(rol);
   const dx=side*cx,dy=side*cy*DEPTH-up*HEIGHT;
@@ -87,8 +89,7 @@ function face(c,q,ghost,p){
     }
   }
   oval(c,x,y,r,r+.25,ghost||(p.look?'#1b211f':'#0f181e'));
-  if(ghost)return;
-  c.save();
+  if(ghost){c.restore();return}
   c.beginPath();c.arc(x,y,r,0,TAU);c.clip();
   c.beginPath();c.arc(x+.7,y+2,r-.5,3.11,5.24);c.strokeStyle='#4a6368';c.lineWidth=1.48;c.stroke();
   c.beginPath();c.arc(x-2,y-1,r-.4,.23,1.31);c.strokeStyle='#070e14';c.lineWidth=1.6;c.stroke();
@@ -97,7 +98,7 @@ function face(c,q,ghost,p){
     for(const i of [-1,1]){
       if(cy<.48&&i*cx<0)continue;
       const tx=x+cx*9-i*cy*4.37,ty=y+cy*3.71+i*cx*1.75+1.15;
-      oval(c,tx,ty,2.58,1.19*blink,'#fff6c5',-.19*i+.23*cx);
+      oval(c,tx,ty,2.88,1.42*blink,'#fff6c5',-.19*i+.23*cx);
     }
   }
   c.restore();
@@ -277,9 +278,9 @@ function paintTravellingFigure(c,p,ghost){
 export function costumeSurfaces(){return {actor:new Map(),ghosts:[],next:0}}
 function surface(d){
   const canvas=document.createElement('canvas');
-  canvas.width=240*d;canvas.height=216*d;
+  canvas.width=256*d;canvas.height=260*d;
   const pen=canvas.getContext('2d',{willReadFrequently:true});
-  pen.setTransform(d,0,0,d,120*d,156*d);
+  pen.setTransform(d,0,0,d,128*d,196*d);
   return {canvas,pen};
 }
 function costume(c,p,ghost,cache,flash){
@@ -297,18 +298,18 @@ function costume(c,p,ghost,cache,flash){
     if(!cell){cell=surface(d);cache.actor.set(d,cell)}
   }
   if(cell.pose!==p.pose||cell.style!==p.style||cell.parts!==p.parts||cell.outfit!==p.outfit||cell.frame!==p.fabric||cell.flash!==flash){
-    cell.pen.clearRect(-120,-156,240,216);
+    cell.pen.clearRect(-128,-196,256,260);
     paintTravellingFigure(cell.pen,p,ghost);
     if(flash){
       // Flash the clothed contour without exposing the stick rig underneath.
       const pen=cell.pen;
       pen.save();pen.globalCompositeOperation='source-atop';
-      pen.fillStyle=CREAM;pen.globalAlpha=.76;pen.fillRect(-120,-156,240,216);
+      pen.fillStyle=CREAM;pen.globalAlpha=.76;pen.fillRect(-128,-196,256,260);
       pen.restore();
     }
     cell.pose=p.pose;cell.style=p.style;cell.parts=p.parts;cell.outfit=p.outfit;cell.frame=p.fabric;cell.flash=flash;
   }
-  c.drawImage(cell.canvas,-120,-156,240,216);
+  c.drawImage(cell.canvas,-128,-196,256,260);
 }
 export function drawHero(c,p,ghost=null,cache=null){
   if(p.pose.display)p={...p,pose:p.pose.display};
@@ -316,7 +317,7 @@ export function drawHero(c,p,ghost=null,cache=null){
   c.save();c.translate(p.x,p.y*DEPTH);c.scale(HERO_SCALE,HERO_SCALE);
   if(!ghost&&p.down>0)c.globalAlpha=clamp((p.down-.93)*4.5);
   if(!ghost&&p.wound>0){
-    glow(c,0,-43,63,'#ff4824',.64);
+    glow(c,0,-56,72,'#ff4824',.64);
   }
   const behind=b=>b.tip[1]<-20&&b.hand[1]<9;
   const bladeBack=behind(q.blade),offBack=q.offBlade&&behind(q.offBlade);
@@ -371,7 +372,7 @@ export function drawHero(c,p,ghost=null,cache=null){
         if(frontLeft)oval(c,...proj(q.left[2]),4.3,4.48,CREAM);
       }else{
         for(const group of [q.L,q.R,q.left,q.right,[q.hip,q.neck]])line(c,group.map(proj),CREAM,6.8);
-        oval(c,...head,13,13,CREAM);
+        oval(c,...head,HEAD,HEAD,CREAM);
       }
     }else if(p.immune>.1&&!p.action){
       glow(c,...neck,29,'#ff8e51',.21+.16*cos(p.clock*31));

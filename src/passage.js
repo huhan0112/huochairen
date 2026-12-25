@@ -27,8 +27,8 @@ export const cellKey=(x,y)=>x+','+y;
 export const REVEAL=720, GRID=160, OPEN=300, CYCLE=900;
 export const GOODS=[
   {name:'潮纹铜片',n:3,phase:'断桥取铜',source:'断桥渡卫',role:'拼合钟身',note:'绕到盾后，或用重剑破盾。三名渡卫各守一片。'},
-  {name:'凝潮珠',n:2,phase:'逆流定潮',source:'江心潮眼',role:'平息潮声',note:'躲开弓手的箭线，击破两处潮眼。退到浪圈外再出剑。'},
-  {name:'回音钟舌',n:1,phase:'钟腹问心',source:'守钟人',role:'敲响心钟',note:'横锤临身时右键弹反。震地不可弹反，按 Shift 闪出红圈。'}
+  {name:'凝潮珠',n:2,phase:'逆流定潮',source:'江心潮眼',role:'平息潮声',note:'弓手满弦时横移，击破两处潮眼。潮眼发亮时先退开。'},
+  {name:'回音钟舌',n:1,phase:'钟腹问心',source:'守钟人',role:'敲响心钟',note:'横锤临身时右键弹反。震地不可弹反，重锤落地前按 Shift 闪避。'}
 ];
 const checked=ok=>{if(!ok)throw Error('山河图或开脉记录损坏')};
 const coords=k=>typeof k==='string'&&/^-?\d{1,8},-?\d{1,8}$/.test(k);

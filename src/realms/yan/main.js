@@ -3,7 +3,7 @@ import {STEP} from '../../math.js';
 import {bake,frames} from './pose.js';
 import {chapters,duration,defaultRate} from './score.js';
 import {paintYan} from './costume.js';
-import {background,leaves,compareLabels,dust,wake} from './stage.js';
+import {background,leaves,compareLabels,dust} from './stage.js';
 import {recordHero,paintReference} from './reference.js';
 
 const $=s=>document.querySelector(s);
@@ -50,7 +50,6 @@ async function start(){
     if(settings.compare){c.translate(424,549);c.scale(1.57,1.57)}
     else if(main.classList.contains('clean')){c.translate(850,681);c.scale(3.025,3.025)}
     else{c.translate(852,642);c.scale(2.9,2.9)}
-    if(!settings.bones)wake(c,settings.compare?gamePoses:solo,frame);
     dust(c,q);paintYan(c,q,settings);c.restore();
     if(settings.compare){
       hero??=recordHero();

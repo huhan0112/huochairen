@@ -18,7 +18,7 @@ function observe(g,e){
     u.side*=-1;u.change=t+(e.role==='saber'?.95:1.53)+.12*(e.id%3);
   }
   const cross=e.x*sin(u.bearing)-e.y*cos(u.bearing);
-  if(hypot(e.x,e.y)>264&&Math.abs(cross)>99)u.side=Math.sign(cross);
+  if(hypot(e.x,e.y)>g.ring-72&&Math.abs(cross)>99)u.side=Math.sign(cross);
 }
 // No grid is needed on an open disk. Steer only free locomotion, never a
 // committed attack, so a previously locked arrow lane stays trustworthy.
@@ -56,9 +56,9 @@ export function footwork(g,e,mode){
     if(gap<82)v=plus(v,pair(toward(other,e),(82-gap)*2.75));
   }
   const radius=hypot(e.x,e.y);
-  if(radius>241){
+  if(radius>g.ring-95){
     const n=[e.x/radius,e.y/radius],out=n[0]*v[0]+n[1]*v[1];
-    const pull=ease(radius,241,307)*(max(0,out)+62);
+    const pull=ease(radius,g.ring-95,g.ring-29)*(max(0,out)+62);
     v[0]-=n[0]*pull;v[1]-=n[1]*pull;
   }
   const k=mode==='track'?.17:.097;
@@ -70,7 +70,7 @@ export function footwork(g,e,mode){
 }
 const lunges={pierce:42,lift:59,vault:89,return:63,wheel:32,slice:48,reverse:31,fleche:104,
   handle:27,upper:47,bash:39,chain:22,underarm:12,toss:16};
-// Lock one endpoint. Warnings reference this same frozen impact transform.
+// Lock one endpoint. Keep weapon impact and the last planted step in sync.
 export function commitStep(g,e,m){
   m.base={x:e.x,y:e.y};m.origin={...m.base};
   const amount=lunges[m.clip]||0;

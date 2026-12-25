@@ -651,7 +651,7 @@ export class Game{
         if(!p.action.parried){
           slip(this,e);
           p.action.parried=true;
-          this.fx.flash(p.x,p.y,36*HERO_SCALE,43,p.a,'#ffc561',.14);
+          this.fx.flash(p.x,p.y,51*HERO_SCALE,43,p.a,'#ffc561',.14);
           this.fx.ring(p.x,p.y,2,72,'#fffad9',.27);
           this.sound('swap',1.18);
         }
@@ -669,7 +669,7 @@ export class Game{
     p.hp=max(0,p.hp-damage);p.healthAt=this.time;this.feedback.hero(this,'pain',damage);
     this.stats.hurt++;this.lastCombat=this.time;
     this.fx.shakeAt(a,4.9);
-    this.fx.flash(p.x,p.y,48*HERO_SCALE,61,a,'#ff4230',.15);
+    this.fx.flash(p.x,p.y,65*HERO_SCALE,61,a,'#ff4230',.15);
     this.hurtFlash=.33;this.sound('hurt');
     if(p.hp<=0){
       p.down=1.18;p.action=null;p.focus=null;this.swapNotice=null;p.formHistory.length=0;p.formIndex=0;p.freeze=0;p.vx=p.vy=0;

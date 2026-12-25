@@ -86,7 +86,7 @@ function weapons(c,e,g,pose,project){
     if(m?.kind==='line'&&m.launch)tip=projectile(m,t,project);
     else if(e.strike?.kind==='line'&&t-e.strike.at<.31){
       const st=e.strike,f=1-clamp((t-st.at)/.31)**1.6;
-      tip=between(b,project([st.origin.x+cos(st.a)*st.len,st.origin.y+sin(st.a)*st.len,14]),f);
+      if(st.launch)tip=between(b,project(st.launch.to),f);
     }
     chain(c,a,tip,r.weight>.41?3:19,t);return;
   }
@@ -125,27 +125,16 @@ function projectile(m,t,project){
 function missiles(c,e,t,project){
   const m=e.plan;if(!m?.launch||e.role==='hook')return;
   const q=projectile(m,t,project);
-  const p=projectile(m,t-.037,project);
   if(m.kind==='lob'){
-    line(c,'#c64e18ac',6,p,q);disc(c,...q,7.8,'#b53718');disc(c,...q,5,'#ffb025');disc(c,...q,2.5,pale);
+    disc(c,...q,7.8,'#b53718');disc(c,...q,5,'#ffb025');disc(c,...q,2.5,pale);
   }else{
+    // The shaft has a physical length independent of distance travelled.
+    const from=project(m.launch.from),end=project(m.launch.to);
+    const a=Math.atan2(end[1]-from[1],end[0]-from[0]);
+    const p=[q[0]-31*cos(a),q[1]-31*sin(a)];
     line(c,'#fff5c4bd',4,p,q);line(c,'#2b3935',1.9,p,q);
     section(c,p,q,d=>poly(c,ink,[d+5,0],[d-3,-3],[d-3,3]));
   }
-}
-function edgeTrail(c,g,e,project){
-  const r=e.rig,trail=r.trail;
-  if(g.fx.reduced||trail.length<2)return;
-  const color=g.book?'#ffbd69':'#fafff7',rim=g.book?'#d95021':'#367f83';
-  c.save();
-  c.lineCap='butt';
-  for(let j=1;j<trail.length;j++){
-    const a=trail[j-1],b=trail[j],u=clamp(1-(g.time-b.t)/.12);
-    const p=project(a.p),q=project(b.p);
-    c.globalAlpha=.33*u;poly(c,rim,p,q,project(b.q),project(a.q));
-    c.globalAlpha=.86*u;line(c,rim,4*u+.5,p,q);line(c,color,2*u+.4,p,q);
-  }
-  c.restore();
 }
 function armor(c,g,e,p,P,col){
   const t=g.time,r=e.rig,k=e.role,forge=k==='forge',boss=e.boss;
@@ -208,7 +197,6 @@ export function actor(c,g,e,showRig=false){
   if(e.dead){const v=e.fall/e.deathTime;c.globalAlpha=v;c.rotate((1-v)*1.39*side)}
   disc(c,0,0,(29-air*9),'#30160838',6-air*2);
   for(const [, ,foot] of p.legs)if(foot[2]<4)disc(c,...P(foot),8,'#33170e3c',2.8);
-  edgeTrail(c,g,e,P);
   c.save();c.translate(...chest);c.scale(back,1);
   if(k==='pike'){
     for(let i=0;i<2;i++){

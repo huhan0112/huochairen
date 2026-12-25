@@ -4,7 +4,7 @@ import {warnAt,contains} from '../threats.js';
 import {CATALOGUE} from '../catalogue.js';
 import {loadArt} from '../paint.js';
 import {AudioBus} from '../sound.js';
-import {STEP,DEPTH,HERO_SCALE} from '../math.js';
+import {STEP,DEPTH,AIM_LIFT} from '../math.js';
 import {owned,plainSeries,trials,collection,filled,empty,LIMIT,qualities} from './loot.js';
 import {SealTrial} from './trial.js';
 import {advice,title as moveName} from './duel.js';
@@ -141,10 +141,10 @@ function hud(){
     const label=k===1?'破阵':k===2?'古印松动':k===5?'合印':w.phaseTwo?'山魈 · 折枝':'朱枫山魈';
     $('stage').innerHTML='<span>'+g.rule.name+' · </span>'+label;
   }
-  const hints=['侧闪狐影，避开短刀','绕开正面，先制弓手','穿过箭道，绕击盾卫'];
+  const hints=['侧闪狐影，避开短刀','绕开正面，先制弓手','横移避箭，绕击盾卫'];
   const m=boss?.move;
   $('waveText').textContent=k===1?hints[g.tier]:k===2?'山魈将至，留一次闪避':k===5?'古枫归静':
-    g.mark?'万枫落　·　离开红圈':g.crack?(g.crack.spent?'余震已散　·　趁隙追击':'分叉地裂　·　避开裂纹'):
+    g.mark?'万枫落　·　离开原处':g.crack?(g.crack.spent?'余震已散　·　趁隙追击':'分叉地裂　·　侧闪避震'):
     m?.reverse?'回身扫　·　绕后或弹剑':
     m?({sweep:'折枝横扫　·　绕至背后',charge:'奔山撞　·　横向闪避',quake:!contains(m,p.x,p.y)?'已出震圈　·　留意余招':boss.state==='wind'&&boss.timer<=warnAt(m)?'金环将合　·　Shift 闪避':'震地不可弹　·　撤出圆圈'})[m.kind]:
     boss?.state==='recover'?'山魈力竭　·　趁隙追击':'观察山魈起势';
@@ -179,7 +179,7 @@ function renderSummary(won){
     '<p class="summary">'+t+' 秒　·　斩敌 '+g.stats.killed+'　·　受击 '+g.stats.hurt+'　·　闪避 '+(g.stats.rolls+g.stats.dashes)+'</p>'+
     (won?'<div class="treasure">'+items.map(rewardTile).join('')+'</div>':
       '<p class="resNotes">'+(moveName[g.lastInjury]?'败于'+moveName[g.lastInjury]+'　·　':'')+
-       (advice[g.lastInjury]||'注意蓄力方向，走出攻击范围后再接剑。')+'</p>')+
+       (advice[g.lastInjury]||'看清对手起势，趁收招时回身接剑。')+'</p>')+
     '<p class="note">'+note+'　'+(g.tier===2?'烬印计数 '+state.book.dry+' / '+LIMIT:'已集齐 '+filled(state.book.best)+' / 6 部位')+'</p>'+
     '<div class="endBtns">'+(host&&won?'<button data-show="bag">查看行囊</button><button data-leave class="red"><kbd>F</kbd> 返回山野</button>':
     '<button data-home>返回谷口</button>'+(host?'<button data-leave>返回山野</button>':won?'<button data-show="bag">查看行囊</button>':'')+'<button data-run class="red"><kbd>F</kbd> 再战</button>')+'</div>';
@@ -230,7 +230,7 @@ function input(){
   if(mouse){
     const f=g.feedback.focusView(g);
     const ax=((mouse[0]-innerWidth*.5)/view.scale+f.dx)/f.zoom+g.cam.x-g.p.x;
-    const ay=(((mouse[1]-innerHeight*.5)/view.scale+f.dy)/f.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
+    const ay=(((mouse[1]-innerHeight*.5)/view.scale+f.dy)/f.zoom+AIM_LIFT)/DEPTH+g.cam.y-g.p.y;
     if(Math.hypot(ax,ay)>10)aim=Math.atan2(ay,ax);
   }
   const o={mx:x/len,my:y/len,aim,fire:left||keys.has('KeyJ'),skill,click,evade,sword,guard:parry};

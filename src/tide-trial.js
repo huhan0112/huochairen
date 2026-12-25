@@ -5,6 +5,7 @@ import {GOODS} from './passage.js';
 import {NEUTRAL} from './game.js';
 
 const {atan2,cos,sin,hypot}=Math;
+export const eyeSockets=[[-201,-26],[201,-26]];
 class TideWaves{
   constructor(index){
     this.index=index;this.phase=1;this.spawned=false;this.boss=null;
@@ -32,10 +33,10 @@ class TideWaves{
           e.a=atan2(g.p.y-y,g.p.x-x);
         }
       }else if(this.index===1){
-        for(const x of [-201,201]){
-          const e=spawn(g,x,-26,0,true);
+        for(const [x,y] of eyeSockets){
+          const e=spawn(g,x,y,0,true);
           e.eye=e.dummy=true;e.vx=e.vy=0;e.r=30;e.hp=e.maxHp=32;
-          e.anchor=[x,-26];e.pulse=g.time+(x<0?1.65:3.35);this.eyes.push(e);
+          e.anchor=[x,y];e.pulse=g.time+(x<0?1.65:3.35);this.eyes.push(e);
         }
         spawn(g,0,-277,3);
         spawn(g,-89,-208,0);spawn(g,101,-193,0);
@@ -55,7 +56,7 @@ class TideWaves{
       for(const s of this.swells){
         if(s.done||s.e.dead||g.time-s.at<1.03)continue;
         s.done=true;const e=s.e;
-        g.fx.ring(e.x,e.y,24,145,'#63ece7',.32);
+        g.fx.flash(e.x,e.y,43,29,0,'#63ece7',.19);
         if(hypot(g.p.x-e.x,g.p.y-e.y)<=136)g.wound({...e,cause:'潮眼',strength:1.33},.96);
       }
       this.swells=this.swells.filter(s=>!s.e.dead&&!s.done);

@@ -1,7 +1,7 @@
 import {openAttack,reserve,prepareMask,cancelMove,finishMove,flight,returningSweep} from './duel.js';
 import {foeVisible} from './encounter.js';
-// Attack geometry lives in world units. The renderer, hit test and dodging
-// experiments read the same immutable footprint; a wind-up never chases a roll.
+// Attack geometry belongs to simulation and dodge checks. The renderer
+// only needs the action and its timing, never the predicted footprint.
 import {PI,TAU,abs,atan2,clamp,cos,sin,ease,hypot,min,max,mix,rand,wrap} from './math.js';
 
 const breakable=o=>o.mat==='tree'||o.kind==='rock'||o.kind==='rocks';
@@ -125,15 +125,13 @@ function detonate(g,e){
   if(m.line){g.sound(e.elite?'heavy':'swish',e.elite?.74:1.42);return}
   g.sound(quake?'stone':'heavy',quake?.66:.73);
   if(quake){
-    fx.ring(e.x,e.y,3,m.radius,'#ce3c1e',.28);
-    fx.ring(e.x,e.y,2,m.radius*.9,'#ffe2a4',.24);
     fx.stain(e.x,e.y,78,'#501820',1.15);
   }
   fx.flash(e.x,e.y,15,quake?90:67,m.a,'#ffac60',.165);
   if(contains(m,g.p.x,g.p.y))fx.shakeAt(m.a,quake?2.85:1.68);
   const n=fx.reduced?7:24;
   for(let i=0;i<n;i++){
-    const a=m.a+m.half*(2*i/n-1),v=rand(148,428),r=m.radius*rand(.34,.88);
+    const a=m.a+i*2.4,v=rand(84,227),r=e.r*rand(.14,.64);
     fx.particle(i%4?'ink':'leaf',e.x+cos(a)*r,e.y+sin(a)*r,6,v*cos(a),v*sin(a),rand(43,171),498,
       i%4?'#4b1f1b':'#f35121',rand(2,6),rand(.15,.4));
   }
@@ -177,9 +175,6 @@ export function advanceThreat(g,e,dt){
         const before=g.stats.hurt;
         m.spent=true;g.wound(e,m.power);m.struck=g.stats.hurt>before;
       }
-    }
-    if(e.smear<=0){
-      e.smear=.031;g.fx.stain(e.x,e.y,e.r*.72,'#792720',.32);
     }
   }
   if(e.move===m&&e.timer<=0){

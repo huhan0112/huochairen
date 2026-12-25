@@ -15,7 +15,7 @@ function cut(g,e){
   g.p.action.crit=0;
   g.hit(e,0,[e.x,e.y,20],g.p.action);
 }
-test('四式沿用 1.5 倍整段动作，四个出枪帧与预警落点逐一重合',()=>{
+test('四式沿用 1.5 倍整段动作，四个出枪帧与判定时刻逐一重合',()=>{
   for(let dir=0;dir<facings.length;dir++){
     const {g,e,advance,marks}=rehearsal('wind','phrase',dir);
     const release=g.release.bind(g),seen=[];
@@ -46,7 +46,7 @@ test('四式沿用 1.5 倍整段动作，四个出枪帧与预警落点逐一重
     assert.deepEqual(seen,chain.map(row=>row[0]));
   }
 });
-test('弹开连枪中止剩余判定，保留一次有完整预警的贯崖冲',()=>{
+test('弹开连枪中止剩余判定，保留一次有完整起手的贯崖冲',()=>{
   const g=new Duo(0,2),e=g.boss;
   g.begin(e);tick(g,33);
   g.p.action={kind:'guard',t:.08,dir:0};g.harm(e,e.plan.name,1,true);
@@ -85,7 +85,7 @@ test('选择分段只改变首领起点。绷旗快扫和垂旗慢刺的预告�
 });
 test('诱撞后整段 1.6 秒可反击，接着侧步离石再出招，不在同一块石头里循环失衡',()=>{
   const g=new Duo(0,2,{drill:2}),e=g.boss;
-  Object.assign(e,{x:192,y:68});
+  Object.assign(e,{x:rocks[1].x-69,y:rocks[1].y});
   const rush={a:0,len:300,distance:0};
   g.charge(e,rush);g.charge(e,rush);
   assert.equal(g.breakMethod,'诱撞止马石');near(e.open,1.6);

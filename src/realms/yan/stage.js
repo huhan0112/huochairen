@@ -1,8 +1,8 @@
 import peaks from '../../../art/peaks.png';
 import terrace from '../../../art/sky-terrace.png';
-import {clamp,mix,proj} from '../../math.js';
+import {clamp,proj} from '../../math.js';
 import {line,oval,poly,offscreen} from '../../paint.js';
-import {duration,contacts,lead,rear} from './score.js';
+import {duration,lead,rear} from './score.js';
 const {sin,cos}=Math;
 const ink='#183b3c',seal='#a23b26';
 const brush='YanBrush,"KaiTi","STKaiti",serif',song='"KaiTi","STKaiti","SimSun",serif';
@@ -104,35 +104,4 @@ export function dust(c,q){
     }
     c.restore();
   }
-}
-
-// Only the final six samples of the actual steel leave a trace. Its width
-// falls to zero on a hold or reversal, including when seeking backwards.
-export function wake(c,take,j){
-  if(j<7)return;
-  const t=take[j].t;
-  const contact=contacts.find(s=>t>s-.21&&t<s+.15);
-  if(contact==null)return;
-  const points=[];
-  for(let i=j-6;i<=j;i++)points.push(proj(take[i].tip));
-  const speed=Math.hypot(points[6][0]-points[0][0],points[6][1]-points[0][1])/6;
-  const power=clamp((speed-1.2)/6)*clamp((t-contact+.21)*15)*clamp((contact+.15-t)*15);
-  if(!power)return;
-  c.save();c.globalAlpha=power*.7;
-  for(const [width,color] of [[5.5,'#f8efbe75'],[2.8,'#729f9b96'],[1.2,'#faffec']]){
-    const side=s=>points.map(([x,y],i)=>{
-      const a=points[Math.max(0,i-1)],b=points[Math.min(6,i+1)];
-      const dx=b[0]-a[0],dy=b[1]-a[1];
-      const scale=s*width*(i/6)**.85/(Math.hypot(dx,dy)||1);
-      return [x-dy*scale,y+dx*scale];
-    });
-    const path=[...side(1),...side(-1).reverse()];
-    c.beginPath();c.moveTo(...path[0]);
-    for(let i=1;i<path.length;i++){
-      const a=path[i],b=path[(i+1)%path.length];
-      c.quadraticCurveTo(...a,mix(a[0],b[0],.5),mix(a[1],b[1],.5));
-    }
-    c.fillStyle=color;c.fill();
-  }
-  c.restore();
 }

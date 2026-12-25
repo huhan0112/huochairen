@@ -7,7 +7,7 @@ import {Expedition} from './expedition.js';
 import {skillKey,clearCombatInput} from './skills.js';
 import {Game,NEUTRAL} from './game.js';
 import {SWORDS,FORMS} from './weapons.js';
-import {DEPTH,STEP,HERO_SCALE,CAMERA_LIFT,WIDE_ZOOM,atan2,hypot,clamp} from './math.js';
+import {DEPTH,STEP,AIM_LIFT,CAMERA_LIFT,WIDE_ZOOM,atan2,hypot,clamp} from './math.js';
 import {loadArt} from './paint.js';
 import {Renderer,viewport} from './render.js';
 import {Land} from './world.js';
@@ -228,7 +228,7 @@ async function boot(){
     const l=hypot(x,y)||1;
     const focus=g.feedback.focusView(g);
     const ax=((mx-innerWidth*.5)/renderer.scale+focus.dx)/focus.zoom+g.cam.x-g.p.x;
-    const ay=(((my-innerHeight*.5)/renderer.scale+focus.dy)/focus.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
+    const ay=(((my-innerHeight*.5)/renderer.scale+focus.dy)/focus.zoom+AIM_LIFT)/DEPTH+g.cam.y-g.p.y;
     const aim=mx===null||hypot(ax,ay)<10?null:atan2(ay,ax);
     const result={mx:x/l,my:y/l,aim,fire:left||keys.has('KeyJ'),skill,evade,sword,click,guard};
     guard=click=false;skill=evade=sword=null;

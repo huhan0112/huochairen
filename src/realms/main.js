@@ -1,7 +1,8 @@
 import {books,blank,normalize,nextRoom,settle,count,ascend,windowAt} from './scrolls.js';
 import {Duo} from './duo.js';
-import {paint,frame} from './paint.js';
-import {DEPTH,STEP,clamp} from '../math.js';
+import {paint} from './paint.js';
+import {aimAt,frame,mountScene,panScene,captionRow} from './camera.js';
+import {AIM_LIFT,DEPTH,STEP,clamp} from '../math.js';
 import {SWORDS} from '../weapons.js';
 import {skillFor} from '../skills.js';
 import {AudioBus} from '../sound.js';
@@ -75,7 +76,7 @@ function home(){
 function modal(inner){
   resetKeys();panel.innerHTML=`<div class="veil"><div class="dialog">${inner}</div></div>`;
 }
-const keysHelp=()=>`<div class="keys"><b>WASD</b> 移动　<b>左键</b> 持续出剑　<b>右键</b> 弹反　<b>Shift</b> 闪避<br><b>Q / E</b> 招式　<b>1 / 2 / 3</b> 换剑　<b>Esc</b> 暂停　<b>鼠标</b> 瞄准<br>青色「弹」可弹反，朱色「避」靠走位或闪避。虚线跟随，实线锁定。</div>`;
+const keysHelp=()=>`<div class="keys"><b>WASD</b> 移动　<b>左键</b> 持续出剑　<b>右键</b> 弹反　<b>Shift</b> 闪避<br><b>Q / E</b> 招式　<b>1 / 2 / 3</b> 换剑　<b>Esc</b> 暂停　<b>鼠标</b> 瞄准<br>青色「弹」可弹反，朱色「避」靠走位或闪避。看对手转身和兵器起落，等收招再追击。</div>`;
 function weapons(){
   modal(`<div class="over">行囊　/　择剑</div><h2>随行兵器</h2>
   <div class="row">${SWORDS.map((s,j)=>btn('sword'+j,types[j]+' · '+s.name,'choice '+(j===sword?'active':''))).join('')}</div>
@@ -146,19 +147,20 @@ function start(){
   deckCache=bossCache='';
   resetKeys();panel.innerHTML='';state='fight';audio.pause(false);
   const b=book();g=new Duo(i,room,{sword,sound,drill:practice&&yanPage?drill:0,reduced:minimal,gifts:[data[0].advanced,i===1&&data[1].advanced]});
-  const f=frame(i);
+  const f=frame(g);
   pointer.x=g.boss?.role==='wind'?f.x+g.boss.x*f.w:720;
-  pointer.y=g.boss?.role==='wind'?f.y+g.boss.y*f.h*DEPTH:180;
+  pointer.y=g.boss?.role==='wind'?f.y+(g.boss.y*DEPTH-AIM_LIFT)*f.h:180;
   const backdrop=[['range','pass','stage'],['coal','sluice','stage']][i][room];
-  view.innerHTML=`<img class="field" src="${art(backdrop)}" alt=""><canvas class="reticle" id="board" width="1440" height="810"></canvas>
+  view.innerHTML=`<div class="field" id="scene" aria-hidden="true"></div><canvas class="reticle" id="board" width="1440" height="810"></canvas>
   <div class="hud"><div class="badge"><div class="row"><span>${b.name} · ${roomData()[0]}</span><span class="small" id="life"></span></div>
   <div class="hp"><i id="hp"></i></div><div class="small" id="stance"></div></div><div id="boss" class="enemy"></div>
   ${btn('pause','暂停　Esc','pause')}<div class="hint" id="tip"></div><footer id="skills"></footer></div>`;
+  mountScene($('scene'),art(backdrop),i===1);
   canvas=$('board');c=canvas.getContext('2d');g.note(!i&&room===2?drills[drill][2]:roomData()[4],3);
   render();sound('swap');
 }
 function render(){
-  paint(c,g);
+  const f=frame(g);panScene($('scene'),f);paint(c,g,f);
   const p=g.p,w=p.weapon,e=g.boss,t=g.time;
   $('life').textContent=Math.ceil(p.hp)+' / '+p.maxHP;$('hp').style.width=p.hp/p.maxHP*100+'%';
   $('stance').textContent=w.name+' · '+(practice?'切磋':'第 '+num[room]+' 关')+'　'+(g.ward>t?'护劲':g.tailwind>t?'踏风':p.counterUntil>t?'可反击':'');
@@ -169,7 +171,9 @@ function render(){
     const bossHTML=`<div class="row"><span>${e.name}　${Math.ceil(frac*100)}%</span><span class="small">${info}</span></div><div class="hp"><i style="width:${frac*100}%"></i></div>`;
     if(bossHTML!==bossCache){$('boss').innerHTML=bossHTML;bossCache=bossHTML}
   }
-  $('tip').textContent=g.until>t?g.focusText:'';
+  const tip=$('tip'),message=g.until>t?g.focusText:'';
+  if(tip.textContent!==message)tip.textContent=message;
+  if(message)tip.style.top=captionRow(g,f)/810*100+'%';
   const cool=(txt,val)=>val>0?val.toFixed(1)+' 秒':txt;
   const deck=`<span><b>左键</b> 出剑</span><span><b>右键</b> ${cool('弹反',p.guardCD)}</span><span><b>Shift</b> ${cool('闪避',p.dashCD)}</span>`+
     ['q','e'].map(k=>`<span><b>${k.toUpperCase()}</b> ${cool(skillFor(w,k).name,p.cooldown[k])}</span>`).join('')+'<span><b>1 / 2 / 3</b> 换剑</span>';
@@ -276,7 +280,7 @@ addEventListener('blur',()=>{resetKeys();pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 function readInput(){
   const x=keys.has('KeyD')-keys.has('KeyA'),y=keys.has('KeyS')-keys.has('KeyW'),d=Math.hypot(x,y)||1;
-  const f=frame(i),a=Math.atan2((pointer.y-f.y)/f.h/DEPTH-g.p.y,(pointer.x-f.x)/f.w-g.p.x);
+  const a=aimAt(g,pointer);
   const result={mx:x/d,my:y/d,aim:a,fire:held,auto:false,...edge};edge={};return result;
 }
 function loop(now){

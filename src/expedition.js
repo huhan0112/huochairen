@@ -7,7 +7,7 @@ import {challenge,completeRoom,TideTrial} from './tide-trial.js';
 import {FerryView} from './tide-stage.js';
 import {skillKey,skillHelp,clearCombatInput} from './skills.js';
 import {need} from './growth.js';
-import {DEPTH,HERO_SCALE} from './math.js';
+import {DEPTH,AIM_LIFT} from './math.js';
 import {area} from './ecology.js';
 
 const compass='<svg class="north" viewBox="-41 -58 82 104"><circle cy="4" r="32" stroke="#696a52" fill="#f9f5e3aa"/><circle cy="4" r="26" stroke="#958768" stroke-dasharray="1 4" fill="none"/><path d="M0 -32L7 4 0 38 -7 4Z" fill="#263f3d"/><path d="M0 -32L7 4H-7Z" fill="#a63d22"/><path d="M-38 4L0 0 38 4 0 8Z" fill="#967a4f"/><text y="-37" font-family="KaiTi,serif" font-size="19" fill="#273a31" text-anchor="middle">北</text></svg>';
@@ -16,7 +16,7 @@ const btn=(id,title,primary=false,disabled=false)=>'<button data-do="'+id+'" cla
 const nSteps=(a,b)=>Math.ceil(distance(a,b)/10)+' 步';
 const note=['三片残铜合拢，断开的浪纹恰好接成一圈。','珠中封着一道白浪，两珠靠近时，浪尖转向彼此。','古铜钟舌系着未褪色的朱绳。轻轻提起，掌心仍有余震。'];
 const cmd=(id,label,cls='')=>'<button class="'+cls+'" data-do="'+id+'">'+label+'</button>';
-const notices=['绕到盾后，或用重剑破盾','避开箭线，击破两处青色潮眼','横锤可弹反　·　震地要闪避'];
+const notices=['绕到盾后，或用重剑破盾','侧身避箭，击破两处青色潮眼','横锤可弹反　·　震地要闪避'];
 
 export class Expedition{
   constructor({sound,save,leave}){
@@ -268,7 +268,7 @@ export class Expedition{
     if(this.mouse){
       const focus=g.feedback.focusView(g);
       const ax=((this.mouse[0]-innerWidth*.5)/this.view.scale+focus.dx)/focus.zoom+g.cam.x-g.p.x;
-      const ay=(((this.mouse[1]-innerHeight*.5)/this.view.scale+focus.dy)/focus.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
+      const ay=(((this.mouse[1]-innerHeight*.5)/this.view.scale+focus.dy)/focus.zoom+AIM_LIFT)/DEPTH+g.cam.y-g.p.y;
       if(Math.hypot(ax,ay)>10)aim=Math.atan2(ay,ax);
     }
     const input={mx:x/len,my:y/len,aim,fire:this.left||this.keys.has('KeyJ'),skill:this.skill,click:this.click,guard:this.guard,sword:this.sword,evade:this.evade};
@@ -309,7 +309,7 @@ export class Expedition{
     const g=this.game,w=g.waves,p=g.p,b=w.boss;
     this.view.draw();
     const message=g.index===0?'渡卫　'+w.remaining+' / 3':g.index===1?'潮眼　'+w.remaining+' / 2':'守钟人'+(b&&b.hp<=b.maxHp*.5?'　·　回响':'');
-    const hint=g.index===2&&b?.move?(b.move.kind==='quake'?'震地　·　闪出红圈':'横锤　·　右键弹反'):notices[g.index];
+    const hint=g.index===2&&b?.move?(b.move.kind==='quake'?'震地　·　抬锤时退开':'横锤　·　右键弹反'):notices[g.index];
     const hp=Math.ceil(p.hp),max=Math.ceil(p.maxHP);
     const id=[message,hint,hp,max,p.weapon.id,b?.hp].join('/');
     if(this.hudText===id)return;

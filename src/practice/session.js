@@ -8,7 +8,7 @@ import {NEUTRAL} from '../game.js';
 import {SERIES,SCHOOL} from '../catalogue.js';
 import {PARRY} from '../riposte.js';
 import {STEP} from '../math.js';
-export const subjects=['静止靶','举盾靶','移动靶','圆面短刀','双尾狐影','弓盾合击','山魈预警','弹剑拆招'];
+export const subjects=['静止靶','举盾靶','移动靶','圆面短刀','双尾狐影','弓盾合击','山魈拆招','弹剑拆招'];
 export const experiments=['中性','青竹','丹枫',...SCHOOL.map((s,i)=>SERIES[i]+' · '+s.name)];
 export const experimentNotes=[
   '不带专长。连击积满金条，破势后再出剑处决。',
@@ -28,7 +28,7 @@ export function lesson(g,touch=false){
   if(p.action?.kind==='guard'&&!p.action.used)return '架剑中 · 等待刀锋相接';
   if(e?.state==='wind'&&e.move?.kind==='knife'){
     if(Math.ceil(e.timer/STEP)*STEP<=PARRY)return '现在'+parry+'！';
-    return '短刀起势 · 等金线合拢再'+parry;
+    return '短刀起势 · 等它落刀再'+parry;
   }
   if(p.wound>0)return '受击 · 试试慢放，看准刀锋';
   return '近身等短刀，临击'+parry+'，再出剑反击';

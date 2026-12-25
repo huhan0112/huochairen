@@ -1,3 +1,4 @@
+import {STAGE_SCALE,followArena} from '../arena.js';
 import {SealTrial,example,RADIUS} from '../seal/trial.js';
 import {NEUTRAL} from '../game.js';
 import {Journey} from '../growth.js';
@@ -23,10 +24,13 @@ const rim=(p,r=0)=>{
   const d=hypot(p.x,p.y),k=(RADIUS-r)/(d||1);
   if(k<1){p.x*=k;p.y*=k}return p;
 };
-export const rocks=[{x:-261,y:-68},{x:261,y:68}];
-export const springs=[{x:-239,y:0},{x:239,y:0}];
-export const anvils=[{x:-92,y:-68},{x:92,y:68}];
-export const onWater=(p,i,r=0)=>abs(p.y)<29+r&&p.x*(i?1:-1)>=-r&&abs(p.x)<=270+r;
+const pair=(x,y)=>[{x:-x,y:-y},{x,y}];
+export const rocks=pair(261*STAGE_SCALE,68*STAGE_SCALE);
+export const springs=pair(239*STAGE_SCALE,0);
+export const anvils=pair(92*STAGE_SCALE,68*STAGE_SCALE);
+export const waterEnd=270*STAGE_SCALE,channelEnd=RADIUS-18;
+export const windEdge=RADIUS+16;
+export const onWater=(p,i,r=0)=>abs(p.y)<29+r&&p.x*(i?1:-1)>=-r&&abs(p.x)<=waterEnd+r;
 export const names={bow:'逐风弓手',guard:'横关校尉',saber:'掠影刀客',pike:'追枪客',wind:'燕回',coal:'投炭手',hook:'锁炉使',shield:'镇砧卫',forge:'铸阙'};
 const waves=[
   [['guard',0,-34,63,1],['bow',-200,-148,31,1.4],['bow',200,-148,31,2.5]],
@@ -36,8 +40,8 @@ const waves=[
   [['shield',-146,-74,118,1.1],['hook',149,-168,101,1.8]],
   [['forge',75,-131,708,1]]
 ];
-// All geometry and times below are simulation units. The renderer uses the
-// same locked plan as collision detection, including the end of a charge.
+// Simulation owns all attack geometry. Only the committed body motion,
+// actually released weapons and active stage hazards are painted.
 export class Duo extends SealTrial{
   constructor(book=0,room=0,options={}){
     super(0,options);
@@ -68,6 +72,7 @@ export class Duo extends SealTrial{
       mountFighter(e);
     }
     this.focusText='';this.lastBlow='';this.closing=null;
+    followArena(this,true);
   }
   collect(){return null} // Never roll the unrelated shrine equipment table.
   note(s,t=1.3){this.focusText=s;this.until=this.time+t}
@@ -165,7 +170,7 @@ export class Duo extends SealTrial{
     }
     return this.stats.hurt>hurt;
   }
-  // Telegraph, tracking duration, lock duration, shape, damage, recovery.
+  // Wind-up, tracking duration, lock duration, contact shape, damage, recovery.
   plan(e,kind,name,track,lock,len,r,damage,recover,extra={}){
     const at=this.time;
     e.kx=e.ky=0;
@@ -256,7 +261,7 @@ export class Duo extends SealTrial{
     }
     if(m.kind==='lob'){
       this.coals.push({...m.q,land:t,r:23,mat:'leaf',coal:true});
-      this.glint(m.q,44);return;
+      this.sound('stone',1.42);return;
     }
     if(m.kind==='hammer'){
       this.slam(e,m);
@@ -308,8 +313,8 @@ export class Duo extends SealTrial{
   gale(e){
     const side=e.turn%2?1:-1;
     // Both fronts share a corridor. Adjacent gaps overlap and stay in bounds.
-    const gap=clamp(this.p.y,-135,135);
-    for(let i=0;i<2;i++)this.gales.push({x:-side*350,dir:side,at:this.time+.62+i*.57,gap:gap+(i?29:-6),spent:false});
+    const gap=clamp(this.p.y,105-RADIUS,RADIUS-105);
+    for(let i=0;i<2;i++)this.gales.push({x:-side*windEdge,dir:side,at:this.time+.62+i*.57,gap:gap+(i?29:-6),spent:false});
     this.note('双刃 · 入白隙',1.2);
   }
   ignite(k){
@@ -323,11 +328,11 @@ export class Duo extends SealTrial{
   }
   slam(e,m){
     const q=m.q,t=this.time;
-    this.glint(q,108,'#ffad55');this.fx.shakeAt(m.a,5);
+    this.fx.shakeAt(m.a,5);
     const i=springs.findIndex(s=>dist(s,q)<=108);
     const wet=this.phase>0&&(i>=0||this.water.some((v,j)=>v>t&&onWater(q,j)));
     const k=Math.round(toward(origin,q)/(PI/4)),a=k*PI/4;
-    const channel=inLine(q,point(origin,a,39),a,285,24);
+    const channel=inLine(q,point(origin,a,40),a,channelEnd-40,24);
     if(i>=0&&this.phase>0){
       this.water[i]=t+6;this.slots=this.slots.filter(s=>s.index!==(i?0:4));
       this.glint(springs[i],84,'#8dfdf2');this.sound('ring');this.note('青泉开 · 退火');
@@ -348,7 +353,7 @@ export class Duo extends SealTrial{
     this.coals=this.coals.filter(q=>!q.dead);
     this.burn=this.burn.filter(q=>t<q.end);this.slots=this.slots.filter(s=>s.end>t);
     for(const q of this.burn)if(dist(q,p)<79)this.harm(q,'余火',1.14,false,true);
-    for(const s of this.slots)if(t>=s.at&&inLine(p,point(origin,s.a,40),s.a,278,28))this.harm(origin,'铜槽地火',1.2,false,true);
+    for(const s of this.slots)if(t>=s.at&&inLine(p,point(origin,s.a,40),s.a,channelEnd-40,28))this.harm(origin,'铜槽地火',1.2,false,true);
     this.echo=this.echo.filter(q=>{
       const e=q.target;if(e.dead)return false;
       if(dist(e,q)<31){
@@ -362,7 +367,7 @@ export class Duo extends SealTrial{
       if(!g.spent&&abs(g.x-p.x)<20&&abs(g.gap-p.y)>54){
         g.spent=true;this.harm({x:g.x-g.dir*24,y:p.y},'断旗风刃',1.53,false,true);
       }
-      return abs(g.x)<351;
+      return abs(g.x)<=windEdge;
     });
   }
   enemy(e){
@@ -410,7 +415,11 @@ export class Duo extends SealTrial{
     if(e.queue.length){this.begin(e);return}
     const d=dist(e,p);e.a=toward(e,p);
     const range={guard:153,wind:177,forge:138,hook:410}[e.role]||Infinity;
-    if(d>range&&t-e.next<(e.boss?1.04:1.58)){
+    // In the outer half of the enlarged ring, close the gap instead of
+    // throwing an unreachable combo or leaping across the whole arena.
+    const chase={guard:208,wind:this.phase?535:284,forge:214,hook:477,
+      saber:237,pike:370,shield:347,coal:515,bow:640}[e.role];
+    if(d>chase||(d>range&&t-e.next<(e.boss?1.04:1.58))){
       footwork(this,e,'close');return;
     }
     this.begin(e);
@@ -424,6 +433,7 @@ export class Duo extends SealTrial{
     if(this.closing!==null){
       const wind=this.boss?.role==='wind';
       if(wind)animateFighter(this.boss,this.time);
+      followArena(this);
       if(this.time-this.closing>(wind?1.36:.55))this.status='won';
       return;
     }
@@ -437,6 +447,7 @@ export class Duo extends SealTrial{
       }
     }
     rim(p,9);if(!p.down)this.hazards();
+    followArena(this);
     if(p.down)this.status='lost';
   }
 }
