@@ -1,3 +1,4 @@
+import {mountYan,animateYan} from './yan/combat.js';
 import {angleMix,clamp,decay,ease,mix,RAD,STEP} from '../math.js';
 import {motion,rest,dualGrip,toolLength} from './motion-library.js';
 const {sin,cos,sqrt,hypot,abs,min,max,PI}=Math;
@@ -38,6 +39,7 @@ function blend(a,b,k){
   res[6]=angleMix(a[6]*RAD,b[6]*RAD,k)/RAD;return res;
 }
 export function mountFighter(e){
+  if(e.role==='wind')return mountYan(e);
   const s=e.boss?1.2:.96;
   e.rig={x:e.x,y:e.y,s,a:e.a,vx:0,vy:0,travel:0,stride:0,planted:0,
     feet:[],trail:[],controls:rest.slice(),air:0,lag:e.a,beat:0,lean:0,
@@ -146,6 +148,7 @@ function feet(e,t,r,fwd,side){
 // Root and both feet are in combat coordinates, never screen offsets.
 // Render frequency is independent of step frequency and cannot alter a pose.
 export function animateFighter(e,t){
+  if(e.role==='wind')return animateYan(e,t);
   const r=e.rig,s=r.s;
   const dx=e.x-r.x,dy=e.y-r.y;
   r.vx=mix(r.vx,dx/STEP,.24);r.vy=mix(r.vy,dy/STEP,.24);

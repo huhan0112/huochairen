@@ -6,6 +6,8 @@ import {SWORDS} from '../weapons.js';
 import {skillFor} from '../skills.js';
 import {AudioBus} from '../sound.js';
 import {openManual} from './manual.js';
+import {drills,breakdown} from './yan/encounter.js';
+let yanPage=document.body.dataset.start==='yan'||location.hash==='#yan',drill=0;
 let manualView;
 const $=id=>document.getElementById(id),view=$('view'),panel=$('panel');
 const audio=new AudioBus(),storage='inkbound.duo.design.v1';
@@ -27,14 +29,37 @@ const relic=n=>`<span class="relic" style="background-position:${n*50}% ${i*100}
 const art=key=>artbook[book().id+key];
 const resetKeys=()=>{keys.clear();held=false;edge={};bank=0};
 const booklet=()=>progress().advanced?book().gift+' · 已悟':nextRoom(progress())===3?'材料齐备':'凭证 '+nextRoom(progress())+' / 3';
+function yanHome(){
+  const b=book();
+  view.innerHTML=`<section class="home"><img class="scene" alt="白缨重甲，燕回横枪守崖" src="${art('armored')}"></section>
+    <div class="header"><div class="brand">画中行<span class="seal">决战</span></div>
+      <div class="yanPlace">断 风 崖　 ／　 止 马 台</div>
+      <div class="tools">${btn('manual','演武谱')}${btn('sound',audio.muted?'音效关':'音效开')}${btn('motion',minimal?'弱动效':'全动效')}${btn('volumes','破境双卷 ↗')}</div></div>
+    <section class="heading"><div class="over">贰拾级　·　守崖将</div><h1>燕回</h1><p>${b.line}</p></section>
+    ${btn('preview','▷　首领登场','watch')}
+    <section class="tray challenge">
+      <div class="chapter">
+        <div class="row"><span>止马台切磋</span><small>${drills[drill][1]}　·　不发放信物</small></div>
+        <div class="modes">${drills.map(([name],j)=>btn('drill'+j,name,j===drill?'dark':'outline')).join('')}</div>
+        <p>${drills[drill][2]}</p>
+      </div>
+      <div class="actions">
+        <div class="row">${btn('weapons','兵器　'+types[sword]+' · '+SWORDS[sword].name+' ﹀')}${btn('controls','按键')}</div>
+        ${btn('challenge',drill?'从此式起':'迎　战','primary')}
+        <div class="row"><span>右键弹反　·　Shift 闪避</span>${btn('manual','拆招 ›')}</div>
+      </div>
+    </section>`;
+}
 function home(){
   resetKeys();manualView=null;audio.pause(false);g=null;state='home';panel.innerHTML='';
   document.querySelector('main').className=book().id;
+  if(yanPage){yanHome();return}
+  drill=0;
   const b=book(),save=progress(),n=nextRoom(save);
   view.innerHTML=`<section class="home"><img class="scene" alt="${b.title}${b.boss}对阵红巾侠客" src="${art('armored')}"></section>
    <div class="header"><div class="brand">画中行<span class="seal">破境</span></div>
    <nav>${books.map((v,j)=>btn('book'+j,'<i>'+v.level+' 级</i>'+v.name,j===i?'active':'')).join('')}</nav>
-   <div class="tools">${btn('manual','演武谱')}${btn('sound',audio.muted?'音效关':'音效开')}${btn('motion',minimal?'弱动效':'全动效')}${btn('help','试炼说明')}</div></div>
+   <div class="tools">${i?'':btn('yan','燕回分段')}${btn('manual','演武谱')}${btn('sound',audio.muted?'音效关':'音效开')}${btn('motion',minimal?'弱动效':'全动效')}${btn('help','试炼说明')}</div></div>
    <section class="heading"><div class="over">第 ${i?'二':'一'} 卷　·　${b.realm}境</div><h1>${b.name}</h1><p>${b.theme}</p></section>
    ${btn('preview','▷　首领登场　·　'+b.boss,'watch')}
    <section class="tray">
@@ -120,14 +145,16 @@ function skip(){if(state==='movie'){if(film.preview)home();else start()}}
 function start(){
   deckCache=bossCache='';
   resetKeys();panel.innerHTML='';state='fight';audio.pause(false);
-  const b=book();g=new Duo(i,room,{sword,sound,reduced:minimal,gifts:[data[0].advanced,i===1&&data[1].advanced]});
-  pointer.x=720;pointer.y=180;
+  const b=book();g=new Duo(i,room,{sword,sound,drill:practice&&yanPage?drill:0,reduced:minimal,gifts:[data[0].advanced,i===1&&data[1].advanced]});
+  const f=frame(i);
+  pointer.x=g.boss?.role==='wind'?f.x+g.boss.x*f.w:720;
+  pointer.y=g.boss?.role==='wind'?f.y+g.boss.y*f.h*DEPTH:180;
   const backdrop=[['range','pass','stage'],['coal','sluice','stage']][i][room];
   view.innerHTML=`<img class="field" src="${art(backdrop)}" alt=""><canvas class="reticle" id="board" width="1440" height="810"></canvas>
   <div class="hud"><div class="badge"><div class="row"><span>${b.name} · ${roomData()[0]}</span><span class="small" id="life"></span></div>
   <div class="hp"><i id="hp"></i></div><div class="small" id="stance"></div></div><div id="boss" class="enemy"></div>
   ${btn('pause','暂停　Esc','pause')}<div class="hint" id="tip"></div><footer id="skills"></footer></div>`;
-  canvas=$('board');c=canvas.getContext('2d');g.note(roomData()[4],3);
+  canvas=$('board');c=canvas.getContext('2d');g.note(!i&&room===2?drills[drill][2]:roomData()[4],3);
   render();sound('swap');
 }
 function render(){
@@ -137,7 +164,8 @@ function render(){
   $('stance').textContent=w.name+' · '+(practice?'切磋':'第 '+num[room]+' 关')+'　'+(g.ward>t?'护劲':g.tailwind>t?'踏风':p.counterUntil>t?'可反击':'');
   if(e){
     const frac=e.hp/e.maxHp;
-    const info=g.flag?'护旗 · 绕背斩扣 / 撞石 / 弹末击':i&&g.phase===2&&g.armored?'炉甲 · '+g.cracks+'/2  裂':book().phases[g.phase];
+    const cue=e.plan?.kind==='rush'&&e.plan.sweep!=null?(e.plan.sweep?'　·　绷旗，冲后快扫':'　·　垂旗，冲后慢刺'):'';
+    const info=g.flag?'护旗 · 绕背斩扣 / 撞石 / 弹末击':i&&g.phase===2&&g.armored?'炉甲 · '+g.cracks+'/2  裂':book().phases[g.phase]+cue;
     const bossHTML=`<div class="row"><span>${e.name}　${Math.ceil(frac*100)}%</span><span class="small">${info}</span></div><div class="hp"><i style="width:${frac*100}%"></i></div>`;
     if(bossHTML!==bossCache){$('boss').innerHTML=bossHTML;bossCache=bossHTML}
   }
@@ -163,16 +191,24 @@ function result(){
   const final=room===2,advance=!practice&&nextRoom(x)===3&&!x.advanced;
   sound(win?'rise':'stone');sword=SWORDS.indexOf(g.p.weapon);if(sword<0)sword=0;
   modal(`<div class="over">${book().name}　／　${roomData()[0]}　·　${practice?'切磋':'试炼'}</div>
-    <h2>${win?(final?'守关人已败':'此关已破'):'败于' + (g.lastBlow||'守关人')}</h2>
+    <h2>${win?(final&&!i?'燕回 · 败阵':final?'守关人已败':'此关已破'):'败于' + (g.lastBlow||'守关人')}</h2>
     <small>交锋 ${g.time.toFixed(1)} 秒　·　命中 ${stats.hits}　·　极闪 ${stats.perfect}　·　完美弹反 ${stats.parries}　·　受击 ${stats.hurt}</small>
-    <p>${win?roomData()[5]:roomData()[4]}</p>
+    ${g.breakMethod?'<p>破旗　·　'+g.breakMethod+'</p>':''}
+    <p>${win?roomData()[5]:!i&&final?breakdown(g):roomData()[4]}</p>
     ${paid?`<div class="row prize">${relic(room)}<span>${roomData()[1]} × ${roomData()[2]}</span><small>已入卷</small></div>`:
      `<small>${practice?'切磋与重游不发放材料。':win?'信物已领取。':'已获信物保留，重试从本关开始。'}</small>`}
-    <div class="row">${btn('home','回卷','outline')}${!win?btn('retry','重试本关','primary'):advance?btn('gift','前往突破','primary'):final?btn('boss','再战首领','primary'):btn('continue','前往'+book().rooms[room+1][0],'primary')}</div>`);
+    <div class="row">${btn('home',yanPage?'选段':'回卷','outline')}${yanPage?btn('retry','再战此段','primary'):!win?btn('retry','重试本关','primary'):advance?btn('gift','前往突破','primary'):final?btn('boss','再战首领','primary'):btn('continue','前往'+book().rooms[room+1][0],'primary')}</div>`);
 }
 function act(k){
   audio.unlock();
   if(k==='home')home();
+  if(k==='volumes'){yanPage=false;home()}
+  if(k==='yan'){i=0;yanPage=true;drill=0;home()}
+  if(k.startsWith('drill')){drill=+k.at(-1);yanHome()}
+  if(k==='controls')modal(`<div class="over">断风崖　／　止马台</div><h2>迎战燕回</h2>${keysHelp()}
+    <p>七成血后，他会在冲锋后回身。绷旗快扫，垂旗慢刺。三成半血时需破旗，断旗后看准两道风刃的白隙。</p>
+    <div class="row">${btn('home','返回','outline')}${btn('challenge','迎战','primary')}</div>`);
+  if(k==='challenge'){room=2;practice=true;if(drill)start();else movie(false)}
   if(k.startsWith('book')){i=+k.at(-1);home()}
   if(k.startsWith('info')){const n=+k.at(-1);showRoom(n,n!==nextRoom(progress()))}
   if(k==='preview')movie(true);

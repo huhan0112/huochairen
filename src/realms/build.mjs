@@ -17,4 +17,9 @@ const css=await readFile(resolve(base,'style.css'),'utf8');
 const html='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画中行 · 破境双卷</title><style>@font-face{font-family:brush;src:url('+await url(resolve(root,'art/brush.woff2'),'font/woff2')+')} .relic{background-image:url('+await url(resolve(pitch,'relics.png'))+')}'+css+
   '</style></head><body><main><div id="view"></div><div id="panel"></div></main><script>const artbook='+JSON.stringify(assets)+';'+bundle.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script></body></html>';
 await mkdir(dirname(file),{recursive:true});await writeFile(file,html);
+if(!process.argv[2]){
+  const boss=resolve(root,'dist/YanBoss.html');
+  await writeFile(boss,html.replace('<body>','<body data-start="yan">').replace('画中行 · 破境双卷','画中行 · 断风崖 · 燕回'));
+  console.log(boss);
+}
 console.log(file,Math.round(Buffer.byteLength(html)/1048576)+' MiB');

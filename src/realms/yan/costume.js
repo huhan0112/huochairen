@@ -102,8 +102,9 @@ function coatTails(c,q){
   const trail=proj(q.silk[7]),pin=proj(q.silk[0]);
   const flutter=clamp((trail[1]-pin[1])*.31,-6,8);
   // Lift the trailing split when the rear leg extends into a low stance.
-  const extension=clamp((q.hip[0]-q.R[2][0]-26)/23);
-  c.save();c.translate(...hip);
+  const flow=q.flow??1;
+  const extension=clamp(((q.hip[0]-q.R[2][0])*flow-26)/23);
+  c.save();c.translate(...hip);c.scale(flow,1);
   for(const s of [1,0]){
     c.save();c.rotate(-.04-s*.115-flutter*.018+.115*sin(4*t+s)+extension*.36);
     c.scale(1.2-s*.25,s?.88:1);
@@ -258,7 +259,7 @@ export function paintYan(c,q,options){
   shadow(c,q);
   const nearLeg=q.L[2][1]>q.R[2][1]?q.L:q.R,farLeg=nearLeg===q.R?q.L:q.R;
   const near=q.left[0][1]>q.right[0][1]?q.left:q.right,far=near===q.right?q.left:q.right;
-  const front=q.t<overhead[0]||q.t>=overhead[1];
+  const phase=q.overhead??q.t,front=phase<overhead[0]||phase>=overhead[1];
   if(options.cloth){mantle(c,q);plume(c,q)}
   if(q.displayStance)spear(c,q);
   coatTails(c,q);

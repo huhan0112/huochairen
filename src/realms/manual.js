@@ -1,40 +1,15 @@
-import {Duo,point,names} from './duo.js';
+import {names} from './duo.js';
 import {STEP,clamp,DEPTH,HEIGHT} from '../math.js';
-import {kit,motion,previewBeat} from './motion-library.js';
-import {mountFighter,animateFighter} from './enemy-rig.js';
+import {kit,motion} from './motion-library.js';
 import {actor,line} from './actors.js';
-const stages={wind:2,forge:5,bow:0,guard:0,saber:1,pike:1,coal:3,hook:4,shield:4};
-// Isolated rehearsal. Use the real plan, fixed step, locks, release and
-// rig. The dummy has no Journey or loot callbacks outside this instance.
-const start=.4;
-const facings=[.09,Math.PI-.09,1.18,-1.18];
-export function rehearsal(role,clip,dir=0,reduced=false){
-  const room=stages[role],g=new Duo(+(room>=3),room%3,{reduced});
-  const e=g.foes.find(e=>e.role===role);
-  g.foes=[e];const a=facings[dir];
-  const [kind,track,lock,n]=previewBeat(role,clip);
-  const contact=start+track+lock;
-  const rush=kind==='rush',range=rush?118:kind==='hammer'?116:role==='bow'?195:125;
-  const step=rush?110:kind==='hammer'?56:clip==='fleche'||clip==='vault'?79:38;
-  const from=point({x:0,y:0},a+Math.PI,step*.62);
-  Object.assign(e,from,{a,next:99});mountFighter(e);
-  Object.assign(g.p,point(e,a,range));
-  g.harm=()=>false;
-  function advance(){
-    g.time+=STEP;
-    if(g.time+1e-7>=start&&e.seq===0){
-      e.seq=1;
-      if(kind==='cast')e.casting={clip,at:g.time,hit:g.time+lock};
-      else g.plan(e,kind,motion[clip].label,track,lock,rush?step:range,kind==='hammer'?108:22,1,3,
-        {clip,n,sweep:clip==='wheel',finisher:role==='wind'&&(clip==='wheel'||clip==='return')});
-    }
-    if(e.plan||e.casting)g.enemy(e);
-    animateFighter(e,g.time);
-  }
-  return {g,e,advance,contact,lock:start+track,duration:contact+motion[clip].after+(rush?.59:.4)};
-}
+import {rehearsal,stages,start,facings} from './rehearsal.js';
+import {chain} from './yan/encounter.js';
+const yanMoves={phrase:'回风四式',vault:'错步压枪',lift:'迟来刺',drive:'贯崖冲',wheel:'绷旗回扫',return:'垂旗返刺',
+  salute:'护旗',stagger:'失衡',gust:'断旗阵',fallen:'败阵'};
+const moves=role=>role==='wind'?Object.keys(yanMoves):kit[role];
+const title=(role,key)=>role==='wind'?yanMoves[key]:motion[key].label;
 export function openManual(view,which,reduced,leave){
-  let role=which?'forge':'wind',clip=which?'leap':'vault',dir=0,model,playing=true,rig=false,rate=.65;
+  let role=which?'forge':'wind',clip=which?'leap':'phrase',dir=0,model,playing=true,rig=false,rate=which?.65:1;
   let at=0,zoom,center;
   const id=name=>view.querySelector('#'+name);
   view.innerHTML=`<div class="manual">
@@ -46,11 +21,11 @@ export function openManual(view,which,reduced,leave){
    <div class="variants" id="variants"></div></section>
    <footer><div class="timeRow"><button id="play">暂停</button><button id="prev" title="后退一帧">‹</button><button id="nextFrame" title="前进一帧">›</button>
     <strong id="beat"></strong><div class="scrub"><i id="contact"></i><input aria-label="动作进度" id="seek" min="0" max="1000" type="range" value="0"></div><output id="elapsed"></output>
-    <select aria-label="播放速度" id="speed"><option value="1">原速</option><option value=".65" selected>0.65 倍</option><option value=".25">0.25 倍</option></select></div>
+    <select aria-label="播放速度" id="speed"><option value="1">实战速度</option><option value=".65">0.65 倍</option><option value=".25">0.25 倍</option></select></div>
     <div class="footnote"><span>空格 播放或暂停　 ·　 ← → 逐帧　 ·　 B 骨骼</span><span>朱线为出招判定　／　每秒 120 帧</span></div></footer></div>`;
   for(const [key,no] of Object.entries(stages)){
     const b=document.createElement('button');b.textContent=names[key];b.dataset.role=key;
-    b.onclick=()=>{role=key;clip=kit[key][0];playing=true;select()};
+    b.onclick=()=>{role=key;clip=moves(key)[0];playing=true;select()};
     id(no<3?'windFoes':'forgeFoes').append(b);
   }
   const c=id('demo').getContext('2d');
@@ -63,11 +38,27 @@ export function openManual(view,which,reduced,leave){
     while(probe.g.time<probe.duration){
       for(let n=0;n<4;n++)probe.advance();
       const p=probe.e.rig.pose;
+      if(role==='wind'&&clip==='return'&&probe.e.strike){
+        const {origin,a,len}=probe.e.strike;
+        const x=origin.x+Math.cos(a)*len,y=(origin.y+Math.sin(a)*len)*DEPTH-25;
+        top=Math.min(top,y);bottom=Math.max(bottom,y);
+        left=Math.min(left,x);right=Math.max(right,x);
+      }
       for(const v of [p.head,p.tip,p.butt,p.offTip,...p.arms.flat(),...p.legs.flat()]){
         const y=v[1]*DEPTH-v[2]*HEIGHT;
         top=Math.min(top,y);bottom=Math.max(bottom,y);
         left=Math.min(left,v[0]);right=Math.max(right,v[0]);
       }
+    }
+    if(role==='wind'){
+      // Let the spear travel the full presentation area. Give the trailing
+      // pennant its own margin instead of shrinking all four sides equally.
+      const side=Math.cos(facings[dir])>=0?1:-1;
+      if(side>0)left=Math.min(left,-165);else right=Math.max(right,165);
+      top-=27;bottom+=9;
+      zoom=Math.min(3.78,634/(bottom-top),1370/(right-left));
+      center=[750-(right+left)*zoom*.5,354-(top+bottom)*zoom*.5];
+      return;
     }
     const pad=probe.e.boss?36:24;
     zoom=Math.min(probe.e.boss?3.08:3.7,616/(bottom-top+2*pad),1240/(right-left+2*pad));
@@ -75,14 +66,21 @@ export function openManual(view,which,reduced,leave){
   }
   function select(){
     for(const b of view.querySelectorAll('[data-role]'))b.classList.toggle('current',b.dataset.role===role);
-    id('who').textContent=names[role]+'　/　'+(kit[role].indexOf(clip)+1)+'　式';
-    id('moveName').textContent=motion[clip].label;id('variants').replaceChildren();
-    for(const key of kit[role]){
-      const b=document.createElement('button');b.textContent=motion[key].label;
+    id('who').textContent=names[role]+'　/　'+(moves(role).indexOf(clip)+1)+'　式';
+    id('moveName').textContent=title(role,clip);id('variants').replaceChildren();
+    for(const key of moves(role)){
+      const b=document.createElement('button');b.textContent=title(role,key);
       if(key===clip)b.className='current';b.dataset.clip=key;
       b.onclick=()=>{clip=key;playing=true;select()};id('variants').append(b);
     }
-    fit();restart();id('contact').style.left=100*model.contact/model.duration+'%';seek(0);
+    fit();restart();
+    id('variants').classList.toggle('yanMoves',role==='wind');
+    id('speed').value=String(rate);
+    const tick=id('contact');tick.replaceChildren();
+    for(const v of model.marks){
+      const mark=document.createElement('i');mark.style.left=100*v/model.duration+'%';tick.append(mark);
+    }
+    seek(0);
   }
   function draw(){
     const {e,g,contact,lock,duration}=model;
@@ -97,7 +95,8 @@ export function openManual(view,which,reduced,leave){
     actor(c,g,e,rig);c.restore();
     id('play').textContent=playing?'暂停':'播放';
     id('seek').value=1000*at/duration;id('elapsed').textContent=at.toFixed(2)+' 秒';
-    id('beat').textContent=at<start?'起势':at<lock?'跟步':at<contact-.13?'蓄势':at<contact+.12?'出招':at<duration-.3?'收势':'归位';
+    const n=model.marks.filter(v=>v<at-.105).length;
+    id('beat').textContent=clip==='phrase'&&at>=start?(chain[n]?.[0]||'收势'):at<start?'起势':at<lock?'跟步':at<contact-.13?'蓄势':at<contact+.12?'出招':at<duration-.3?'收势':'归位';
   }
   function seek(t){
     const value=clamp(t,0,model.duration);

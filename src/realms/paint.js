@@ -1,3 +1,4 @@
+import {stele,windFront} from './yan/arena.js';
 import {drawHero,heroShadow} from '../swordsman.js';
 import {slash,groundFx,frontFx} from '../draw-fx.js';
 import {skillFloor} from '../skill-ink.js';
@@ -23,12 +24,8 @@ function badge(c,x,y,name,fill=ink,tint='#fff5db',size=12){
 }
 function field(c,g){
   const t=g.time;
-  if(!g.book&&g.room===2)for(const {x,y} of rocks){
-    disc(c,x,y,36,'#4e2d193a',18);
-    poly(c,'#626861',[x-26,y],[x-21,y-34],[x-5,y-61],[x+11,y-56],[x+24,y-12],[x+19,y+5]);
-    poly(c,'#344541',[x-5,y-61],[x+11,y-56],[x+24,y-12],[x+19,y+5],[x+3,y-10]);
-    line(c,gold,1.8,[x-12,y-8],[x-18,y-26],[x-7,y-38],[x-2,y-29],[x-10,y-23]);
-    badge(c,x,y+11,'止马石','#2b3935df',gold,11);
+  if(!g.book&&g.room===2)for(const s of rocks){
+    stele(c,g,s);badge(c,s.x,s.y+12,'止马石','#2b3935df',gold,11);
   }
   if(g.book&&g.room===1){
     line(c,'#417d79ae',59,[-327,0],[327,0]);
@@ -70,13 +67,7 @@ function field(c,g){
   for(const q of [...g.coals,...g.echo]){
     disc(c,q.x,q.y,16,red);disc(c,q.x,q.y,11,'#fffbd4');if(q.coal)arc(c,q,20,teal,4,clamp((q.land+.6-t)/.6));
   }
-  for(const v of g.gales){
-    c.save();if(t<v.at)c.setLineDash([10,8]);
-    for(const j of [-1,1]){
-      const x=t<v.at?v.dir*-260:v.x,y=v.gap+j*66;
-      line(c,'#396064ba',15,[x,y],[x,355*j]);line(c,'#fffffa',4,[x,y],[x,355*j]);
-    }c.restore();
-  }
+  for(const v of g.gales)windFront(c,v,t,g.fx.reduced);
 }
 function tell(c,e,m,t,spent){
   const u=clamp((t-m.at)/(m.hit-m.at)),lock=t>=m.lock;
@@ -120,6 +111,7 @@ export function paint(c,g){
   }
   c.globalAlpha=1;for(const trail of g.fx.trails)slash(c,trail,g,.55);
   const active=g.foes.filter(e=>!e.dead||e.fall>0);
+  if(g.boss?.role==='wind'&&g.boss.dead&&!active.includes(g.boss))active.push(g.boss);
   for(const e of [...active,p].sort((a,b)=>a.y-b.y)){
     if(e!==p)actor(c,g,e);
     else {
@@ -132,7 +124,7 @@ export function paint(c,g){
   for(const e of active)if(!e.dead){
     const m=e.plan;
     const head=e.rig.pose.head;
-    const crown=head[1]*DEPTH-head[2]*HEIGHT-39*e.rig.s;
+    const crown=head[1]*DEPTH-head[2]*HEIGHT-(e.role==='wind'?65:39)*e.rig.s;
     let y=Math.min(e.y*DEPTH-(e.boss?129:101),crown);
     if(y<(-f.y+106)/f.h)y=e.y*DEPTH+27;
     if(m){
@@ -142,8 +134,14 @@ export function paint(c,g){
         line(c,ink,3,[e.x-30,y+14],[e.x+30,y+14]);
         line(c,gold,3,[e.x-30,y+14],[e.x-30+60*clamp((t-m.at)/(m.hit-m.at)),y+14]);
       }
-    }else if(e.open>t)badge(c,e.x,y,e.core>t?'击炉心':'失衡',teal);
+    }else if(e.casting)badge(c,e.x,y,'避  双刃开阵','#9d2f19');
+    else if(e.open>t)badge(c,e.x,y,e.core>t?'击炉心':'失衡',teal);
     else if(!e.boss)badge(c,e.x,y,e.name,'#25302fce');
+    if(e.role==='wind'&&g.flag){
+      const a=e.a+PI;
+      const bx=e.x+57*cos(a),by=(e.y+57*sin(a))*DEPTH;
+      badge(c,bx,by+10,'斩扣','#552518','#ffe8a2',11);
+    }
     if(!e.boss){
       const hy=y+(m?21:13);
       line(c,ink,4.6,[e.x-22,hy],[e.x+22,hy]);line(c,'#ff9469',2.6,[e.x-22,hy],[e.x-22+44*e.hp/e.maxHp,hy]);

@@ -130,8 +130,17 @@ small{font-size:1.09cqw;color:var(--muted)}
 #prev,#nextFrame{font:2cqw/1 Georgia;padding:0 .32cqw}
 .scrub{position:relative;flex:1;display:flex}
 #seek{accent-color:#31584d;width:100%;margin:0;cursor:pointer}
-#contact{position:absolute;height:1.9cqw;top:50%;width:2px;background:#b54225;pointer-events:none;transform:translateY(-50%)}
+.manual .variants.yanMoves{gap:.32cqw}
+.manual .variants.yanMoves button{font-size:1.13cqw;padding:.5cqw .63cqw}
+#contact{position:absolute;inset:0;pointer-events:none}
+#contact i{position:absolute;height:1.9cqw;top:50%;width:2px;background:#b54225;pointer-events:none;transform:translateY(-50%)}
 #elapsed{width:5.8cqw;text-align:center;font-size:1.23cqw;font-variant-numeric:tabular-nums}
 #speed{border:1px solid #af9667;background:#f9f2de;font:1.23cqw var(--ser);color:#223c37;padding:.31cqw .75cqw}
 #beat{color:#a23320;font-size:1.35cqw}
 .footnote{justify-content:space-between;font-size:1.08cqw;color:#745c42;margin-top:.65cqw}
+.yanPlace{letter-spacing:.26em;font-size:1.12cqw;color:#755738;margin-right:auto;padding:.2cqw 1.7cqw;border-left:1px solid #95784e8f}
+.challenge .modes{display:flex;gap:1.1cqw;padding:.3cqw .1cqw}
+.challenge .modes button{flex:1;letter-spacing:.14em;font-size:1.44cqw;padding:.68cqw 0}
+.challenge .modes .dark:hover{color:#ffdf91}
+.challenge .chapter p{font-size:1.17cqw;color:#62462f}
+.hud .hint{white-space:nowrap;max-width:92%;font-size:1.22cqw}

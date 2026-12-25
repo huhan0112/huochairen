@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {dist,STEP} from '../math.js';
 import {Duo} from './duo.js';
 import {kit,dualGrip,motion,previewBeat,toolLength} from './motion-library.js';
-import {rehearsal} from './manual.js';
+import {rehearsal} from './rehearsal.js';
+import {UPPER,FORE} from '../release.js';
+import {LEG,UPPER_SCALE,LENGTH} from './yan/pose.js';
 import {joint,sampleClip} from './enemy-rig.js';
 const distance=(p,q)=>Math.hypot(...p.map((v,i)=>v-q[i]));
 const near=(a,b,err=1e-6)=>assert.ok(Math.abs(a-b)<err,a+' vs '+b);
@@ -28,22 +30,26 @@ test('演武谱覆盖全招式，关键帧时序、命中帧、武器长度与�
 test('四向逐步回放时臂长、腿长、双手握距和枪锤长度恒定，站稳的脚不滑',()=>{
   for(const [role,clip] of entries)for(let dir=0;dir<4;dir++){
     const {g,e,advance,duration}=rehearsal(role,clip,dir);
-    const s=e.rig.s;let old=e.rig.pose,active=false;
+    const s=e.rig.s,yan=role==='wind';let old=e.rig.pose,active=false;
     while(g.time<duration){
       advance();
       const p=e.rig.pose;active||=e.rig.clip===clip;
       for(let j=0;j<2;j++){
         const [a,b,c]=p.arms[j], [x,y,z]=p.legs[j],foot=old.legs[j][2];
-        near(distance(a,b),18*s);near(distance(b,c),18*s);
-        near(distance(x,y),25*s);near(distance(y,z),25*s);
+        near(distance(a,b),(yan?UPPER*UPPER_SCALE:18)*s);near(distance(b,c),(yan?FORE*UPPER_SCALE:18)*s);
+        near(distance(x,y),25*(yan?LEG:1)*s);near(distance(y,z),(yan?26*LEG:25)*s);
         if(z[2]<1e-5&&foot[2]<1e-5)near(distance(z,foot),0);
-        if(dualGrip.has(role)){
+        if(yan){
+          const {gap,tail}=e.rig.actor;
+          near(distance(c,p.tip),(LENGTH-tail-(j?0:gap))*s,.002);
+        }else if(dualGrip.has(role)){
           const h=role==='forge'?9:11;
           near(distance(p.grip,c),h*s);
           near(distance(c,p.tip),(toolLength[role]+(j?h:-h))*s);
         }
       }
-      near(distance(p.grip,p.tip),toolLength[role]*s);
+      if(yan)near(distance(p.butt,p.tip),LENGTH*s);
+      else near(distance(p.grip,p.tip),toolLength[role]*s);
       assert.ok(e.rig.trail.length<=9);old=p;
     }
     assert.ok(active,role+'/'+clip);

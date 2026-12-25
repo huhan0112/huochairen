@@ -47,18 +47,27 @@ function strand(points){
 // Wine silk has a sewn shoulder, three torn tongues, a dark reverse, and
 // one continuous embroidered wind curl on the intact upper fold.
 export function mantle(c,q){
-  const at=strand(q.silk),phase=PI*2*q.t/duration;
+  const at=strand(q.silk),phase=PI*2*(q.windTime??q.t)/duration;
+  const taut=Math.max(0,q.signal||0),drop=Math.max(0,-q.signal||0);
+  const side=q.flow??1;
   c.save();c.translate(...proj(q.pin));
   const warp=(x,y)=>{
     const u=x/126,[dx,dy]=at(u);
     const wave=sin(phase*4-7*u)*u;
-    const gust=q.displayStance?1:.36;
+    const gust=q.displayStance?1:.36+taut*.82;
     const lift=gust*(u*22+13*u*u);
-    return [dx*.44-x*(.73+.16*gust)+wave*y*.11,dy*.47+y*(1.03+.1*wave)+wave*5.4-lift];
+    return [dx*(.44-drop*.21)-side*x*(.73+.16*gust-drop*.44)+wave*y*.11,
+      dy*(.47-taut*.22)+y*(1.03+.1*wave)+wave*(5.4-taut*3.2)-lift+drop*(72*u+10*u*u)];
   };
   const p=pen(c,warp);
+  if(q.torn){
+    p('M -3 0 Q 9 -7 26 -5 L 20 -2 L 31 -1 L 24 2 L 37 9 L 19 5 L 23 10 Q 12 5 -3 3Z','#782d25','#3e1915',1);
+    p('M 0 0 Q 9 -5 22 -3 L 14 0 L 25 5 Q 8 1 0 0Z','#ac4d35');
+    p('M 4 1 Q 14 0 22 3',null,'#f6cd7c',.79);c.restore();return;
+  }
   const hem='M -2 0 C 12 -12 29 -5 49 -12 C 62 -17 69 -16 79 -17 L 77 -15 C 91 -20 96 -24 101 -25 L 99 -23 L 110 -29 L 108 -27 Q 115 -31 123 -31 L 112 -27 L 116 -27 Q 112 -26 109 -23 L 106 -23 L 107 -22 Q 105 -19 100 -18 L 102 -18 C 97 -12 91 -11 84 -8 C 100 -11 107 -9 114 -9 L 113 -8 L 122 -8 L 128 -5 L 118 -6 L 119 -4 L 111 -4 L 113 -3 Q 107 -4 105 0 L 102 -1 L 98 2 L 96 1 L 93 2 L 96 3 Q 91 6 80 6 C 92 9 95 16 99 17 L 97 17 L 101 19 L 101 20 L 108 21 L 102 22 L 112 29 L 105 26 L 108 29 L 102 25 L 98 22 L 98 25 L 94 20 Q 89 17 85 18 L 83 16 L 76 16 L 77 14 Q 73 16 64 11 L 68 17 Q 58 13 50 12 C 28 10 17 3 0 3 Z';
   p(hem,'#592222','#361b1c',.94);
+  if(taut+drop>.32)p(hem,null,taut>drop?'#ffda77':'#fff3ce',1.72);
   p('M 0 1 Q 25 -2 44 3 C 57 7 69 2 83 9 Q 92 11 102 21 Q 92 14 80 15 Q 71 14 60 9 L 65 14 Q 56 9 42 10 Q 26 8 0 1Z','#75302a');
   p('M 3 0 C 24 0 28 11 53 5 Q 68 1 87 12 C 67 8 63 11 53 7 Q 30 11 3 0Z','#421b1d');
   p('M 5 -1 C 17 -12 40 -4 55 -13 Q 68 -17 77 -15 Q 98 -22 111 -28 C 96 -18 95 -10 70 -7 Q 46 -4 5 -1Z','#88372b');
@@ -77,12 +86,12 @@ export function mantle(c,q){
 }
 
 export function plume(c,q){
-  const at=strand(q.hair),a=2*PI*q.t/duration;
+  const at=strand(q.hair),a=2*PI*(q.windTime??q.t)/duration;
   c.save();c.translate(...proj(q.helm));
   const p=pen(c,(x,y)=>{
     const u=x/87,[dx,dy]=at(u);
     const w=q.displayStance?1:.56;
-    return [.43*dx-(.69+.28*w)*x,y*1.1+.69*dy-u*3+(2+3*w)*u*sin(a*5-u*10+y*.12)];
+    return [.43*dx-(.69+.28*w)*x*(q.flow??1),y*1.1+.69*dy-u*3+(2+3*w)*u*sin(a*5-u*10+y*.12)];
   });
   p('M 0 1 C 3 -13 11 -17 26 -15 C 46 -13 46 -24 66 -21 Q 79 -19 86 -28 C 83 -20 78 -16 65 -14 C 54 -12 56 -8 48 -7 Q 61 -6 73 -9 C 68 -3 58 -1 47 -2 C 33 -3 32 6 22 6 Q 10 6 0 1Z','#baa799','#584334',.73);
   p('M 0 0 Q 6 -15 23 -14 C 46 -12 49 -22 62 -21 Q 77 -17 85 -26 C 76 -12 64 -20 54 -12 Q 37 1 20 -5 Q 6 -6 0 0Z','#fffaf0');

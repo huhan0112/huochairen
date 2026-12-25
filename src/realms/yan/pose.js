@@ -41,12 +41,17 @@ function leg(hip,h,foot,sign){
   const bones=twoBone(base,foot.pos,pole,25*LEG,26*LEG);
   bones.push(add(bones[2],foot.toe));return bones;
 }
+export const toeTracks=t=>[ankle(lead,leadRoll,t,-1),ankle(rear,rearRoll,t,1)];
 export function pose(t){
-  const [x,y,z,hipDeg,lean,side,chestDeg,look,nod]=keyframe(body,t);
-  const [ax,ay,az,yaw,pitch,spread,end]=keyframe(weapon,t);
+  return solvePose(t,keyframe(body,t),keyframe(weapon,t),toeTracks(t));
+}
+// The live encounter supplies a travelling pelvis, planted feet and the same
+// hand constraints as the authored take. Never blend solved joint positions.
+export function solvePose(t,bodyFrame,weaponFrame,feet){
+  const [x,y,z,hipDeg,lean,side,chestDeg,look,nod]=bodyFrame;
+  const [ax,ay,az,yaw,pitch,spread,end]=weaponFrame;
   const gap=spread*UPPER_SCALE,tail=end*UPPER_SCALE;
   const h=hipDeg*RAD,turn=chestDeg*RAD,f=look*RAD;
-  const feet=[ankle(lead,leadRoll,t,-1),ankle(rear,rearRoll,t,1)];
   const hip=legPoint([x,y,z]);
   // Keep the toes fixed, sink the pelvis instead of extending the tibia.
   for(const foot of feet){
@@ -78,7 +83,7 @@ export function pose(t){
 }
 // Verlet ribbons are integrated once per simulation tick. Scrubbing uses
 // the baked samples in either direction, with the same lag at every FPS.
-function stream(n,segment,kind){
+export function stream(n,segment,kind){
   const isFlag=kind==='flag',isPlume=kind==='plume';
   const damping=isFlag?.89:isPlume?.883:.84;
   let p,old;

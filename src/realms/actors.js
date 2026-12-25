@@ -1,3 +1,4 @@
+import {drawYan} from './yan/draw.js';
 import {DEPTH,HEIGHT,clamp,mix} from '../math.js';
 const {sin,cos,PI,max}=Math,ink='#14191b',gold='#edbd6c',pale='#fff1c8',red='#b0321d';
 export function line(c,col,w,...pts){
@@ -26,21 +27,6 @@ function braid(c,t,x,y,col,span,droop=0){
 function plate(c,x,y,w,h,col){
   metal(c,col,[x-w,y],[x+w,y],[x+w*.78,y+h-2],[x,y+h+1],[x-w*.78,y+h-2]);
   line(c,'#f4d99f',.85,[x-w*.78,y+2],[x,y+4],[x+w*.76,y+2]);
-}
-function pennant(c,t,m,broken,drift){
-  const high=m?.finisher&&m.sweep,low=m?.finisher&&!m.sweep;
-  const wave=high?0:sin(t*5)*5,tail=broken?21:high?83:68;
-  const y=low?37:high?-3:-14+wave+drift;
-  c.save();c.translate(-7,-50);
-  line(c,ink,2.5,[2,14],[-6,-24]);disc(c,-6,-24,2.7,gold);
-  for(let j=0;j<2;j++){
-    c.save();c.translate(0,j*9);c.scale(j?.79:1,j?.87:1);
-    const a=[-7,-18],b=[-tail*.44,-17+y*.59],d=[-tail,-20+y+j*7];
-    poly(c,j?'#762125':'#a22c20',a,b,d,[-tail*.81,-12+y],[-tail*.96,-6+y],[-tail*.4,-6+y*.59],[-6,-6]);
-    line(c,gold,.85,[-6,-15],[-tail*.43,-13+y*.59],[-tail*.79,-14+y]);
-    c.restore();
-  }
-  c.restore();
 }
 function between(p,q,k){return [mix(p[0],q[0],k),mix(p[1],q[1],k)]}
 function section(c,a,b,fn){
@@ -126,7 +112,7 @@ function weapons(c,e,g,pose,project){
       plate(c,0,-8,8,16,'#8e3c20');disc(c,0,0,4,'#ff8b2a');disc(c,0,0,1.9,pale);
       if(m?.kind==='hammer'&&t>=m.lock)line(c,'#fffde5',3.6,[-10,21],[11,21]);
     }else{
-      braid(c,t,-20,0,k==='wind'?'#fff6e9':red,24,15);
+      braid(c,t,-20,0,red,24,15);
       metal(c,'#b3ccc8',[-22,0],[-15,-4],[1,0],[-15,4]);line(c,'#fff8e0',1.1,[-19,0],[0,0]);
       line(c,gold,2.4,[-21,-3],[-21,3]);line(c,gold,1,[-26,-2],[-26,2]);
     }
@@ -162,7 +148,7 @@ function edgeTrail(c,g,e,project){
   c.restore();
 }
 function armor(c,g,e,p,P,col){
-  const t=g.time,r=e.rig,k=e.role,forge=k==='forge',wind=k==='wind',boss=e.boss;
+  const t=g.time,r=e.rig,k=e.role,forge=k==='forge',boss=e.boss;
   const hip=P(p.pelvis),chest=P(p.chest);
   line(c,ink,boss?8:6,hip,chest);
   if(boss||k==='guard'||k==='shield'){
@@ -181,10 +167,6 @@ function armor(c,g,e,p,P,col){
     disc(c,x,y,8.6,ink);disc(c,x,y,7.1,gold);disc(c,x,y,5.4,exposed?'#fffde8':'#fc681b');
     if(exposed){disc(c,x,y,14+(g.fx.reduced?0:sin(t*12)*3),'#fff4ae70');disc(c,x,y,6,'white')}
     else for(const h of [-1,1])line(c,ink,1.1,[x-6,y+h*2],[x+6,y+h*2]);
-  }
-  if(wind&&g.flag){
-    const x=chest[0]-cos(r.a)*10,y=chest[1];
-    disc(c,x,y,6.4,'#ffe38c');disc(c,x,y,4,red);disc(c,x,y,2,'white');
   }
 }
 function headgear(c,g,e,p,P,col){
@@ -215,6 +197,7 @@ function rigOverlay(c,p,P){
   }
 }
 export function actor(c,g,e,showRig=false){
+  if(e.role==='wind')return drawYan(c,g,e,showRig);
   const t=g.time,r=e.rig,p=r.pose,s=r.s,k=e.role,m=e.plan;
   const P=v=>[(v[0]-e.x)/s,((v[1]-e.y)*DEPTH-v[2]*HEIGHT)/s];
   const col=k==='coal'||k==='bow'?'#956b34':g.book?'#623b30':'#24404c';
@@ -227,9 +210,7 @@ export function actor(c,g,e,showRig=false){
   for(const [, ,foot] of p.legs)if(foot[2]<4)disc(c,...P(foot),8,'#33170e3c',2.8);
   edgeTrail(c,g,e,P);
   c.save();c.translate(...chest);c.scale(back,1);
-  if(k==='wind'){
-    c.translate(0,49);pennant(c,t,m,g.phase===2,clamp(-r.lean*.046,-12,10)+r.controls[9]*.35);
-  }else if(k==='pike'){
+  if(k==='pike'){
     for(let i=0;i<2;i++){
       line(c,ink,2,[-2,7],[-15+i*9,-26]);
       poly(c,i?'#9d4026':'#1a444a',[-15+i*9,-26],[-43+i*4,-28+i*11+4*sin(t*6)],[-12+i*9,-17]);
@@ -246,8 +227,8 @@ export function actor(c,g,e,showRig=false){
   c.restore();
   if(e.boss||k==='saber'){
     c.save();c.translate(...head);c.scale(back,1);
-    braid(c,t,-2,e.boss?-13:-7,k==='forge'?'#d53617':k==='wind'?'#fff':gold,e.boss?54:35,
-      k==='wind'&&m?.kind==='rush'?25:clamp(-r.lean*.064,-10,9)+r.controls[9]*.32);
+    braid(c,t,-2,e.boss?-13:-7,k==='forge'?'#d53617':gold,e.boss?54:35,
+      clamp(-r.lean*.064,-10,9)+r.controls[9]*.32);
     c.restore();
   }
   const depth=chain=>chain[1][1]+chain[2][1];

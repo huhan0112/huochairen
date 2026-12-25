@@ -114,9 +114,9 @@ test('极闪触发踏风，反击触发淬骨。地火不消耗护劲，下一�
 test('正面吃到风刃时受击位移始终有限，踏入缺口安全',()=>{
   for(const dir of [-1,1]){
     const g=new Duo(0,2);
-    const wall={x:-dir*3,dir,at:0,spent:false};
+    const start=g.p.x,wall={x:start-dir*3,dir,at:0,spent:false};
     g.gales=[{...wall,gap:g.p.y}];g.step();assert.equal(g.stats.hurt,0);
     g.gales=[{...wall,gap:g.p.y+110}];tick(g,10);assert.equal(g.stats.hurt,1);
-    assert.ok(Number.isFinite(g.p.x+g.p.y+g.p.kx+g.p.ky));assert.ok(dir*g.p.x>0);
+    assert.ok(Number.isFinite(g.p.x+g.p.y+g.p.kx+g.p.ky));assert.ok(dir*(g.p.x-start)>0);
   }
 });
