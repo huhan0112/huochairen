@@ -175,6 +175,28 @@ export function tell(c,e,g,front){
   c.restore();
 }
 
+// Re-ink only the locked charge boundary, after the slash, dust and wash.
+// Use the attack's original capsule, never the moving actor or a guessed box.
+// The dark rim and paper centre read in both bright and shadowed locations.
+export function chargeEdges(c,g,ratio){
+  if(g.p.down)return;
+  let scale;
+  for(const e of g.foes){
+    const m=e.move;
+    if(e.dead||e.withdraw||e.state!=='wind'||m?.kind!=='charge'||!m.line)continue;
+    scale??=clamp(ratio/c.getTransform().a,.58,2.5);
+    c.save();c.translate(m.x,m.y*DEPTH);c.scale(1,DEPTH);c.rotate(m.a);
+    const closing=e.timer<=warnAt(m);
+    contour(c,m,m.radius);
+    stroke(c,scale*(closing?4.6:3.6),'#56170fda');
+    stroke(c,scale*(closing?2.6:1.85),'#f24a23');
+    if(closing){
+      c.setLineDash([11*scale,6*scale]);
+      stroke(c,scale*1.28,'#ffefc1');
+    }
+    c.restore();
+  }
+}
 // Draw last in screen-sized ink, after hit numbers and the portrait wash.
 // The foot marks remain independent of the optional damage-number layer.
 export function combatSigns(c,g,ratio){

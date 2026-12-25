@@ -1,7 +1,7 @@
 import {switchLabel} from './seal/loot.js';
 import {covered,defend,ROLES} from './encounter.js';
 import {cancelMove} from './duel.js';
-import {advanceSkill,skillFor,spreadShock} from './skills.js';
+import {advanceSkill,skillFor,spreadShock,requestSkill,expireSkill,cancelSkill,clearCombatInput} from './skills.js';
 import {advanceMotion} from './motion.js';
 import {guard,slip,deflect,press,specialHit} from './riposte.js';
 import {Land} from './world.js';
@@ -37,7 +37,7 @@ export const NEUTRAL=Object.freeze({mx:0,my:0,aim:null,fire:false,click:false,au
 export function fighter(){
   const p={x:0,y:0,a:.23,vx:0,vy:0,kx:0,ky:0,moveA:0,run:0,phase:0,clock:0,
     action:null,formHistory:[],formIndex:0,lastForm:-10,wait:0,queued:0,evade:null,dodgeBuffer:0,rollCD:0,dashCD:0,
-    cooldown:{q:0,e:0},recharge:{q:0,e:0},pendingSkill:null,
+    cooldown:{q:0,e:0},recharge:{q:0,e:0},pendingSkill:null,skillNotice:{q:null,e:null},
     weapon:SWORDS[0],swap:null,special:0,transition:1,blendTime:.07,guardBuffer:0,guardCD:0,counterUntil:0,
     freeze:0,recoil:0,recoilA:0,immune:0,wound:0,hp:100,maxHP:100,heal:0,down:0,ghost:0,stepIndex:0};
   p.pose=poseAt(p);cloth(p,STEP);
@@ -159,7 +159,7 @@ export class Game{
     const p=this.p;
     for(const k of ['recoil','immune','wound','rollCD','dashCD','guardCD','guardBuffer','wait','queued','dodgeBuffer','special','ghost'])p[k]=max(0,p[k]-dt*(k==='recoil'?6.1:1));
     for(const key of ['q','e'])if(p.cooldown[key]>0)p.cooldown[key]=max(0,p.cooldown[key]-dt);
-    if(p.pendingSkill&&this.time>p.pendingSkill.until)p.pendingSkill=null;
+    if(p.pendingSkill)expireSkill(p,this.time);
     p.heal+=dt;
     if(p.heal>8&&p.hp<p.maxHP&&p.down<=0){this.heal(20);p.heal=4}
     for(const e of this.changed){
@@ -248,14 +248,7 @@ export class Game{
     const moveDir=moving?atan2(input.my,input.mx):p.a;
     // Buffer one edge, including through local hit-stop. Aim belongs to the
     // press; the blade and stats belong to the eventual release after a swap.
-    if((input.skill==='q'||input.skill==='e')&&p.cooldown[input.skill]<=.12){
-      // A long two-handed basic attack must not swallow a single tap.
-      // Keep the command through its first legal recovery, including the
-      // impact pause. Active-to-active chains keep a short, fixed buffer.
-      const recover=old?.cut&&!old.cut.slot?
-        ((old.cut.active[1]+.025)*old.dur-old.t)/old.rate+.145:0;
-      p.pendingSkill={slot:input.skill,dir:input.aim??(moving?moveDir:p.a),until:this.time+max(.42,recover)};
-    }
+    if(input.skill)requestSkill(p,input.skill,input.aim??(moving?moveDir:p.a),this.time);
     if(input.click)p.queued=old?max(.19,old.dur-old.t+.09):.19;
     if(input.evade){p.evade=input.evade;p.dodgeBuffer=.235}
     if(input.guard&&p.guardCD<.105)p.guardBuffer=.115;
@@ -268,7 +261,7 @@ export class Game{
       old.kind==='guard'&&(old.used||progress>=.79);
     if(evade&&ready&&p[evade+'CD']<=0)this.startEvade(evade,this.aim(input,true));
     else if(p.guardBuffer>0&&ready&&!p.guardCD)guard(this,this.aim(input));
-    if(p.action!==old)p.pendingSkill=null;
+    if(p.action!==old&&p.pendingSkill)cancelSkill(p,this.time);
     // Local hit-stop only; input and environment keep clocking.
     if(p.freeze>0){p.freeze=max(0,p.freeze-dt);return}
     p.clock+=dt;
@@ -467,6 +460,7 @@ export class Game{
     const sample={guard,tip,outer,from};
     if(cut.brace&&!ac.land&&t>.549&&t<.71&&tip[2]<12){
       ac.land=true;
+      if(cut.shock)ac.groundMark={x:tip[0],y:tip[1],at:t};
       this.fx.landing(tip[0],tip[1],ac.dir,p.weapon,this.land.river(tip[0],tip[1])>0);
       this.sound('cloth',.74);
     }
@@ -675,7 +669,8 @@ export class Game{
       p.down=1.18;p.action=null;p.focus=null;this.swapNotice=null;p.formHistory.length=0;p.formIndex=0;p.freeze=0;p.vx=p.vy=0;
       this.stats.downs++;
       this.run=new Journey();this.age=0;this.killsToHeal=0;this.seq=0;this.lights=[];
-      this.deathNotice=3.2;this.feedback.focus=null;this.survey=null;this.roadCredit=0;this.lastSkill=null;p.pendingSkill=null;p.cooldown.q=p.cooldown.e=0;
+      this.deathNotice=3.2;this.feedback.focus=null;this.survey=null;this.roadCredit=0;this.lastSkill=null;
+      clearCombatInput(p);p.cooldown.q=p.cooldown.e=0;
       p.maxHP=100;p.queued=p.special=p.wait=p.dodgeBuffer=0;p.swap=null;
       p.guardCD=p.guardBuffer=p.counterUntil=0;p.answer=null;
       if(this.travel?.fitted)this.travel.equip(this,this.travel.gear);

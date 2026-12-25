@@ -41,8 +41,10 @@ with sync_playwright() as pw:
         page.wait_for_timeout(60)
         page.screenshot(path=out/(name+'.jpg'),quality=92)
     start()
+    preview=page.locator('meta[name="inkbound-preview"]').count()>0
+    prefix='inkbound.preview.scroll.hero.' if preview else 'inkbound.scroll.hero.'
     for i,n in [(1,5),(2,10)]:
-        ev("([i,v])=>localStorage.setItem('inkbound.scroll.hero.'+i,v)",[i,fixture(n)])
+        ev("([k,v])=>localStorage.setItem(k,v)",[prefix+str(i),fixture(n)])
     page.reload();page.locator('#scroll[data-ready="1"]').wait_for(state='attached')
     key('1');step(4)
     assert ev('!ink.g.p.look&&ink.g.passage.known.size===0')
@@ -72,6 +74,8 @@ with sync_playwright() as pw:
     page.locator('#gallery').wait_for();key('1')
     assert ev('ink.g.p.cooldown.q')==before and before>0
     key('q');step(2);assert ev('!ink.g.p.action')
+    assert ev("ink.g.p.skillNotice.q?.kind==='blocked'&&ink.g.p.skillNotice.e===null")
+    if preview:assert ev("localStorage.getItem('inkbound.scroll.hero.0')===null")
     page.mouse.move(1112,421);page.mouse.down();step(220);page.mouse.up();step(190)
     hits=ev('ink.g.stats.strikes');step(267)
     assert hits>=2 and hits==ev('ink.g.stats.strikes')
@@ -89,7 +93,9 @@ with sync_playwright() as pw:
         assert not page.locator('#expedition [data-site]').count()
         if slot=='3':
             shot('bearings');page.locator('#expedition [data-do=goods]').first.click()
-            assert '方' in page.locator('#expedition .ledger').inner_text()
+            detail=page.locator('#expedition .ledger').inner_text()
+            assert '方' in detail and '步' not in detail and '循声寻渡' in detail
+            assert page.locator('#expedition [aria-current=step]').count()==1
             shot('goods')
         key('t')
         if ev("ink.expedition.scene==='map'"):key('t')

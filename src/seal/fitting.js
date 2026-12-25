@@ -26,8 +26,14 @@ const backdrop=new Image();backdrop.src=paper;
 class Model {
   constructor(canvas,reduced){
     this.canvas=canvas;this.c=canvas.getContext('2d',{willReadFrequently:true});
-    this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.motionQuery=matchMedia('(prefers-reduced-motion: reduce)');
+    this.reduced=this.motionQuery.matches;
     this.weak=!!reduced;
+    this.onMotion=()=>{
+      this.stop();this.reduced=this.motionQuery.matches;this.gesture=null;
+      this.paint();this.run();
+    };
+    this.motionQuery.addEventListener('change',this.onMotion);
     canvas.onclick=()=>this.perform();
     this.time=0;this.frame=0;
     this.observer=new ResizeObserver(()=>this.size());this.observer.observe(canvas);
@@ -35,7 +41,7 @@ class Model {
     canvas.oncontextrestored=()=>this.size();
     this.onVisibility=()=>document.hidden?this.stop():this.run();
     document.addEventListener('visibilitychange',this.onVisibility);
-    backdrop.decode().then(()=>{this.paper=null;this.paint()},()=>{});
+    backdrop.decode().then(()=>{if(this.canvas){this.paper=null;this.paint()}},()=>{});
     this.size();
   }
   size(){
@@ -91,7 +97,7 @@ class Model {
       this.gesture=name;button.hidden=this.reduced;
       button.innerHTML='<i aria-hidden="true">▷</i> '+name;
       button.title='演示待机动作 · '+name+'（空格）';
-      this.canvas.title=button.title;
+      this.canvas.title=this.reduced?'已跟随系统减弱动态效果':button.title;
     }
     c.restore();
   }
@@ -113,6 +119,7 @@ class Model {
   stop(){cancelAnimationFrame(this.frame);this.frame=0;this.last=this.next=null}
   close(){
     this.stop();this.observer.disconnect();document.removeEventListener('visibilitychange',this.onVisibility);
+    this.motionQuery.removeEventListener('change',this.onMotion);
     this.canvas.onclick=this.canvas.oncontextlost=this.canvas.oncontextrestored=null;
     this.canvas=this.actor=this.c=this.paper=null;
   }

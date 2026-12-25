@@ -100,9 +100,12 @@ export function portraitPose(t,w,reduced=false,compact=false,action=null){
   const left=twoBone(at(nx-13,ny+7,-6),counter,elbow,91,84);
   const offBlade=dual?mountSword(free?resting:left[2],axis(offAngle),w,1,scale):null;
   const blink=rate?Math.min(...[1.08,4.99,8.47,8.77,12.52].map(k=>ease(Math.abs(cycle-k),.011,.103))):1;
+  // Let the loose knot follow the hand-off a beat after the wrist. Its
+  // mount remains on the solved hilt, including during a rapid outfit change.
+  const silk=action?.swap&&!action.weak?windowed(action.u,.48,.63,.72,1):0;
   return {hip,neck,head,L,R,left,right,blade,offBlade,twoHanded:heavy,scale,tip,breath,weight,
     action,prop:action?.prop??propMotion(action),motion:a,free,
     glance,grip,supportGrip,blink,raised,release,
-    offSway:-.037*breath+.051*sin(t*1.55-.78)*rate+.12*offCheck+.14*(draw-counterDraw),
-    sway:.045*breath+.031*sin(t*1.31)*rate-.103*check+.17*(settle-draw)-.14*(draw-counterDraw)};
+    offSway:-.037*breath+.051*sin(t*1.55-.78)*rate+.12*offCheck+.14*(draw-counterDraw)-silk*.115,
+    sway:.045*breath+.031*sin(t*1.31)*rate-.103*check+.17*(settle-draw)-.14*(draw-counterDraw)+silk*.135};
 }

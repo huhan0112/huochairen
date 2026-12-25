@@ -206,12 +206,12 @@ export class Portrait{
     // The same drawing supplies the reflection. Compress the vertical axis
     // and refract horizontal strips independently, anchored to both ankles.
     c.save();
-    const delta=reduced?.34:1;
+    const delta=reduced?0:weak?.42:1;
     c.save();c.translate(0,651);c.scale(1,-1);
     const depth=i=>2.34*i+i*i*.0079;
     for(let i=0;i<151;i+=1.84){
       const drift=delta*(4.2*sin(t*2.4+i*.238)+2.34*sin(t*1.3+i*.58)+3.6*sin(t*1.65-i*.13));
-      const wave=sin(i*2.37-t*2.9);
+      const wave=sin(i*2.37-t*2.9*(weak?.54:1));
       c.globalAlpha=(.48+.17*wave)*ease(i,166,48);
       const y=650-depth(i+1.99),slice=depth(i+1.99)-depth(i);
       c.drawImage(this.canvas,0,y*s,842*s,slice*s,420+drift,-i-2.08,842,2.08);

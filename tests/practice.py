@@ -37,6 +37,11 @@ with sync_playwright() as pw:
     p.keyboard.up('j');shot('shield')
     key('z');assert p.locator('#slow').get_attribute('aria-pressed')=='true'
     key('p');before=label();p.wait_for_timeout(300);assert label()==before
+    veil=p.locator('#veil')
+    assert '句号键单步' in veil.inner_text()
+    key('Period')
+    frame=veil.inner_text();p.wait_for_timeout(120)
+    assert frame==veil.inner_text() and p.locator('#still').inner_text()=='继续'
     key('p');key('z');key('v')
     select('sample',1);select('rate',2);key('3')
     for k in [2,3,4,5,6]:

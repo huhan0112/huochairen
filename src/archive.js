@@ -181,13 +181,16 @@ export function restore(data,sound=()=>{}){
 // One atomic write per slot. Track the last exact value to reject a stale
 // browser tab saving over a newer game or recreating a deleted file.
 export class Archive {
-  constructor(storage){
-    this.storage=storage;
+  constructor(storage,{preview=false}={}){
+    this.storage=storage;this.preview=preview;
+    // Preview files may be served on the very same origin as a live game.
+    // Never copy, overwrite or delete a player's real slots automatically.
+    this.prefix=preview?'inkbound.preview.scroll.hero.':prefix;
     this.slot=null;this.raw=null;this.rev=-1;this.cache=null;
   }
   read(i){
     check(Number.isInteger(i)&&i>=0&&i<3);
-    const raw=this.storage.getItem(prefix+i);
+    const raw=this.storage.getItem(this.prefix+i);
     if(raw===null)return {raw,data:null};
     try{return {raw,data:validate(JSON.parse(raw))}}
     catch{return {raw,damaged:true}}
@@ -197,7 +200,7 @@ export class Archive {
   }
   write(i,expected,value){
     check(Number.isInteger(i)&&i>=0&&i<3);
-    const key=prefix+i;
+    const key=this.prefix+i;
     if(this.storage.getItem(key)!==expected)throw Error('其他窗口已更改这份档案，请重新载入');
     if(value===null)this.storage.removeItem(key);
     else this.storage.setItem(key,value);

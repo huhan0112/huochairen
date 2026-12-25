@@ -1,6 +1,6 @@
 import {TAU,PI,DEPTH,cos,sin,ease,clamp,hypot} from './math.js';
-import {glow,spear,line,poly} from './paint.js';
-import {skillFor} from './skills.js';
+import {spear,line,poly} from './paint.js';
+import {skillFor,skillState,skillPhase} from './skills.js';
 
 // Directional strokes live on the ground. The actual weapon ribbons are
 // drawn separately, from the same sub-step samples as contact.
@@ -35,6 +35,19 @@ export function skillFloor(c,g){
       }
       c.restore();
     }
+  }
+  if(a.groundMark){
+    // A small fixed point at the actual blade contact. The wide ring below
+    // is still drawn from the collision wave, never from the moving wrist.
+    const {x,y,at}=a.groundMark,age=u-at;
+    c.save();c.translate(x,y*DEPTH);c.scale(1,DEPTH);c.rotate(a.dir);
+    c.globalAlpha=ease(age,.26,.075)*(weak?.64:.94);
+    const radius=weak?11:7+14*ease(age,0,.145);
+    for(const side of [-1,1]){
+      line(c,[[0,0],[-radius*.55,side*4],[-radius,side*radius*.64]],'#502d20',4);
+      line(c,[[0,0],[-radius*.55,side*4],[-radius,side*radius*.64]],'#fff0af',1.7);
+    }
+    c.restore();
   }
   if(a.shock){
     const {x,y,r}=a.shock;
@@ -79,41 +92,49 @@ function sigil(c,art,key,accent){
   }
   c.restore();
 }
-// Shared by the field, both trials and the practice arena. A skill never
-// moves to a different hotkey. The hour arc spans the original cast time
-// even when a different weapon is equipped during recovery.
+// The keycap stays in the same place across all four combat scenes.
+// No screen flash, floating text or motion is needed to read the receipt.
+const labels={ready:'可用',queued:'待出招',casting:'出招中',cooling:'冷却',blocked:'冷却中',expired:'未接续',cancelled:'已取消'};
+const frame=[[-61,-21],[-53,-25],[53,-24],[61,-18],[59,22],[37,24],[-60,23]];
+const slots=[['q',-191],['e',-62]];
 export function skillDeck(c,g){
   const p=g.p;
   if(p.down||g.run.choices||g.status&&g.status!=='fighting')return;
   const w=c.canvas.width,h=c.canvas.height;
   const scale=Math.min(w/1040,h/680,2),unit=Math.min(scale,Math.max(.92,h/865));
   const bottom=g.practice?Math.max(145*unit,h*.192):g.ring?h*.13:h*.071;
-  const accent=p.weapon.twoHanded?'#ffcb72':p.weapon.dual?'#b5dcff':'#92eee1';
-  c.save();c.resetTransform();c.translate(w-23*unit,h-bottom);c.scale(unit,unit);
+  c.save();c.resetTransform();c.translate(w-22*unit,h-bottom);c.scale(unit,unit);
   c.textAlign='center';c.textBaseline='middle';
-  for(const [key,x] of [['q',-174],['e',-56]]){
-    const data=skillFor(p.weapon,key),left=p.cooldown[key];
-    const active=p.action?.cut?.slot===key,buffer=p.pendingSkill?.slot===key;
-    const recoil=g.fx.reduced||!active?0:ease(p.action.t,.2,0)*3;
+  for(const [key,x] of slots){
+    const state=skillState(p,key,g.time),left=p.cooldown[key];
+    const active=state==='casting',queued=state==='queued',denied=state==='blocked'||state==='expired'||state==='cancelled';
+    const weapon=queued&&p.swap?p.swap:p.weapon,data=skillFor(weapon,key);
+    const accent=weapon.twoHanded?'#ffcb72':weapon.dual?'#b5dcff':'#92eee1';
+    const ink=denied?'#ffb19a':queued?'#ffe7a2':active?'#ffe1a6':left?'#d6d1be':accent;
+    const recoil=g.fx.reduced||!active?0:ease(p.action.t,.2,0)*2;
     c.save();c.translate(x,recoil);
-    const frame=[[-55,-19],[-48,-22],[49,-21],[55,-15],[53,19],[33,21],[-54,20]];
-    poly(c,frame,active?'#702c1be8':left?'#142324e6':'#102d2bea');
-    c.strokeStyle=buffer?'#fff8cf':active?'#ffd185':left?'#a59d83':'#dbbb7d';
-    c.lineWidth=buffer?2:1;c.stroke();
-    c.save();c.translate(-32,0);
-    if(!left||active)sigil(c,p.weapon.art,key,accent);
+    poly(c,frame,denied?'#53241ff5':queued?'#69400ef5':active?'#712e1ef2':left?'#182524ed':'#102d2bf2');
+    c.strokeStyle=denied?'#ff9e80':queued?'#ffdf86':active?'#ffd185':left?'#a59d83':'#dbbb7d';
+    c.lineWidth=queued||denied?2:1;c.stroke();
+    c.save();c.translate(-38,0);
+    if(queued){
+      // Two chevrons are distinct even with no colour or animation.
+      for(const i of [-9,1])line(c,[[i,-8],[i+8,0],[i,8]],ink,2.8);
+    }else if(!left||active)sigil(c,weapon.art,key,accent);
     else{
-      c.beginPath();c.arc(0,0,15.2,-PI/2,-PI/2+TAU*(1-left/p.recharge[key]));
-      c.strokeStyle=accent;c.lineWidth=1.75;c.stroke();
-      c.font='bold 14px Georgia,serif';c.fillStyle=ivory;
-      c.fillText((Math.ceil(left*10)/10).toFixed(1),0,0,26);
+      c.beginPath();c.arc(0,0,16,-PI/2,-PI/2+TAU*(1-left/p.recharge[key]));
+      c.strokeStyle=denied?ink:accent;c.lineWidth=1.8;c.stroke();
+      c.font='bold 15px Georgia,serif';c.fillStyle=ivory;
+      c.fillText((Math.ceil(left*10)/10).toFixed(1),0,0,28);
     }
     c.restore();
-    c.fillStyle=left&&!active?'#d9d5c4':ivory;
-    c.font='19px KaiTi,STKaiti,serif';c.fillText(data.name,5,1);
-    c.fillStyle=active?'#fff2cb':'#d5bd8f';c.fillRect(29,-11,19,22);
-    c.fillStyle='#262d24';c.font='bold 15px Georgia,serif';c.fillText(key.toUpperCase(),38.5,.5);
-    if(buffer)glow(c,38,0,24,'#ffd677',.54);
+    c.fillStyle=state==='cooling'?'#dedccb':ivory;
+    c.font='19px KaiTi,STKaiti,serif';c.fillText(data.name,5,-7,42);
+    c.fillStyle=ink;c.font='12px "Microsoft YaHei",sans-serif';
+    const phase=active&&(data.shock||data.twin)?skillPhase(p.action):labels[state];
+    c.fillText(phase,5,11,45);
+    c.fillStyle=queued||denied?ink:active?'#fff2cb':'#dbc59a';c.fillRect(32,-11,20,22);
+    c.fillStyle='#262d24';c.font='bold 15px Georgia,serif';c.fillText(key.toUpperCase(),42,.5);
     c.restore();
   }
   c.restore();

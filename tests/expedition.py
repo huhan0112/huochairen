@@ -39,7 +39,9 @@ with sync_playwright() as pw:
     def click(name):
         btn(name).click()
     def stored(slot=1):
-        return ev("i=>JSON.parse(localStorage.getItem('inkbound.scroll.hero.'+i))",slot)
+        preview=page.locator('meta[name="inkbound-preview"]').count()>0
+        prefix='inkbound.preview.scroll.hero.' if preview else 'inkbound.scroll.hero.'
+        return ev("k=>JSON.parse(localStorage.getItem(k))",prefix+str(slot))
     def step(n):
         ev('n=>ink.step(n,{},true)',n)
     def check_layout(scene_name):
@@ -118,12 +120,20 @@ with sync_playwright() as pw:
     shot('overview');key('ArrowRight');scene('map')
     assert ev('ink.expedition.selected.startsWith("bell:")')
     shot('discovered');click('follow');scene('away')
-    assert ev('ink.tracking');key('f');scene('gate')
+    pin=ev('ink.g.passage.focus')
+    assert pin and ev('ink.tracking')
+    key('g');assert not ev('ink.tracking')
+    key('g');assert ev('ink.g.passage.focus')==pin
+    key('f');scene('gate')
     check_layout('gate');shot('gate');click('rules');step(350)
     assert ev('ink.g.passage.tide')==0;key('Escape');step(125)
     assert 1<ev('ink.g.passage.tide')<1.1
     click('goods');check_layout('goods');before=ev('ink.g.passage.tide');step(410)
     assert before==ev('ink.g.passage.tide')
+    assert '潮纹铜片' in page.locator('#expedition .card.next').inner_text()
+    assert page.locator('#expedition .ledger [data-do=enter]').is_enabled()
+    key('t');scene('map')
+    assert ev('ink.expedition.chart.x===ink.g.p.x&&ink.expedition.chart.y===ink.g.p.y')
     click('gate');ev('ink.g.passage.advance(299.98-ink.g.passage.tide)');step(4)
     assert btn('enter').is_disabled() and '后开渡' in page.locator('#expedition .hero h3').inner_text()
     key('f');scene('gate');ev('ink.g.passage.advance(899.98-ink.g.passage.tide)');step(4)

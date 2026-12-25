@@ -8,6 +8,7 @@ import {NEUTRAL} from '../game.js';
 import {SERIES,SCHOOL} from '../catalogue.js';
 import {PARRY} from '../riposte.js';
 import {STEP} from '../math.js';
+import {skillPhase} from '../skills.js';
 export const subjects=['静止靶','举盾靶','移动靶','圆面短刀','双尾狐影','弓盾合击','山魈预警','弹剑拆招'];
 export const experiments=['中性','青竹','丹枫',...SCHOOL.map((s,i)=>SERIES[i]+' · '+s.name)];
 export const experimentNotes=[
@@ -88,6 +89,23 @@ export class Practice extends SealTrial{
     if(!(this.practice?.group>=3))this.p.school=-1;
     if(this.practiceSpeed)this.run.stats.speed=this.practiceSpeed;
   }
+  beginCut(cut,dir){
+    super.beginCut(cut,dir);
+    if(this.practice)this.practice.stroke=cut.slot?{
+      name:cut.name,twin:!!cut.twin,start:this.time,frame:1,hits:[0,0],last:0,blocked:false,done:false
+    }:null;
+  }
+  // The pause inspector only advances the ordinary fixed-step simulation.
+  // Stop on an actual contact as well as on a change of motion or hand.
+  reviewStep(next=false){
+    if(this.status!=='fighting')return;
+    const action=this.p.action,phase=skillPhase(action),hits=this.practice.hits;
+    const limit=next&&phase?240:1;
+    for(let i=0;i<limit&&this.status==='fighting';i++){
+      this.step();
+      if(this.p.action!==action||this.practice.hits!==hits||skillPhase(action)!==phase)break;
+    }
+  }
   player(dt,input){
     const old=this.p.action;
     super.player(dt,input);
@@ -99,12 +117,22 @@ export class Practice extends SealTrial{
     if(e.mat!=='shade')return;
     const m=this.practice;
     m.hits++;m.damage+=(before-e.hp)*100;
+    if(ac.cut.slot&&m.stroke){
+      m.stroke.hits[ac.pass]++;
+      m.stroke.last=1+Math.round((this.time-m.stroke.start)/STEP);
+      m.stroke.blocked=e.blockAt===this.time;
+    }
     m.stop=Math.round((ac.stop||0)*1000);
     if(e.blockAt===this.time)m.blocks++;
     m.last=ac.cut.name+(ac.cut.twin?(ac.pass?' · 回锋':' · 起手'):'')+(e.blockAt===this.time?' · 盾挡':'');
   }
   step(input=NEUTRAL){
     super.step(input);
+    const stroke=this.practice?.stroke;
+    if(stroke&&!stroke.done){
+      if(this.p.action?.cut?.slot)stroke.frame=1+Math.round((this.time-stroke.start)/STEP);
+      else stroke.done=true;
+    }
     // No loss, no prize, no wild progression. Damage and immunity are real.
     if(this.status==='fighting'&&this.time-(this.lastCombat??0)>2&&this.p.hp>0)this.p.hp=this.p.maxHP;
   }

@@ -12,6 +12,7 @@ select option{background:#203b32}
 button:hover,button[aria-pressed=true],#reset{background:#8c301f;border-color:#e9bf8c}
 output,#hint{text-align:center;color:#fff3cd;background:linear-gradient(90deg,transparent,#142722df 10%,#142722e9 90%,transparent);padding:.5em 2.3em;line-height:1.34;text-wrap:balance}
 output{position:absolute;left:50%;transform:translateX(-50%);font-size:clamp(20px,2.4vw,38px);top:43%;white-space:nowrap}
+output.review{top:auto;bottom:22%;color:#ffedbd;background:#102b28eb;font-size:clamp(13px,1.27vw,19px);padding:.42em 1em;width:max-content;max-width:78vw;white-space:pre-line;font-variant-numeric:tabular-nums}
 header{display:grid;grid-template-columns:auto 1fr;row-gap:1vh}
 nav{justify-content:end}
 #hint{grid-column:1/-1;justify-self:center;font-size:16px;width:fit-content}

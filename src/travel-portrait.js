@@ -20,7 +20,7 @@ function axis(c,a,b){
 // Evaluate a travelling wave at successively delayed times. This keeps the
 // lining, pendants and strings moving continuously across a preview change.
 function clothMotion(t,q){
-  const gust=q.action?.id===-1?lag=>2.2*sin(10*q.action.u-lag)*q.motion.flick:()=>0;
+  const gust=q.action?.id===-1?lag=>(q.action.weak?.8:2.2)*sin(10*q.action.u-lag)*q.motion.flick:()=>0;
   const wind=lag=>sin(2.19*t-lag)+.44*sin(3.83*t-lag*1.36)+q.weight*.63+gust(lag);
   return {flap:wind(.6)*.061,lining:wind(1.36)*.086,cord:wind(1.6)*.13,
     tail:wind(2.4)*.16,plume:wind(.91)*.035};

@@ -2,7 +2,7 @@ import {Practice,subjects,experiments,experimentNotes,lesson} from './session.js
 import {loadArt} from '../paint.js';
 import {SealView,loadStage} from '../seal/stage.js';
 import {STEP,DEPTH,HERO_SCALE} from '../math.js';
-import {skillKey,skillFor,clearCombatInput} from '../skills.js';
+import {skillKey,collectSkill,skillFor,skillPhase,clearCombatInput} from '../skills.js';
 import {SWORDS} from '../weapons.js';
 import {title as moveNames} from '../seal/duel.js';
 import css from './room.css';
@@ -22,7 +22,7 @@ ui.innerHTML='<header><h1>练剑场<small>隔离试招　·　不读写画卷</s
   '<button id="reset">重置</button></nav><div id="hint"></div></header>'+
   '<output id="veil">展卷中…</output>'+
   '<footer><strong id="count"></strong><section id="response"></section>'+
-  '<section id="help">WASD 移动　左键 / J 挥剑　右键 弹反　Shift 闪避　1–3 换刃　Q 突击　E 解围　Z 慢放　R 重置</section>'+
+  '<section id="help">WASD 移动　左键 / J 挥剑　右键 弹反　Shift 闪避　1–3 换刃　Q / E 招式　Z 慢放　P 暂停　. 逐帧　R 重置</section>'+
   '<div class="actions"><button id="slow">慢放</button><button id="still">暂停</button></div>'+
   '<aside><button id="guard" aria-label="弹剑格挡">弹</button><button id="roll">滚</button><button id="dash">冲</button></aside></footer><div id="pad" hidden></div>';
 document.body.append(ui);
@@ -68,7 +68,19 @@ function draw(){
   $('slow').setAttribute('aria-pressed',slow);
   $('still').textContent=pause?'继续':'暂停';$('slow').textContent=slow?'¼ 倍速':'慢放';
   $('veil').hidden=!pause&&g.status==='fighting';
-  $('veil').textContent=g.status==='lost'?'本轮结束　·　重置再试':coarse?'暂歇　·　点继续':'暂歇　·　按 P 继续';
+  const inspect=pause&&!coarse&&g.status==='fighting';
+  $('veil').classList.toggle('review',inspect);
+  const phase=inspect&&skillPhase(p.action);
+  const stroke=inspect&&m.stroke;
+  let sample='暂歇　·　场内第 '+Math.round(g.time/STEP)+' 帧';
+  if(stroke){
+    const [first,second]=stroke.hits;
+    const contact=stroke.last?'第 '+stroke.last+' 帧'+(stroke.blocked?'盾挡':'命中'):'尚未触敌';
+    const count=stroke.twin?'两段命中 '+first+' / '+second:'命中 '+first+' 次';
+    sample=stroke.name+' · '+(phase||'已结束')+'　招内第 '+stroke.frame+' 帧　'+count+'　'+contact;
+  }
+  $('veil').textContent=g.status==='lost'?'本轮结束　·　重置再试':coarse?'暂歇　·　点继续':
+    sample+'\n句号键单步　'+(phase?'Shift + 句号键看下一阶段或命中　':'')+'P 继续';
 }
 function controls(){
   const down=(a,b)=>Number(keys.has(a)||keys.has(b));
@@ -117,13 +129,19 @@ addEventListener('keydown',e=>{
   if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
   if(e.repeat)return;
   if(k==='KeyP'||k==='Escape')return toggle();
+  if(k==='Period'&&pause&&g?.status==='fighting'&&!document.hidden){
+    e.preventDefault();
+    // Only advance the active move. Do not replay held keys or a buffered
+    // command from before pause. A hit stop still takes its normal ticks.
+    g.reviewStep(e.shiftKey);draw();return;
+  }
   if(k==='KeyR')return play();
   if(k==='KeyV'){reduced=!reduced;if(g)g.fx.reduced=reduced;return draw()}
   if(k==='KeyZ')return $('slow').click();
   if(/^Digit[123]$/.test(k)){sword=+k[5]-1;$('sword').value=String(sword)}
   if(!ready())return;
   keys.add(k);
-  if(skillKey(k))skill=skillKey(k);
+  if(skillKey(k))skill=collectSkill(skill,skillKey(k));
   if(k==='KeyJ')click=true;
   if(k.startsWith('Shift'))evade='dash';
 });

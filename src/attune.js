@@ -264,7 +264,8 @@ export function progress(c,g,pause=false,touch=false){
   }else{
     glow(c,0,0,extent+138,'#152f2d',.54,.115);
     const start=-extent+54,end=extent-67;
-    const total=level===10&&g.passage&&!g.passage.done&&amount>=1?'圆满 · 开脉':g.run.xp+' / '+ceiling;
+    const full=level===10&&g.passage&&!g.passage.done&&amount>=1;
+    const total=full?['圆满 · 取铜','圆满 · 采珠','圆满 · 问钟','齐备 · 开脉'][g.passage.stage]:g.run.xp+' / '+ceiling;
     const lx=-extent+14,rx=extent-9;
     glow(c,lx,0,59,'#0e2827',.68,.38);glow(c,rx,0,80,'#0e2827',.69,.29);
     c.shadowColor='#102320';c.shadowBlur=3*s;
@@ -314,6 +315,7 @@ export function progress(c,g,pause=false,touch=false){
     text(c,'N 伤害数字     ·     V 减弱特效     ·     M 声音',0,69,15,pearl,numbers);
     text(c,'[ / ] 镜头震动 '+Math.round(g.fx.shakeScale*100)+'%     ·     减弱特效 '+(g.fx.reduced?'开':'关'),0,176,15,pearl,numbers);
     text(c,'G 收放方位指引    ·    F 交互    ·    Tab 行囊',0,142,15,pearl,numbers);
+    text(c,'待出招表示已接收　·　闪避或架剑可取消　·　换剑保留冷却',0,211,14,pearl,numbers);
     text(c,'阵亡清空等级、经验与碎片，保留行囊和地图',0,108,15,gold,numbers);
   }
   c.restore();

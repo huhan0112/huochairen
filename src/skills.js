@@ -99,10 +99,64 @@ export const skillHelp=w=>['q','e'].map(k=>{
   const s=skillFor(w,k);
   return k.toUpperCase()+' '+s.name+'　'+s.hint+'（'+s.cool+' 秒）';
 }).join('<br>');
+// Input receipts live only on the fighter. Neither a directional request nor
+// a rejected key press should survive a save, a menu, or a new encounter.
+export const EARLY_CAST=.12;
+// Keep just one edge per key between two simulation ticks. Only the last
+// eligible request wins, even if the other key was pressed during cooldown.
+export function collectSkill(previous,slot){
+  const last=Array.isArray(previous)?previous[1]:previous;
+  return !last?slot:last===slot?previous:[last,slot];
+}
+export function cancelSkill(p,now,kind='cancelled'){
+  if(!p.pendingSkill)return;
+  p.skillNotice[p.pendingSkill.slot]={kind,until:now+.32};
+  p.pendingSkill=null;
+}
+export function requestSkill(p,slot,dir,now){
+  if(Array.isArray(slot)){
+    for(const key of slot)requestSkill(p,key,dir,now);
+    return;
+  }
+  if(slot!=='q'&&slot!=='e')return;
+  if(p.cooldown[slot]>EARLY_CAST){
+    p.skillNotice[slot]={kind:'blocked',until:now+.36};
+    return; // A failed E must leave an already accepted Q alone.
+  }
+  const old=p.action;
+  const recover=old?.cut&&!old.cut.slot?
+    ((old.cut.active[1]+.025)*old.dur-old.t)/old.rate+.145:0;
+  if(p.pendingSkill?.slot!==slot)cancelSkill(p,now);
+  p.skillNotice[slot]=null;
+  p.pendingSkill={slot,dir,until:now+Math.max(.42,recover)};
+}
+export function expireSkill(p,now){
+  const want=p.pendingSkill;
+  if(want&&now>want.until)cancelSkill(p,now,'expired');
+}
+export function skillState(p,key,now){
+  if(p.pendingSkill?.slot===key)return 'queued';
+  const n=p.skillNotice?.[key];
+  if(n&&n.until>now&&(n.kind!=='blocked'||p.cooldown[key]>0))return n.kind;
+  if(p.action?.cut?.slot===key)return 'casting';
+  return p.cooldown[key]>0?'cooling':'ready';
+}
+// Read the active pass selected by the actual collision sampler. Practice
+// slow motion and the field HUD cannot drift apart at high attack speed.
+export function skillPhase(ac){
+  if(!ac?.cut?.slot)return '';
+  const u=ac.t/ac.dur,[start,end]=ac.window;
+  if(ac.shock&&!ac.finishedShock)return '震波';
+  if(ac.land&&ac.cut.shock&&!ac.shock)return '落剑';
+  if(u<start)return ac.pass?'换手':'起势';
+  if(u>end)return ac.cut.twin&&!ac.pass?'换手':'收招';
+  return ac.cut.twin?(ac.pass?'第二击':'第一击'):'出招中';
+}
 // Cancel input on a modal or lost focus. Leave the active swing,
 // equipment changes and both cooldowns exactly where they were.
 export function clearCombatInput(p){
   p.pendingSkill=p.evade=null;
+  if(p.skillNotice)p.skillNotice.q=p.skillNotice.e=null;
   p.guardBuffer=p.dodgeBuffer=p.queued=0;
 }
 export const skillKey=code=>code==='KeyQ'?'q':code==='KeyE'?'e':null;

@@ -1,12 +1,12 @@
 import style from './expedition.css';
 import {Chart} from './cartography.js';
-import {nearbyShrines} from './maple-shrine.js';
 import {tidePainting,tideLoot} from './landscape.js';
 import {GOODS,distance,fmtTime,titleOf,rankOf,landmarkKey,CYCLE} from './passage.js';
 import {challenge,completeRoom,TideTrial} from './tide-trial.js';
 import {FerryView} from './tide-stage.js';
-import {skillKey,skillHelp,clearCombatInput} from './skills.js';
+import {skillKey,collectSkill,skillHelp,clearCombatInput} from './skills.js';
 import {need} from './growth.js';
+import {materialGuide} from './passage-guide.js';
 import {DEPTH,HERO_SCALE} from './math.js';
 import {area} from './ecology.js';
 
@@ -82,10 +82,10 @@ export class Expedition{
     const main=this.q('main');
     if(type==='map'){
       main.className='map';
-      const tree=nearbyShrines(g.land,g.p.x,g.p.y)[0];
+      const {maple:tree,bell}=p.signs;
       const row=(s,level)=>'<span><i>'+titleOf(s)+'</i><b>'+p.direction(g.p,s)+'</b><small>'+
         (g.run.level<level?level+' 级开放':s.kind==='bell'&&p.stage>=3?'已完成':p.known.has(landmarkKey(s))?nSteps(g.p,s):'未探明')+'</small></span>';
-      const bearings='<div class="bearings" aria-label="相对侠客的方位">'+row({...tree,kind:'maple'},5)+row(p.gate,10)+'</div>';
+      const bearings='<div class="bearings" aria-label="相对侠客的方位">'+row(tree,5)+row(bell,10)+'</div>';
       main.innerHTML='<div class="mapbox"><canvas aria-label="山河图，滚轮缩放，拖动平移"></canvas><div class="landmarks"></div><div class="place"><b>所在</b>　'+where+'　·　'+g.run.level+' 级'+bearings+'</div>'+compass+'<div class="ruler"><b></b><span></span></div><div class="controls"><button data-do="overview" title="总览已探索区域（Home）" aria-label="总览已探索区域"><svg viewBox="0 0 24 24" width="64%" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/><path d="M6 16l5-8 3 5 1-2 3 5Z"/></svg></button><button data-do="plus" title="放大">＋</button><button data-do="center" title="回到侠客身边">◎</button><button data-do="minus" title="缩小">−</button></div></div><aside></aside>';
       this.chart=new Chart(this.q('.mapbox'),g,this.assets,key=>{this.selected=key;this.sidebar()});
       if(this.homeView)[this.chart.x,this.chart.y,this.chart.zoom]=this.homeView;
@@ -132,7 +132,8 @@ export class Expedition{
     const p=this.pass;
     if(p.done)return '已开脉';
     if(p.stage===3)return '三物齐备';
-    if(this.field.run.level<10||p.tide<0)return '十级开启';
+    if(this.field.run.level<10)return '十级开启';
+    if(p.tide<0)return '发现渡口后开渡';
     return p.open?'退潮 · '+fmtTime(p.remaining)+' 后封渡':'涨潮 · '+fmtTime(p.remaining)+' 后开渡';
   }
   nearestGate(){
@@ -153,13 +154,20 @@ export class Expedition{
   }
   goods(main){
     main.className='shelf';
-    const g=this.field,p=this.pass,counts=p.materials(),gate=this.nearestGate(),xp=g.run.xp;
-    const status=p.done?'经脉已通':g.run.level<10?'十级解锁':p.ready(g.run)?'圆满 · 可开脉':xp>=need(10)?'圆满 · 待集齐':'经验 '+xp+' / '+need(10);
-    const hint=p.done?'开脉已成，材料已消耗。':p.stage===3?'请在十级经验圆满时开脉。':gate?'沉钟渡　·　'+p.direction(g.p,gate)+'　·　'+this.tideStatus():'沉钟渡在侠客的'+p.direction(g.p,p.gate)+'。走近江岸的古铜钟即可发现。';
-    main.innerHTML='<div class="meta"><h3>十级圆满　·　鸣钟开脉</h3><span class="jade">'+status+'</span></div><div class="cards">'+GOODS.map((m,i)=>
-      '<div class="card"><span class="phase">'+['壹','贰','叁'][i]+'　'+m.role+'</span>'+art(i)+'<div class="row"><h2>'+m.name+'</h2><span class="amount">'+(p.done?'已用':counts[i]+' / '+m.n)+'</span></div><p>'+note[i]+'</p><div class="meta"><span class="jade">'+m.source+' · 必得 '+m.n+'</span><small>'+(p.done?'开脉已成':p.stage>i?'已集齐':'待收集')+'</small></div></div>').join('')+
-      '</div><div class="row ledger"><div><h2>鸣钟开脉</h2><small>十级　→　十一级</small></div><div><p>'+hint+'</p><p>'+(p.done?'继续游历山河，收录行装。':'一次完整通关即可集齐。经验圆满后，多出的经验保留到突破。')+'</p></div>'+
-      (p.ready(g.run)?btn('ascend','鸣钟开脉　→',true):gate&&p.stage<3?btn('gate','查看沉钟渡　→',true):btn('map','查看山河图　→'))+'</div>';
+    const page=materialGuide(this.field,this.nearestGate());
+    const cards=page.rows.map((m,i)=>{
+      const taken=m.state==='taken',used=m.state==='used',current=m.state==='next';
+      const count=used?'已用':taken?'已集齐':current?'缺 '+(m.n-m.count)+' 件':'待收集';
+      return '<section class="card '+m.state+'"'+(current?' aria-current="step"':'')+'>'+
+        '<div class="source">'+m.room+'</div><span class="phase">'+m.role+'</span>'+art(i)+
+        '<div class="row"><h2>'+m.name+'</h2><span class="amount">'+(used?'已用':m.count+' / '+m.n)+'</span></div>'+
+        '<p>'+(used||taken?note[i]:m.note)+'</p><div class="meta"><span class="jade">'+m.source+
+        ' · 必得 '+m.n+'</span><small>'+count+'</small></div></section>';
+    }).join('');
+    main.innerHTML='<div class="meta overview"><h3>'+page.title+'</h3><span class="jade">'+page.rank+'</span></div>'+
+      '<div class="cards">'+cards+'</div><div class="row ledger"><div><h2>鸣钟开脉</h2><small>十级　→　十一级</small></div>'+
+      '<div class="instructions"><p>'+page.detail+'</p><p class="jade">'+page.time+'</p></div>'+
+      btn(page.action,page.button,true)+'</div>';
   }
   dialog(title,body,buttons,kicker='沉钟渡　／　十级秘境'){
     this.q('.shade')?.remove();
@@ -170,6 +178,13 @@ export class Expedition{
     const p=this.pass,g=this.field;
     if(['map','goods','gate'].includes(id)){this.show(id);return}
     if(id==='leave'){this.exit();return}
+    if(id==='field'||id==='listenBell'){
+      if(id==='listenBell'){
+        // A rumour restores the bearing while preserving any manual pin.
+        p.muted='';p.hidden=false;
+      }
+      this.options.fromBag=false;this.exit();return;
+    }
     if(id==='shrine'){this.options.fromBag=false;this.exit();this.options.shrine();return}
     if(id==='plus'||id==='minus'){this.chart.scale(id==='plus'?1.38:1/1.38);return}
     if(id==='overview'){this.chart.overview();return}
@@ -181,9 +196,10 @@ export class Expedition{
       const s=list[(id==='next'?index+1:index<=0?list.length-1:index-1)%list.length];
       if(s){this.selected=landmarkKey(s);this.chart.focus(s,.19);this.sidebar()}
     }else if(id==='follow'||id==='findBell'){
-      const key=id==='findBell'?landmarkKey(this.nearestGate()):this.selected;
-      p.focus=id==='follow'&&p.focus===key?'':key;
-      p.muted=p.focus?'':p.guideKind(g);p.hidden=!p.focus;
+      const gate=id==='findBell'?this.nearestGate():null;
+      if(id==='findBell'&&!gate)return;
+      const key=gate?landmarkKey(gate):this.selected;
+      if(!p.pin(id==='follow'&&p.focus===key?'':key))return;
       this.options.fromBag=false;this.exit();
     }else if(id==='rules'){
       this.dialog('退潮开渡','<p>达到十级并发现渡口时，首次立即开放五分钟。其后每十五分钟一潮，开五分钟，封十分钟。</p><p>只计算在山野、渡口与渡内战斗的时间。暂停、地图、行囊、查看规则与离线均停表。退潮前一分钟会提醒你。</p><p>入渡后无需赶时间。战败可重试，离开后保留已过关卡，下次开放时从未过的关卡继续。</p>',btn('dismiss','明白了',true));
@@ -230,7 +246,7 @@ export class Expedition{
     if(this.fighting){
       if(['Escape','KeyP','Tab'].includes(k))return this.pause();
       this.keys.add(k);
-      if(skillKey(k))this.skill=skillKey(k);
+      if(skillKey(k))this.skill=collectSkill(this.skill,skillKey(k));
       if(k==='KeyJ')this.click=true;
       if(k==='ShiftLeft'||k==='ShiftRight')this.evade='dash';
       if(/^Digit[1234]$/.test(k))this.sword=Number(k[5])-1;
@@ -245,7 +261,14 @@ export class Expedition{
       return;
     }
     if(k==='Escape'||k==='Tab'||k==='KeyT'&&this.scene==='map'){this.exit();return}
-    if(k==='KeyT'){this.show('map');return}
+    if(k==='KeyT'){
+      // A keyboard return is a fresh look from the hero. Clicking the map
+      // tab instead preserves an intentional pan while comparing materials.
+      this.homeView=null;this.selected='';this.show('map');return;
+    }
+    if(k==='KeyF'&&this.scene==='goods'&&this.q('.ledger [data-do="enter"]')){
+      this.act('enter');return;
+    }
     if(k==='KeyF'&&this.scene==='gate'){
       if(this.pass.canEnter(this.field)&&this.nearestGate()?.id===this.pass.gate.id)this.act('enter');
       else if(this.pass.stage>=3)this.show('goods');

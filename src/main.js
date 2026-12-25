@@ -1,10 +1,10 @@
 import {init,GameLoop} from 'kontra';
 import {loadLandscape,drawFerry} from './landscape.js';
-import {Passage,distance,landmarkKey} from './passage.js';
+import {Passage,landmarkKey} from './passage.js';
 import {need} from './growth.js';
 import {ferryTour} from './tide-tour.js';
 import {Expedition} from './expedition.js';
-import {skillKey,clearCombatInput} from './skills.js';
+import {skillKey,collectSkill,clearCombatInput} from './skills.js';
 import {Game,NEUTRAL} from './game.js';
 import {SWORDS,FORMS} from './weapons.js';
 import {DEPTH,STEP,HERO_SCALE,CAMERA_LIFT,WIDE_ZOOM,atan2,hypot,clamp} from './math.js';
@@ -37,7 +37,7 @@ async function boot(){
   let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let storage=null;
   try{storage=window.localStorage}catch{}
-  const book=new Archive(storage);
+  const book=new Archive(storage,{preview:!!document.querySelector('meta[name="inkbound-preview"]')});
   let shakeScale=1;
   const tracking=()=>!!(g&&(g.passage.focus||g.passage.guide(g)));
   const road=mapleRoad(sound,save,settings=>{
@@ -115,9 +115,13 @@ async function boot(){
     warming=requestAnimationFrame(fill);
   }
   const playSound=(...a)=>sound.play(...a);
+  // Only the local profiling page requests timing. Never expose a slot,
+  // its key or any part of the save payload to the sampler.
+  const traceSaves=q.has('inspect')&&q.has('trace');
   let saveFailed=false;
   function save(){
     if(!g||book.slot===null)return true;
+    const at=traceSaves?performance.now():0;
     try{
       book.save(g);lastSave=g.time;
       if(saveFailed)menu.toast('已恢复自动保存');
@@ -127,6 +131,10 @@ async function boot(){
       saveFailed=true;lastSave=g.time;
       menu.toast((e.message?.startsWith('其他窗口')?e.message:'本地保存失败，请检查存储空间')+'。Shift + Esc 可放弃未保存进度返回。',true);
       return false;
+    }finally{
+      if(traceSaves)window.dispatchEvent(new CustomEvent('inkbound:save',{
+        detail:{at,cost:performance.now()-at,ok:!saveFailed}
+      }));
     }
   }
   function play(i,file){
@@ -303,7 +311,7 @@ async function boot(){
     }
     if(k==='KeyM'){sound.mute();return}
     if(k==='KeyF'){
-      if(!pause&&!ceremony&&!g.p.down&&distance(g.p,g.passage.gate)<=150){e.preventDefault();openBook('gate');return}
+      if(!pause&&!ceremony&&!g.p.down&&g.passage.atGate(g)){e.preventDefault();openBook('gate');return}
       if(!pause&&!ceremony&&!g.p.down&&atShrine(g)){e.preventDefault();browse();return}
       if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
       else if(document.documentElement.requestFullscreen){
@@ -331,7 +339,7 @@ async function boot(){
     keys.add(k);
     if(k==='ShiftLeft'||k==='ShiftRight')evade='dash';
     if(k==='KeyJ')click=true;
-    if(skillKey(k))skill=skillKey(k);
+    if(skillKey(k))skill=collectSkill(skill,skillKey(k));
     if(k==='KeyG'){
       if(!g.passage.toggleGuide(g))menu.toast(g.passage.muted||g.passage.known.size?'已收起指引 · G 恢复':'尚未发现地标 · T 查看山河图');
       draw();

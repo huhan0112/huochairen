@@ -1,4 +1,4 @@
-import {fmtTime,distance} from './passage.js';
+import {fmtTime,distance,compassAngle} from './passage.js';
 import {DEPTH,dist} from './math.js';
 import {baseOf,REACH} from './field-kit.js';
 import {nearbyShrines} from './maple-shrine.js';
@@ -64,14 +64,16 @@ export function waymark(c,g,tracking,touch=false){
   const pass=g.passage,tree=nearbyShrines(g.land,p.x,p.y)[0];
   const gate=pass?.gate,here=gate&&distance(p,gate)<525?gate:dist(p,tree)<525?tree:null;
   const manual=tracking&&pass?.focusSite();
-  const hintSite=pass?.guide(g,tree);
+  const hintSite=pass?.guide(g);
   const interact=here&&distance(p,here)<=(here.kind==='bell'?150:REACH);
   const aim=interact?here:manual||hintSite||(!pass?.hidden&&here);
   if(!aim)return;
   const bell=aim.kind==='bell',near=dist(p,aim)<=(bell?150:REACH);
   const rest=bell?0:g.travel.remaining(aim.id);
-  const angle=Math.atan2((aim.y-p.y)*DEPTH,aim.x-p.x),steps=Math.ceil(dist(aim,p)/10);
   const found=pass?.known.has((bell?'bell:':'maple:')+aim.id);
+  const heading=found?Math.atan2(aim.y-p.y,aim.x-p.x):compassAngle(pass.bearing(p,aim));
+  const angle=Math.atan2(Math.sin(heading)*DEPTH,Math.cos(heading));
+  const steps=found?Math.ceil(dist(aim,p)/10):0;
   const hint=near?(bell?(pass.done?'已开脉':g.run.level<10?'十级开启':pass.stage===3?'查看材料':pass.open?'入渡 '+fmtTime(pass.remaining):'开渡 '+fmtTime(pass.remaining)):
     rest?'歇印 '+Math.ceil(rest)+' 秒':g.run.level<5?'五级开启':'触印'):pass.direction(p,aim)+(found?' · '+steps+' 步':' · 未探明');
   const key=near?'F':'G',w=c.canvas.width,h=c.canvas.height;
@@ -97,9 +99,10 @@ export function waymark(c,g,tracking,touch=false){
   c.textAlign='left';c.font='16px KaiTi,SimSun,serif';c.fillText(hint,-hw+(touch?112:145),1);
   // Keep an explicit map pin intact when level ten is reached. Let the
   // player see the material bearing even while following that earlier pin.
-  if(hintSite?.kind==='bell'&&!bell){
-    c.textAlign='center';c.fillStyle='#112e2cd9';c.fillRect(-89,22,178,26);
-    c.fillStyle='#ffdf9f';c.fillText('沉钟渡 · '+pass.direction(p,hintSite),0,35);
+  if(hintSite?.kind==='bell'&&(!bell||manual&&aim.id!==hintSite.id)){
+    c.textAlign='center';c.fillStyle='#112e2ce8';c.fillRect(-102,23,204,26);
+    const next=pass.stage<3?['断桥','潮眼','守钟人'][pass.stage]:'';
+    c.fillStyle='#ffdf9f';c.fillText((bell?'附近渡口':'沉钟渡')+' · '+pass.direction(p,hintSite)+' · '+next,0,36,192);
   }
   c.restore();
 }

@@ -13,13 +13,14 @@ for(const id of [...Object.keys(pkg.dependencies),'quickselect']){
   credits.push(id+' '+info.version+'\n'+(await fs.readFile(path.join(base,license),'utf8')).trim());
 }
 credits.push('Ma Shan Zheng · glyph subset\n'+await fs.readFile('art/OFL.txt','utf8'));
-const practice=process.argv.includes('--practice');
+const practice=process.argv.includes('--practice'),preview=process.argv.includes('--preview');
 const result=await build({absWorkingDir:process.cwd(),entryPoints:[practice?'./src/practice/main.js':'./src/main.js'],bundle:true,write:false,format:'iife',target:'es2020',
   loader:{'.png':'dataurl','.css':'text','.html':'text','.woff2':'dataurl'},minify:true,legalComments:'none',charset:'utf8',logLevel:'warning'});
 const js=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
 const start='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'+
+  (preview?'<meta name="inkbound-preview" content="1">':'')+
   '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'+
-  '<meta name="application-version" content="'+pkg.version+'"><title>画中行 · '+(practice?'练剑场':'风引六式')+'</title><style>html,body{background:#ece7cd;margin:0;overflow:hidden;overscroll-behavior:none}canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:crosshair;user-select:none}</style></head>'+
+  '<meta name="application-version" content="'+pkg.version+'"><title>画中行 · '+(practice?'练剑场':'风引六式')+(pkg.version.includes('-')?' · '+pkg.version:'')+'</title><style>html,body{background:#ece7cd;margin:0;overflow:hidden;overscroll-behavior:none}canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:crosshair;user-select:none}</style></head>'+
   // Let the browser load two silent PCM samples concurrently with the art.
   // Never play this clip. Web Audio still starts only on the user's gesture.
   '<body><audio hidden preload="auto" src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA"></audio>'+

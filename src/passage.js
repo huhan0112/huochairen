@@ -7,6 +7,17 @@ import {need,killXP,MAX_LEVEL} from './growth.js';
 // Every macro-region has its own ferry. Its river bank is chosen independently
 // of discovery order, loaded chunks, and the encounter random stream.
 const cells=new WeakMap(), SECTOR=64*TILE;
+// An explored block is a fixed 16 by 16 bitset. Only reveal() mutates it.
+// Keep immutable encoded strings, never share a mutable snapshot with a save.
+const encodedPages=new WeakMap();
+function encodePage(rows){
+  let hex=encodedPages.get(rows);
+  if(hex===undefined){
+    hex=Array.from(rows,n=>n.toString(16).padStart(4,'0')).join('');
+    encodedPages.set(rows,hex);
+  }
+  return hex;
+}
 const D=Math.hypot;
 export const distance=(a,b)=>D(a.x-b.x,a.y-b.y);
 // Bearings always start at the hero, independent of view centre, zoom,
@@ -16,12 +27,24 @@ export function bearing(p,s,last=''){
   if(s.x===p.x&&s.y===p.y)return '此处';
   const a=Math.atan2(s.y-p.y,s.x-p.x)*4/Math.PI,i=winds.indexOf(last);
   // Hold the current word for an extra 4.5 degrees either side of a
-  // boundary. The arrow continues to use the exact heading every frame.
+  // boundary. Unknown sites share this coarse heading with the arrow.
   if(i>=0&&Math.abs((a-i+20)%8-4)<=.6)return last;
   return winds[(Math.round(a)+8)%8];
 }
+// Unseen sites get one of the eight public compass headings only.
+export function compassAngle(word){
+  const i=winds.indexOf(word);
+  return i<0?null:i*Math.PI/4;
+}
 export function direction(p,s,last=''){
   return distance(p,s)<=(s.kind==='bell'?150:135)?'已抵达':bearing(p,s,last)+'方';
+}
+// Keep the displayed destination across a bisector. Discovery and entry
+// still use the real nearest site, including after a large movement or load.
+export function steadySite(p,previous,next){
+  if(!previous||previous.id===next.id||previous.kind!==next.kind)return next;
+  const d=distance(p,next);
+  return d>525&&distance(p,previous)<=d+160?previous:next;
 }
 export const cellKey=(x,y)=>x+','+y;
 export const REVEAL=720, GRID=160, OPEN=300, CYCLE=900;
@@ -125,6 +148,7 @@ export class Passage{
   constructor(g,data){
     this.layout=g.land.atlas.wide?2:1;
     this.pages=new Map();this.known=new Map();this.focus='';this.epoch=0;
+    this.signs={};this.headings={};this.shelved='';this.muted='';this.hidden=false;
     this.tide=-1;this.stage=g.run.level>10?4:0;this.hasFerry=false;
     if(data){
       checkPassage(data);
@@ -132,7 +156,7 @@ export class Passage{
       for(const [k,s] of data.pages){
         const rows=new Uint16Array(16);
         for(let i=0;i<16;i++)rows[i]=parseInt(s.slice(i*4,i*4+4),16);
-        this.pages.set(k,rows);
+        this.pages.set(k,rows);encodedPages.set(rows,s);
       }
       for(const key of data.known){
         const s=readSite(g.land,key);
@@ -143,8 +167,10 @@ export class Passage{
     this.observe(g);
   }
   snapshot(){
-    return {layout:this.layout,stage:this.stage,tide:this.tide,focus:this.focus,known:[...this.known.keys()],
-      pages:[...this.pages].map(([k,v])=>[k,Array.from(v,n=>n.toString(16).padStart(4,'0')).join('')])};
+    // G changes visibility for this excursion. Only the pin itself belongs
+    // to the archive, including when an autosave lands while it is hidden.
+    return {layout:this.layout,stage:this.stage,tide:this.tide,focus:this.focus||this.shelved,known:[...this.known.keys()],
+      pages:Array.from(this.pages,([k,v])=>[k,encodePage(v)])};
   }
   seen(x,y){
     const i=Math.floor(x/GRID),j=Math.floor(y/GRID);
@@ -161,8 +187,9 @@ export class Passage{
       const bit=1<<(i&15);
       // One survey point per 4x4 area. The fog bit is the receipt. Crossing
       // a chunk seam, reloading, or doubling back can never pay it twice.
-      if(!(rows[j&15]&bit)&&(i&3)===1&&(j&3)===1)marks++;
-      rows[j&15]|=bit;
+      if(rows[j&15]&bit)continue;
+      if((i&3)===1&&(j&3)===1)marks++;
+      rows[j&15]|=bit;encodedPages.delete(rows);
     }
     return marks;
   }
@@ -176,10 +203,10 @@ export class Passage{
       let sites=0;
       this.gate=nearestFerry(g.land,x,y);
       const tree=nearbyShrines(g.land,x,y)[0];
-      this.headings??={};
       for(const s of [this.gate,{...tree,kind:'maple'}]){
-        const word=this.bearing(g.p,s);
-        this.headings[s.kind]={word,id:s.id};
+        const target=steadySite(g.p,this.signs[s.kind],s);
+        this.signs[s.kind]=target;
+        this.headings[s.kind]={word:this.bearing(g.p,target),id:target.id};
         const key=landmarkKey(s);
         if(!this.known.has(key)&&distance(s,g.p)<525){
           this.known.set(key,s);this.epoch++;sites++;
@@ -187,6 +214,8 @@ export class Passage{
           this.message='发现'+titleOf(s)+' · T 查看山河图';
         }
       }
+      const pinned=this.focusSite();
+      if(pinned)this.pinHeading=this.bearing(g.p,pinned);
       // No XP when constructing a scroll, looking at the map, or importing.
       if(travelling&&(marks||sites)&&g.run.level<MAX_LEVEL){
         const unit=killXP(g.run.level,0);
@@ -224,31 +253,41 @@ export class Passage{
     this.stage=4;this.epoch++;return true;
   }
   focusSite(){return this.known.get(this.focus)}
-  bearing(p,s){
-    const prev=this.headings?.[s.kind||'maple'];
-    return bearing(p,s,prev?.id===s.id?prev?.word:'');
+  previousHeading(s){
+    // A distant manual pin can point somewhere other than the local sign.
+    if(this.pinHeading&&s===this.focusSite())return this.pinHeading;
+    const prev=this.headings[s.kind||'maple'];
+    return prev?.id===s.id?prev.word:'';
   }
-  direction(p,s){
-    const prev=this.headings?.[s.kind||'maple'];
-    return direction(p,s,prev?.id===s.id?prev?.word:'');
-  }
+  bearing(p,s){return bearing(p,s,this.previousHeading(s))}
+  direction(p,s){return direction(p,s,this.previousHeading(s))}
   // Hints do not create a waypoint or a save record. A manually selected
   // site stays pinned even after crossing into a different region.
   guideKind(g){
     return g.run.level>=10&&this.stage<3?'bell':g.run.level>=5&&g.run.level<10?'maple':'';
   }
-  guide(g,nearTree=null){
+  guide(g){
     const kind=this.guideKind(g);
-    if(!kind||kind===this.muted)return null;
-    if(kind==='bell')return this.gate;
-    return nearTree||nearbyShrines(g.land,g.p.x,g.p.y)[0];
+    return kind&&kind!==this.muted?this.signs[kind]:null;
+  }
+  guideBearing(g){
+    const site=this.guide(g);
+    return site?this.bearing(g.p,site):'';
+  }
+  // Hiding a pin with G is reversible for the current excursion. A new map
+  // selection supersedes it. No hidden site is ever placed in the pin list.
+  pin(key){
+    if(key&&!this.known.has(key))return false;
+    this.shelved='';this.focus=key;this.pinHeading='';this.hidden=false;this.muted='';
+    return true;
   }
   toggleGuide(g){
     const kind=this.guideKind(g);
     if(this.focus||this.guide(g)){
-      this.focus='';this.muted=kind;this.hidden=true;return false;
+      this.shelved=this.focus||this.shelved;this.focus='';this.pinHeading='';this.muted=kind;this.hidden=true;return false;
     }
     this.muted='';this.hidden=false;
+    if(this.shelved&&this.pin(this.shelved))return true;
     if(this.guide(g))return true;
     return this.toggle(g);
   }
@@ -257,16 +296,17 @@ export class Passage{
   rumour(g){
     const bell=g.run.level>=10&&this.stage<3;
     if(g.run.level<5||[...this.known.values()].some(s=>s.kind===(bell?'bell':'maple')))return '';
-    const s=bell?this.gate:nearbyShrines(g.land,g.p.x,g.p.y)[0];
+    const s=this.signs[bell?'bell':'maple'];
     const dir=this.bearing(g.p,s);
     return bell?'水面传来钟声，听着像在'+dir+'边。':'一片红枫从'+dir+'边飘来，叶上有一道旧印。';
   }
-  canEnter(g){return this.open&&g.run.level>=10&&!this.done&&this.stage<3&&distance(g.p,this.gate)<=150}
+  atGate(g){return distance(g.p,this.gate)<=150}
+  canEnter(g){return this.open&&g.run.level>=10&&this.stage<3&&this.atGate(g)}
   toggle(g){
-    if(this.focus){this.focus='';return false}
+    if(this.focus){this.pin('');return false}
     const targets=Array.from(this.known.values()).sort((a,b)=>distance(a,g.p)-distance(b,g.p));
     const selected=g.run.level>=10&&this.stage<3?targets.find(s=>s.kind==='bell')||targets[0]:targets[0];
-    if(selected)this.focus=landmarkKey(selected);
+    if(selected)this.pin(landmarkKey(selected));
     return !!selected;
   }
 }

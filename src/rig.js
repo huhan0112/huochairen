@@ -179,7 +179,7 @@ function controls(p) {
 }
 // The planted portion of each stride moves at minus the measured body speed.
 // During recovery, lift the heel early and arc it under the hip into toe-off.
-function foot(p,c,sign) {
+function foot(p,c,sign,visibleStep=false) {
   const t=frac(p.phase+(sign<0?.5:0)), r=p.run;
   const brace=p.action?.kind==='attack'&&p.weapon.art==='flow'&&abs(c.side)>.57;
   const contact=brace?.38:.32,step=144*contact;
@@ -203,9 +203,12 @@ function foot(p,c,sign) {
   const ac=p.action;
   if(ac?.kind==='attack'&&r<.92){
     const u=ac.t/ac.dur,standing=1-ease(r,.03,.92);
-    const push=ease(u,.04,.39)*ease(u,.64,ac.cut.chain);
+    // Existing support targets also set the hip ceiling, hence the height
+    // of both blade sweeps. Keep those targets for contact. For visible
+    // ankles, take the step during the stroke and taper it off at recovery.
+    const push=ease(u,.04,.39)*(visibleStep?ease(u,ac.cut.chain,.64):ease(u,.64,ac.cut.chain));
     const lead=sign===1;
-    const turn=ac.cut.turn,weight=standing*ease(u,0,.12)*ease(u,.8,1);
+    const turn=ac.cut.turn,weight=standing*ease(u,0,.12)*(visibleStep?ease(u,1,.8):ease(u,.8,1));
     let lift=turn?sin(PI*clamp((u-(lead?.12:.43))/.39)):
       sin(PI*clamp((u-(lead?.045:.52))/(lead?.32:.31)));
     if(ac.cut.slot&&turn){
@@ -213,7 +216,7 @@ function foot(p,c,sign) {
       // One sole brakes while its partner swings round. The cycle repeats
       // on every revolution, including the second arc of the paired cut.
       const angle=2*(a-ac.dir),pivot=.47*sign*sin(angle);
-      const toe=clamp(.52+.57*sign*cos(angle));
+      const toe=visibleStep?clamp(sign*cos(angle)*1.16):clamp(.52+.57*sign*cos(angle));
       const grounded=local(a+pivot,offsetF*.76,sign*widen*.82,3.2);
       pos=blend(pos,grounded,weight);
       lift=toe*toe*(3-2*toe);
@@ -227,9 +230,17 @@ function foot(p,c,sign) {
       else if(ac.cut.breach)lift=lead?1.84*arc(.13,.484):1.17*arc(.351,.746);
       else if(ac.cut.shock)lift=lead?1.48*arc(.233,.548):.51*arc(.386,.578);
     }
+    if(visibleStep){
+      // A planted back foot supports the slam. The paired thrust changes
+      // support in the unarmed hand-off between the two blade passes.
+      const arc=(a,b)=>sin(PI*clamp((u-a)/(b-a)));
+      if(ac.cut.shock)lift=lead?1.48*arc(.21,.54):.65*arc(.72,.92);
+      else if(ac.cut.breach)lift=lead?1.84*arc(.12,.45):1.17*arc(.46,.76);
+      else if(ac.cut.twin&&!turn)lift=lead?1.47*arc(.048,.34)+.88*arc(.695,.88):1.98*arc(.353,.682);
+    }
     const heavy=p.weapon.art==='weight'&&ac.cut.drop;
     const reach=lead?6+clamp(ac.cut.advance/9,0,7)+5.4*c.open:-(2+clamp(ac.travel||0,0,heavy?16:10));
-    if(heavy&&!lead)pos[2]+=standing*ease(u,.26,.45)*ease(u,.7,.54)*4.8;
+    if(heavy&&!lead&&!visibleStep)pos[2]+=standing*ease(u,.26,.45)*ease(u,.7,.54)*4.8;
     pos[2]+=weight*lift*(turn?13:lead?6:5);
     let bias=turn?0:standing*push*reach;
     if(ac.cut.slot&&ac.cut.twin&&!turn){
@@ -239,6 +250,7 @@ function foot(p,c,sign) {
     if(ac.cut.shock)bias*=.55;
     pos[0]+=cos(a)*bias;pos[1]+=sin(a)*bias;
   }
+  if(visibleStep)return pos; // read-only, never update a running foot lock twice
   if(c.dash>0)return blend(pos,local(a,sign===1?23:-38,sign*8,sign===1?12:7),c.dash);
   if(c.crouch>0)return blend(pos,local(a,-8+sign*4,sign*10,13+sign*4),c.crouch);
   // Hold the support ankle in world space while the root and chest rotate.
@@ -383,13 +395,19 @@ export function poseAt(p) {
     }
   }
   p.feet=feet;
-  const pose=solve(p,c,feet),acting=actingControls(p,c);
+  let ankles=feet;
+  if(p.action?.cut?.slot&&p.run<.58){
+    const u=p.action.t/p.action.dur;
+    const mixStep=ease(p.run,.58,.14)*ease(u,0,.12)*ease(u,1,.84);
+    if(mixStep>0)ankles=feet.map((v,i)=>blend(v,foot(p,c,i?1:-1,true),mixStep));
+  }
+  const pose=solve(p,c,feet,ankles),acting=actingControls(p,c);
   // Keep a single set of world-space foot locks. A cosmetic lean or wrist
   // turn must never change either the next combo or a live blade sample.
-  if(acting)pose.display=solve(p,acting,feet);
+  if(acting)pose.display=solve(p,acting,feet,ankles);
   return pose;
 }
-function solve(p,c,feet){
+function solve(p,c,feet,ankles){
   const hip=v3(c.shiftX,c.shiftY,49-c.drop);
   for(let i=0;i<2;i++){
     const base=add(hip,local(c.hip,0,i===0?-4:4)),goal=feet[i];
@@ -401,7 +419,7 @@ function solve(p,c,feet){
   const neck=add(hip,v3(c.leanX,c.leanY,Math.sqrt(Math.max(9,spine*spine-leanLen*leanLen))));
   const nod=c.nod||0;
   const head=add(neck,local(c.face,3+10*c.crouch+4*nod,0,16-14*c.crouch-3.8*nod));
-  const pose={hip,neck,head,c,L:leg(p,c,hip,-1,feet[0]),R:leg(p,c,hip,1,feet[1]),
+  const pose={hip,neck,head,c,L:leg(p,c,hip,-1,ankles[0]),R:leg(p,c,hip,1,ankles[1]),
     left:arm(c,neck,-1,p.weapon.twoHanded),right:arm(c,neck,1,p.weapon.twoHanded)};
   const pair=p.weapon.dual?pairPose(p,pose):null;
   if(c.crouch>0)roll(pose,c.face,c.roll,c.crouch);

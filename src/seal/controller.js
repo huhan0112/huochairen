@@ -1,4 +1,4 @@
-import {skillKey,skillHelp,clearCombatInput} from '../skills.js';
+import {skillKey,collectSkill,skillHelp,clearCombatInput} from '../skills.js';
 import {SWORDS} from '../weapons.js';
 import {warnAt,contains} from '../threats.js';
 import {CATALOGUE} from '../catalogue.js';
@@ -334,7 +334,7 @@ function bind(){
       if(e.repeat)return;
       if(k==='Escape'||k==='KeyP'||k==='Tab')pause();
       else if(k==='KeyM')toggleSound();
-      else if(skillKey(k))skill=skillKey(k);
+      else if(skillKey(k))skill=collectSkill(skill,skillKey(k));
       else if(k==='KeyJ')click=true;
       else if(k==='ShiftLeft'||k==='ShiftRight')evade='dash';
       else if(/^Digit[1234]$/.test(k))sword=+k[5]-1;

@@ -85,7 +85,7 @@ export function gallery(book,onPlay,sound,onPreview){
   }
   function backup(i){
     const a=document.createElement('a');
-    a.download='画中行-'+NAMES[i]+'-'+new Date().toISOString().slice(0,10)+'.json';
+    a.download=(book.preview?'画中行-预览-':'画中行-')+NAMES[i]+'-'+new Date().toISOString().slice(0,10)+'.json';
     a.href=URL.createObjectURL(new Blob([files[i].raw],{type:'application/json'}));
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
   }
@@ -105,7 +105,7 @@ export function gallery(book,onPlay,sound,onPreview){
   function show(next='pick'){
     mode=next;root.hidden=false;button.style.visibility='visible';
     const manage=mode==='manage';ferry.hidden=visit.hidden=showcase.hidden=manage;
-    heading.textContent=manage?'管理档案':'选择画卷';
+    heading.textContent=book.preview?(manage?'管理预览档案':'预览画卷 · 独立存档'):(manage?'管理档案':'选择画卷');
     slots.innerHTML='';
     button.innerHTML=manage?'返回画卷':pen+'管理档案';
     hint.innerHTML=manage?'仅可导入空位　·　删除前建议导出备份':shortcuts;
