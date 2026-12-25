@@ -66,12 +66,21 @@ function run(i,sword,policy=1){
 }
 
 const results=[];
-for(const policy of [1,0]){
+const samples=Math.min(50,Math.max(1,Math.floor(Number(process.argv[2])||1)));
+for(let sample=0;sample<samples;sample++)for(const policy of [1,0]){
   for(const i of (policy?[0,1,2,3,4,5]:[2,5])){
     for(const w of (policy?[0,1,2]:[0])){
-      Math.random=alea('duo-'+i+'-'+w);
-      results.push(run(i,w,policy));
+      Math.random=alea('duo-'+i+'-'+w+(sample?'-'+sample:''));
+      results.push({sample,...run(i,w,policy)});
     }
   }
 }
-console.table(results);
+if(samples===1)console.table(results);
+else{
+  const groups=Object.groupBy(results,r=>[r.room,r.sword,r.policy].join(' / '));
+  console.table(Object.entries(groups).map(([name,rows])=>{
+    const wins=rows.filter(r=>r.status==='won');
+    return {name,wins:wins.length,samples,unfinished:rows.filter(r=>r.status==='fighting').length,
+      meanSeconds:wins.length?+(wins.reduce((sum,r)=>sum+r.seconds,0)/wins.length).toFixed(2):null};
+  }));
+}

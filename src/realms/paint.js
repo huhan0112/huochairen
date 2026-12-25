@@ -2,7 +2,7 @@ import {drawHero,heroShadow} from '../swordsman.js';
 import {slash,groundFx,frontFx} from '../draw-fx.js';
 import {skillFloor} from '../skill-ink.js';
 import {floaters} from '../ink-impact.js';
-import {DEPTH,clamp} from '../math.js';
+import {DEPTH,HEIGHT,clamp} from '../math.js';
 import {actor,line,disc,poly} from './actors.js';
 import {anvils,rocks,springs,point} from './duo.js';
 const {PI,cos,sin,abs}=Math;
@@ -85,12 +85,12 @@ function tell(c,e,m,t,spent){
   if(spent)c.globalAlpha=clamp(1-(t-m.at)/.28);
   if(!lock&&!spent)c.setLineDash([7,6]);
   if(m.kind==='sweep'||m.kind==='hammer'||m.kind==='lob'){
-    const r=m.r||m.len,q=m.kind==='sweep'?e:m.q;
+    const r=m.r||m.len,q=m.kind==='sweep'?(m.origin||e):m.q;
     disc(c,q.x,q.y,r,col+'2d');arc(c,q,r,col,2.3);
     c.setLineDash([]);arc(c,q,r-4,spent?'#ffffe1':col,4,spent?1:u);
     arc(c,q,spent?r-7:r*.94*u,spent?gold:'#fff6cf',2);
   }else{
-    const q=m.start||e;
+    const q=m.start||m.origin||e;
     c.translate(q.x,q.y);c.rotate(m.a);
     c.beginPath();c.roundRect(-m.r,-m.r,m.len+2*m.r,m.r*2,m.r);
     c.strokeStyle=col;c.fillStyle=col+'2b';c.lineWidth=1.7;c.fill();c.stroke();
@@ -131,7 +131,9 @@ export function paint(c,g){
   frontFx(c,g);floaters(c,g,{u:1},{font:'KaiTi',outline:.155,scaleCap:1});
   for(const e of active)if(!e.dead){
     const m=e.plan;
-    let y=e.y*DEPTH-(e.boss?129:101);
+    const head=e.rig.pose.head;
+    const crown=head[1]*DEPTH-head[2]*HEIGHT-39*e.rig.s;
+    let y=Math.min(e.y*DEPTH-(e.boss?129:101),crown);
     if(y<(-f.y+106)/f.h)y=e.y*DEPTH+27;
     if(m){
       const left=m.hit-t,hot=t>=m.lock;

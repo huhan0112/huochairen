@@ -5,6 +5,8 @@ import {DEPTH,STEP,clamp} from '../math.js';
 import {SWORDS} from '../weapons.js';
 import {skillFor} from '../skills.js';
 import {AudioBus} from '../sound.js';
+import {openManual} from './manual.js';
+let manualView;
 const $=id=>document.getElementById(id),view=$('view'),panel=$('panel');
 const audio=new AudioBus(),storage='inkbound.duo.design.v1';
 const num=['壹','贰','叁'],types=['直剑','重剑','双刀'];
@@ -26,13 +28,13 @@ const art=key=>artbook[book().id+key];
 const resetKeys=()=>{keys.clear();held=false;edge={};bank=0};
 const booklet=()=>progress().advanced?book().gift+' · 已悟':nextRoom(progress())===3?'材料齐备':'凭证 '+nextRoom(progress())+' / 3';
 function home(){
-  resetKeys();audio.pause(false);g=null;state='home';panel.innerHTML='';
+  resetKeys();manualView=null;audio.pause(false);g=null;state='home';panel.innerHTML='';
   document.querySelector('main').className=book().id;
   const b=book(),save=progress(),n=nextRoom(save);
   view.innerHTML=`<section class="home"><img class="scene" alt="${b.title}${b.boss}对阵红巾侠客" src="${art('armored')}"></section>
    <div class="header"><div class="brand">画中行<span class="seal">破境</span></div>
    <nav>${books.map((v,j)=>btn('book'+j,'<i>'+v.level+' 级</i>'+v.name,j===i?'active':'')).join('')}</nav>
-   <div class="tools">${btn('sound',audio.muted?'音效关':'音效开')}${btn('motion',minimal?'弱动效':'全动效')}${btn('help','试炼说明')}</div></div>
+   <div class="tools">${btn('manual','演武谱')}${btn('sound',audio.muted?'音效关':'音效开')}${btn('motion',minimal?'弱动效':'全动效')}${btn('help','试炼说明')}</div></div>
    <section class="heading"><div class="over">第 ${i?'二':'一'} 卷　·　${b.realm}境</div><h1>${b.name}</h1><p>${b.theme}</p></section>
    ${btn('preview','▷　首领登场　·　'+b.boss,'watch')}
    <section class="tray">
@@ -174,6 +176,7 @@ function act(k){
   if(k.startsWith('book')){i=+k.at(-1);home()}
   if(k.startsWith('info')){const n=+k.at(-1);showRoom(n,n!==nextRoom(progress()))}
   if(k==='preview')movie(true);
+  if(k==='manual'){state='manual';resetKeys();manualView=openManual(view,i,minimal,home)}
   if(k==='sound'){audio.mute();home()}
   if(k==='motion'){minimal=!minimal;home()}
   if(k==='help')manual();
@@ -206,6 +209,10 @@ addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.code;
   if(k==='Space'||k==='Escape')e.preventDefault();
+  if(state==='manual'&&['Escape','Space','ArrowRight','ArrowLeft','KeyB'].includes(k)){
+    if(e.target.tagName==='SELECT'&&k.startsWith('Arrow'))return;
+    e.preventDefault();if(!e.repeat||k.startsWith('Arrow'))manualView.key(k);return;
+  }
   if(e.repeat)return;
   if(state==='movie'&&['Space','Enter','Escape'].includes(k)){e.preventDefault();skip();return}
   if(k==='Escape'){
@@ -240,7 +247,8 @@ function loop(now){
   const dt=Math.min(.1,(now-last)*.001);last=now;
   if(!document.hidden){
     elapsed+=dt;
-    if(state==='movie')cinematic(dt);
+    if(state==='manual')manualView.tick(dt);
+    else if(state==='movie')cinematic(dt);
     else if(state==='fight'){
       bank+=dt;
       while(bank>=STEP&&g.status==='fighting'){g.step(readInput());bank-=STEP}
@@ -250,4 +258,5 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 home();
+if(location.hash==='#moves'){state='manual';manualView=openManual(view,i,minimal,home)}
 requestAnimationFrame(loop);

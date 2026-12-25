@@ -4,6 +4,9 @@ import {Journey} from '../growth.js';
 import {STEP,dist,toward,clamp} from '../math.js';
 import {spawn} from '../spirits.js';
 import {books} from './scrolls.js';
+import {mountFighter,animateFighter} from './enemy-rig.js';
+import {clipFor} from './motion-library.js';
+import {footwork,travelStep} from './footwork.js';
 const {cos,sin,PI,max,min,hypot,abs}=Math;
 export const point=(p,a,d)=>({x:p.x+cos(a)*d,y:p.y+sin(a)*d});
 const origin={x:0,y:0};
@@ -23,7 +26,7 @@ export const rocks=[{x:-261,y:-68},{x:261,y:68}];
 export const springs=[{x:-239,y:0},{x:239,y:0}];
 export const anvils=[{x:-92,y:-68},{x:92,y:68}];
 export const onWater=(p,i,r=0)=>abs(p.y)<29+r&&p.x*(i?1:-1)>=-r&&abs(p.x)<=270+r;
-const names={bow:'逐风弓手',guard:'横关校尉',saber:'掠影刀客',pike:'追枪客',wind:'燕回',coal:'投炭手',hook:'锁炉使',shield:'镇砧卫',forge:'铸阙'};
+export const names={bow:'逐风弓手',guard:'横关校尉',saber:'掠影刀客',pike:'追枪客',wind:'燕回',coal:'投炭手',hook:'锁炉使',shield:'镇砧卫',forge:'铸阙'};
 const waves=[
   [['guard',0,-34,63,1],['bow',-200,-148,31,1.4],['bow',200,-148,31,2.5]],
   [['saber',-136,-68,72,.8],['pike',133,-157,87,1.45]],
@@ -49,7 +52,8 @@ export class Duo extends SealTrial{
     for(const [role,x,y,hp,next] of waves[book*3+room]){
       const boss=room===2,e=spawn(this,x,y,boss?2:0,true);
       Object.assign(e,{role,name:names[role],boss,hp,maxHp:hp,next,r:boss?31:21,
-        resolve:.93,seq:0,turn:0,off:0,open:0,plan:null,queue:[],wait:0,pace:0});
+        resolve:.93,seq:0,turn:0,open:0,plan:null,queue:[]});
+      mountFighter(e);
       if(boss){
         // Clamp the native hit before Game dispatches a death, so a critical
         // can never bypass the objective or create a second kill receipt.
@@ -67,7 +71,7 @@ export class Duo extends SealTrial{
   note(s,t=1.3){this.focusText=s;this.until=this.time+t}
   glint(p,r,col='#fee59f'){this.fx.ring(p.x,p.y,3,r,col,.32)}
   fallen(e){
-    e.plan=null;e.queue=[];
+    e.plan=null;e.queue=[];e.casting=null;
     const live=this.foes.filter(v=>!v.dead);
     if(!live.length){this.closing=this.time;return}
     if(live.length===1&&this.room===1&&!this.book){
@@ -79,7 +83,9 @@ export class Duo extends SealTrial{
     }
   }
   interrupt(e,sec,text){
-    e.open=this.time+sec;e.next=e.open;e.queue=[];e.plan=null;
+    e.open=this.time+sec;e.next=e.open;e.queue=[];e.plan=null;e.casting=null;e.stroke=null;
+    e.rig.stagger={at:this.time,pose:e.rig.controls.slice()};
+    if(e.steps)e.steps.x=e.steps.y=0;
     this.glint(e,e.r+31,'#a5ffef');if(text)this.note(text);
   }
   breakFlag(e){
@@ -102,11 +108,11 @@ export class Duo extends SealTrial{
     }
     if((e.role==='shield'||e.role==='guard')&&e.open<t&&!behind){
       if(this.p.weapon.twoHanded||ac.counter)this.interrupt(e,1.4,'破架');
-      else {this.sound('clink');this.glint(e,26);this.note('正面架挡 · 绕背或换重剑',.85);return}
+      else {e.rig.block=this.time;this.sound('clink');this.glint(e,26);this.note('正面架挡 · 绕背或换重剑',.85);return}
     }
     if(e.role==='wind'&&this.flag){
       if(behind){this.breakFlag(e);this.interrupt(e,1.2)}
-      else {this.glint(e,35);this.sound('clink');return}
+      else {e.rig.block=this.time;this.glint(e,35);this.sound('clink');return}
     }
     if(e.role==='forge'&&this.armored&&e.core>t&&!e.scored){
       e.scored=true;this.cracks+=e.cold?2:1;this.armored=this.cracks<2;
@@ -154,8 +160,10 @@ export class Duo extends SealTrial{
   // Telegraph, tracking duration, lock duration, shape, damage, recovery.
   plan(e,kind,name,track,lock,len,r,damage,recover,extra={}){
     const at=this.time;
+    e.kx=e.ky=0;
+    if(e.steps)e.steps.observe=0;
     const m=e.plan={kind,name,at,lock:at+track,hit:at+track+lock,len,r,damage,recover,...extra};
-    this.aimPlan(e,m);e.strike=null;
+    m.clip=clipFor(e,m);this.aimPlan(e,m);e.strike=null;e.casting=null;
     if(e.boss)this.sound('cloth',kind==='hammer'?.68:1.1);
   }
   aimPlan(e,m){
@@ -177,31 +185,50 @@ export class Duo extends SealTrial{
     const d=dist(e,this.p),plan=(...args)=>this.plan(e,...args);
     if(e.queue.length){e.queue.shift()();return}
     const turn=e.seq++;
-    const stab=(name='截路刺',len=164,wait=.38,end=.83)=>plan('line',name,.18,wait,len,25,1.44,end,{parry:true});
+    const stab=(name='截路刺',len=164,wait=.38,end=.83,clip='pierce')=>
+      plan('line',name,clip==='vault'?.34:.18,wait,len,25,1.44,end,{parry:true,clip});
     const cut=()=>plan('sweep','近身割',.18,.36,106,0,1.4,1.02,{parry:true});
-    const dash=(name,len,r,damage,recover,lead=0)=>plan('rush',name,.29,.45,len,r,damage,recover,{lead});
+    const dash=(name,len,r,damage,recover,lead=0,clip)=>plan('rush',name,.29,.45,len,r,damage,recover,{lead,clip});
     switch(e.role){
-      case 'bow':plan('line','逐风箭',.55,.35,720,12,1.12,1.77,{parry:true});break;
+      case 'bow':{
+        const retreat=d<171||turn%3===2;
+        plan('line',retreat?'退步射':'逐风箭',.55,.35,720,12,1.12,1.77,{parry:true,clip:retreat?'slipShot':'draw'});
+        break;
+      }
       case 'guard':
-        stab('横关刺',184,.43,e.enrage?.21:1.4);
-        if(e.enrage)e.queue.push(()=>stab('再刺'));break;
+        if(d<106&&turn%2)plan('sweep','踏盾击',.18,.42,91,0,1.32,e.enrage?.21:1.27,{clip:'bash',parry:true});
+        else stab('横关刺',184,.43,e.enrage?.21:1.4);
+        if(e.enrage)e.queue.push(()=>stab('挑喉刺',165,.43,.92,'lift'));break;
       case 'saber':
-        if(e.inherit&&turn%2)dash('追刺',357,28,1.67,1.1,.21);
-        else if(d>117)dash('掠影',271,23,1.28,.87);
-        else cut();break;
+        if(e.inherit&&turn%2)dash('追刺',357,28,1.67,1.1,.21,'drive');
+        else if(d>117&&turn%3!==1)dash('掠影',271,23,1.28,.87);
+        else if(d>120)plan('sweep','飞身劈',.33,.53,98,0,1.6,1.04,{parry:true,clip:'fleche'});
+        else if(turn%2)plan('sweep','反手撩割',.22,.41,109,0,1.42,.97,{parry:true,clip:'reverse'});
+        else plan('sweep','近身割',.21,.38,106,0,1.4,.89,{parry:true,clip:'slice'});
+        break;
       case 'pike':
         if(e.inherit&&turn%2)cut();
+        else if(d<181&&turn%2)stab('沉肩挑枪',184,.45,1.19,'lift');
         else dash('追身枪',415,29,1.62,1.34,.23);break;
-      case 'coal':plan('lob','掷炭',.44,.48,0,67,1,2.16,{lead:e.id%3===0?-.32:.04});break;
-      case 'hook':plan('line','锁炉钩',.39,.47,493,17,1.15,1.65);break;
-      case 'shield':dash('赤盾冲',393,36,1.85,1.6);break;
+      case 'coal':{
+        const low=(turn+e.id)%2===0;
+        plan('lob',low?'低抛封路':'掷炭',.44,.48,0,67,1,2.16,
+          {lead:e.id%3===0?-.32:low?.19:.04,clip:low?'underarm':'toss'});break;
+      }
+      case 'hook':
+        if(d<128&&turn%2)plan('sweep','旋链扫',.22,.48,119,0,1.29,1.39,{parry:true,clip:'wheel'});
+        else plan('line','锁炉钩',.39,.47,493,17,1.15,1.65);break;
+      case 'shield':
+        if(d<114&&turn%2)plan('sweep','贴盾撩锤',.19,.49,112,0,1.5,1.45,{clip:'upper',parry:true});
+        else dash('赤盾冲',393,36,1.85,1.6);break;
       case 'wind':{
         const ride=()=>dash('贯崖冲',630,40,1.97,.1);
         if(this.phase===0){
-          stab('问路枪',202,.39,.14);
-          e.queue.push(()=>stab('迟来刺',238,.57,.24),()=>dash('贯崖冲',630,40,1.97,1.1));
+          if(turn%2)stab('错步压枪',180,.48,.21,'vault');
+          else stab('问路枪',202,.39,.14);
+          e.queue.push(()=>stab('迟来刺',238,.57,.24,'lift'),()=>dash('贯崖冲',630,40,1.97,1.1));
         }else{
-          if(this.phase===2){this.gale(e);e.next=this.time+1.62;e.queue.push(ride)}
+          if(this.phase===2){this.gale(e);e.casting={clip:'gust',at:this.time,hit:this.time+.62};e.next=this.time+1.62;e.queue.push(ride)}
           else ride();
           const sweep=(e.turn++%2)===0;
           e.queue.push(()=>plan(sweep?'sweep':'line',sweep?'绷旗 · 回扫':'垂旗 · 返刺',0,sweep?.48:.86,sweep?156:309,sweep?0:28,1.89,1.18,{parry:true,finisher:true,sweep}));
@@ -213,7 +240,8 @@ export class Duo extends SealTrial{
           slam(1,.36,0);
           e.queue.push(()=>slam(2,.25,0),()=>slam(3,.77,1.2));
         }else{
-          plan('sweep','横柄',.24,.43,151,0,1.57,.22,{parry:true});
+          if(turn%2)plan('sweep','踏步撩锤',.3,.48,139,0,1.65,.27,{parry:true,clip:'upper'});
+          else plan('sweep','横柄',.24,.43,151,0,1.57,.22,{parry:true});
           e.queue.push(()=>slam(0,.46,1.29));
         }break;
       }
@@ -221,7 +249,7 @@ export class Duo extends SealTrial{
   }
   release(e,m){
     const p=this.p,t=this.time;
-    e.plan=null;e.next=t+m.recover;e.strike={...m,at:t};
+    e.plan=null;e.next=t+m.recover;e.strike={...m,origin:{x:e.x,y:e.y},at:t};e.stroke=e.strike;
     this.sound(m.kind==='hammer'?'stone':'cloth',e.boss?.78:1.09);
     if(m.kind==='rush'){
       e.plan=m;m.distance=0;m.start={x:e.x,y:e.y};m.spent=false;return;
@@ -273,7 +301,7 @@ export class Duo extends SealTrial{
       if(other){this.interrupt(other,1.34);this.interrupt(e,1.34,'双锋相撞');return}
     }
     if(!m.spent&&dist(e,this.p)<=m.r+12){m.spent=true;this.harm(e,m.name,m.damage)}
-    if(end){e.plan=null;e.next=this.time+m.recover}
+    if(end){e.plan=null;e.next=this.time+m.recover;e.stroke={clip:m.clip,at:this.time}}
   }
   gale(e){
     const side=e.turn%2?1:-1;
@@ -337,14 +365,25 @@ export class Duo extends SealTrial{
   }
   enemy(e){
     const t=this.time,p=this.p,m=e.plan;
-    e.pace*=.88;
+    if(e.casting&&t>=e.casting.hit){e.stroke={clip:'gust',at:t};e.casting=null}
     if(e.dead)return;
     if(m){
+      e.kx=e.ky=0; // Never bank an old hit impulse through a committed attack.
       if(m.distance!=null){this.charge(e,m);return}
-      if(t<m.lock)this.aimPlan(e,m);
-      if(m.kind==='hammer'&&t>=m.lock){
-        const left=max(STEP,m.hit-t);
-        e.x+=(m.to.x-e.x)*STEP/left;e.y+=(m.to.y-e.y)*STEP/left;
+      if(t<m.lock){footwork(this,e,'track');this.aimPlan(e,m)}
+      else travelStep(this,e,m);
+      if(!m.launch&&m.base&&(m.kind==='lob'||m.kind==='line'&&['bow','hook'].includes(e.role))){
+        const lob=m.kind==='lob',hook=e.role==='hook';
+        const span=lob?.205:hook?.19:.126;
+        if(m.hit-t<=span){
+          let d=min(m.len,dist(e,m.q));
+          if(hook||e.role==='bow'){
+            const objects=hook?anvils:this.foes.filter(v=>v.role==='guard'&&!v.dead);
+            for(const q of objects)if(inLine(q,e,m.a,d,m.r+(hook?28:q.r)))d=min(d,dist(q,e));
+          }
+          const goal=lob?m.q:point(e,m.a,d);
+          m.launch={start:t,from:e.rig.pose.grip.slice(),to:[goal.x,goal.y,lob?0:24],peak:lob?(m.clip==='toss'?49:22):0};
+        }
       }
       if(t+1e-6>=m.hit){
         this.release(e,m);
@@ -353,13 +392,16 @@ export class Duo extends SealTrial{
       return;
     }
     e.x+=e.kx*STEP;e.y+=e.ky*STEP;e.kx*=.88;e.ky*=.88;rim(e,e.r);
-    if(e.open>t||e.next>t)return;
+    if(e.open>t)return;
+    if(e.next>t){
+      if(!e.queue.length||e.casting)footwork(this,e,e.casting?'cast':'recover');
+      return;
+    }
     if(e.queue.length){this.begin(e);return}
     const d=dist(e,p);e.a=toward(e,p);
     const range={guard:153,wind:177,forge:138,hook:410}[e.role]||Infinity;
     if(d>range&&t-e.next<(e.boss?1.04:1.58)){
-      Object.assign(e,point(e,e.a,STEP*(e.boss?189:153)));e.pace=1;e.anim+=STEP*13;
-      rim(e,e.r);return;
+      footwork(this,e,'close');return;
     }
     this.begin(e);
   }
@@ -375,6 +417,7 @@ export class Duo extends SealTrial{
     }
     for(const e of this.foes){
       this.enemy(e);
+      if(!e.dead)animateFighter(e,this.time);
       if(p.down)break;
       if(!e.dead&&e.plan?.distance==null&&(e.boss||this.tailwind<=this.time)&&p.action?.kind!=='dash'){
         const d=dist(e,p);
