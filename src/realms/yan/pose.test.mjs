@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {STEP,offset,sub,keyframe} from '../../math.js';
+import {STEP,offset,sub,keyframe,wrap} from '../../math.js';
 import {UPPER,FORE} from '../../release.js';
 import {bake,LENGTH,frames} from './pose.js';
-import {body,chapters,contacts,duration,lead,rear} from './score.js';
+import {body,weapon,chapters,contacts,duration,lead,rear,leadRoll,rearRoll} from './score.js';
 
 const take=bake();
 const dist=(a,b)=>Math.hypot(...sub(a,b));
@@ -11,13 +11,17 @@ const close=(actual,expected,error=1e-7)=>assert.ok(Math.abs(actual-expected)<er
 const at=t=>take[Math.round(t/STEP)];
 test('one continuous take has ordered beats and well formed foot tracks',()=>{
   assert.equal(take.length,frames);assert.equal(frames,Math.round(duration/STEP));
-  for(const list of [body,chapters,lead,rear]){
+  for(const list of [body,weapon,chapters,leadRoll,rearRoll]){
     assert.equal(list[0][0],0);
     for(let i=1;i<list.length;i++)assert.ok(list[i][0]>list[i-1][0]);
   }
-  for(const feet of [lead,rear]){
-    for(let i=1;i<feet.length;i++){
-      assert.ok(feet[i][0]>=feet[i-1][1]&&feet[i][1]>feet[i][0]);
+  for(const foot of [lead,rear]){
+    let last=0;
+    for(const path of foot){
+      assert.ok(path[0][0]>last&&path.at(-1)[0]<duration);
+      assert.equal(path[0][3],0);assert.equal(path.at(-1)[3],0);
+      for(let i=1;i<path.length;i++)assert.ok(path[i][0]>path[i-1][0]);
+      last=path.at(-1)[0];
     }
   }
 });
@@ -49,11 +53,12 @@ test('toe pivots stay planted with no skating or unintended flight',()=>{
 });
 test('high thrust, deflection, turning sweep and low pursuit have distinct endpoints',()=>{
   const [stab,block,sweep,low]=contacts.map(at);
-  assert.ok(stab.tip[0]>180&&low.tip[0]>180&&stab.tip[2]-low.tip[2]>20);
-  assert.ok(block.tip[2]>stab.tip[2]+20);
-  assert.ok(at(4.63).tip[0]<-185&&sweep.tip[0]>125);
-  assert.ok(at(5.03).tip[1]>110&&at(5.27).tip[1]<-120);
-  assert.ok(at(1.7).gap>stab.gap+15&&at(6.2).gap>low.gap+15);
+  // Compare reach relative to the moving pelvis, not a fixed world x.
+  assert.ok(stab.tip[0]-stab.hip[0]>200&&low.tip[0]-low.hip[0]>200);
+  assert.ok(stab.tip[2]-low.tip[2]>20&&block.tip[2]>stab.tip[2]+20);
+  assert.ok(at(1.966).tip[0]<-170&&sweep.tip[0]>145);
+  assert.ok(at(contacts[2]-.09).tip[1]>110&&at(contacts[2]+.145).tip[1]<-120);
+  assert.ok(at(.46).gap>stab.gap+15&&at(2.775).gap>low.gap+15);
 });
 test('no elbow or knee flips, and the full pose closes cleanly at the loop',()=>{
   const limits={hip:2,neck:3,head:3.5,L:4.2,R:4.2,left:3.3,right:4.7};
@@ -77,4 +82,35 @@ test('flag, plume and tassel stay attached, with deterministic follow-through',(
       assert.deepEqual(q[key].at(-1),again[i][key].at(-1));
     }
   }
+});
+
+test('five purposeful landings, a single pivot and no resetting between blows',()=>{
+  assert.ok(duration<=4.5&&contacts[0]<.75&&contacts.at(-1)<3);
+  const changes=[];
+  for(const [i,q] of take.entries()){
+    const prev=take.at(i-1);
+    for(const [leg,key] of ['L','R'].entries()){
+      if(q.feet[leg].planted&&!prev.feet[leg].planted)changes.push(key);
+    }
+    if(q.t>=contacts[1]&&q.t<=contacts[2])assert.ok(q.feet[1].planted);
+    if(q.t>=contacts[2]&&q.t<=contacts[3])assert.ok(q.feet.every(f=>f.planted));
+  }
+  assert.deepEqual(changes,['L','R','L','L','R']);
+  // Catch in-place stutters even when the foot lifts and lands correctly.
+  for(const path of [...lead,...rear]){
+    const travel=path.slice(1).reduce((s,p,i)=>s+Math.hypot(p[1]-path[i][1],p[2]-path[i][2]),0);
+    assert.ok(travel>25);
+  }
+});
+test('the spear keeps travelling from the parry through the sweep',()=>{
+  const yaw=q=>Math.atan2(q.axis[1],q.axis[0]);
+  const spin=take.filter(q=>q.t>=contacts[1]&&q.t<=contacts[2]+.1);
+  let turn=0;
+  for(let i=1;i<spin.length;i++){
+    const delta=wrap(yaw(spin[i])-yaw(spin[i-1]));
+    assert.ok(delta<0,'stall or reversal at '+spin[i].t);
+    turn+=delta;
+  }
+  assert.ok(turn< -Math.PI*2);
+  assert.ok(at(contacts[3]).hip[0]-at(2.76).hip[0]>11);
 });

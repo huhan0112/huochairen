@@ -10,10 +10,11 @@ export function recordHero(){
   game.p.a=0;
   for(let j=-150;j<frames;j++){
     const t=j*STEP;
-    const mx=(t>=.8&&t<1.16)||(t>3.7&&t<3.94)?1:
-      (t>=2.5&&t<2.84)||(t>=5.55&&t<5.99)||(t>=6.86&&t<7.8)?-1:0;
-    const skill=j===198||j===728?'q':j===554?'e':null;
-    game.tick(STEP,{...NEUTRAL,aim:0,mx,click:j===349||j===417,skill});
+    // Match impact beats by scheduling inputs, leaving the hero's own
+    // attack speed, hit frames and return-to-idle behaviour untouched.
+    const mx=t>=3.12&&t<3.766?-1:0;
+    const skill=j===47?'q':j===222?'e':null;
+    game.tick(STEP,{...NEUTRAL,aim:0,mx,click:j===119||j===320,skill});
     if(j<0)continue;
     const p=game.p;
     take.push({...p,pose:p.pose.display||p.pose,action:p.action?{...p.action}:null,

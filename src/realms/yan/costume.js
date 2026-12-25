@@ -1,7 +1,7 @@
 import {proj,blend,cos,sin,PI,mix,clamp,DEPTH} from '../../math.js';
 import {limb} from '../../swordsman.js';
 import {line,oval,poly,glow} from '../../paint.js';
-import {duration} from './score.js';
+import {duration,overhead} from './score.js';
 import {LENGTH} from './pose.js';
 const black='#0b181e',ink='#152830',blue='#254954',gold='#cca15b',shine='#ffdfa0';
 function edge(c,a,b,w,col){line(c,[a,b],col,w)}
@@ -104,7 +104,7 @@ function visor(c,q){
   c.beginPath();c.arc(0,0,12.55,1.82,4.01);c.strokeStyle='#35515b';c.lineWidth=1.08;c.stroke();
   c.save();c.beginPath();c.arc(0,0,13.3,0,2*PI);c.clip();
   if(tilt>-.72){
-    const blink=clamp(Math.abs(q.t-7.76)*22,.09,1);
+    const blink=clamp(Math.abs(q.t-(duration-.55))*22,.09,1);
     for(const h of [-1,1]){
       if(tilt<.46&&h*dir<0)continue;
       const x=dir*8.6-tilt*h*4.15,y=1.2+dir*h*1.56+tilt*3.62;
@@ -171,7 +171,7 @@ export function paintYan(c,q,options){
   const near=q.left[0][1]>q.right[0][1]?q.left:q.right,far=near===q.right?q.left:q.right;
   // The overhead pass is behind the head. A depth sort on the two
   // palms can flip the entire shaft several times during one sweep.
-  const front=q.t<3.75||q.t>=4.41;
+  const front=q.t<overhead[0]||q.t>=overhead[1];
   if(options.cloth){
     strip(c,q.silk,9.6,['#7a241e','#ab3927','#e5ab5e'],'flag');
     strip(c,q.hair,5.5,['#806f56','#fff5dd','#fffdf6'],'plume');

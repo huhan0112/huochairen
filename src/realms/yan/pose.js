@@ -1,7 +1,7 @@
 import {RAD,PI,STEP,clamp,cos,sin,sub,add,unit,offset,blend,local,aim3,
   keyframe,mix,ease,twoBone,hypot,wrap} from '../../math.js';
 import {UPPER,FORE} from '../../release.js';
-import {body,weapon,lead,rear,duration} from './score.js';
+import {body,weapon,lead,rear,leadRoll,rearRoll,duration} from './score.js';
 export const LENGTH=188,frames=Math.round(duration/STEP);
 const {max,min,sqrt}=Math;
 const length=v=>hypot(...v);
@@ -14,26 +14,20 @@ function cap(p,q,d){
   return n<d-2?q:offset(p,unit(v),softLimit(n,d,2));
 }
 const bootAngle=Math.atan2(2.28,8.4),bootLength=hypot(2.28,8.4);
-function ankle(track,t,sign){
-  let current=track[0],next=null;
-  for(let i=1;i<track.length;i++){
-    if(t<track[i][1]){next=track[i];break}
-    current=track[i];
+function ankle(flights,rollTrack,t,sign){
+  let path=flights[0];
+  for(const arc of flights){
+    if(t<arc[0][0])break;
+    path=arc;
   }
-  const up=next?next[0]:Infinity,down=next?next[1]:Infinity;
-  const u=t>up?(t-up)/(down-up):0,flight=sin(u*PI)**1.52;
-  const f=ease(u,.015,.99),turn=ease(u,.02,.88);
-  // Roll over the planted toe before taking off. Open the foot in the air
-  // and tip the toes up slightly on approach, so contact is never a slide.
-  const load=min(.128,up-current[1]);
-  const push=next?(next[2]>current[2]?.47:.29)*(load/.128)*ease(t,up-load,up)*ease(u,.61,0):0;
-  const angle=mix(current[4],(next||current)[4],turn)*RAD;
-  const roll=push-.35*flight*ease(u,.33,.72),pitch=bootAngle+roll;
+  // Clamping outside each flight holds the toe, including through a
+  // planted turn. The heel inherits neither the hip's translation nor yaw.
+  const [x,y,lift]=keyframe(path,t);
+  const [yaw,heel]=keyframe(rollTrack,t);
+  const angle=yaw*RAD,roll=heel*RAD,pitch=bootAngle+roll;
   const toe=local(angle,bootLength*cos(pitch),sign*.95,-bootLength*sin(pitch));
-  const offsetHeel=local(angle,8.4-bootLength*cos(bootAngle+push),0,bootLength*sin(bootAngle+push)-2.28);
-  const to=next||current;
-  const pos=add(offsetHeel,[mix(current[2],to[2],f),mix(current[3],to[3],f)+to[6]*flight,3.2+to[5]*flight]);
-  return {pos,angle,roll,toe,sign,planted:t<=up};
+  const pos=sub([x,y,lift+.92],toe);
+  return {pos,angle,roll,toe,sign,planted:t<=path[0][0]||t>=path.at(-1)[0]};
 }
 function leg(hip,h,foot,sign){
   const base=add(hip,local(h,0,4*sign));
@@ -46,7 +40,7 @@ export function pose(t){
   const [x,y,z,hipDeg,lean,side,chestDeg,look,nod]=keyframe(body,t);
   const [ax,ay,az,yaw,pitch,gap,tail]=keyframe(weapon,t);
   const h=hipDeg*RAD,turn=chestDeg*RAD,f=look*RAD;
-  const feet=[ankle(lead,t,-1),ankle(rear,t,1)];
+  const feet=[ankle(lead,leadRoll,t,-1),ankle(rear,rearRoll,t,1)];
   const hip=[x,y,z];
   // Keep the toes fixed, sink the pelvis instead of extending the tibia.
   for(const foot of feet){

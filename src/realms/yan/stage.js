@@ -2,7 +2,7 @@ import peaks from '../../../art/peaks.png';
 import terrace from '../../../art/sky-terrace.png';
 import {clamp,mix,proj} from '../../math.js';
 import {line,oval,poly,offscreen} from '../../paint.js';
-import {duration,contacts} from './score.js';
+import {duration,contacts,lead,rear} from './score.js';
 const {sin,cos}=Math;
 const ink='#183b3c',seal='#a23b26';
 const brush='YanBrush,"KaiTi","STKaiti",serif',song='"KaiTi","STKaiti","SimSun",serif';
@@ -18,9 +18,9 @@ function signature(c){
   c.fillStyle=seal;c.fillRect(-1,-1,32,62);c.strokeStyle='#fcf2d9';c.lineWidth=1.2;c.strokeRect(1.5,1.5,27,57);
   for(let j=0;j<2;j++)write(c,'断风'[j],15.5,25.5+j*26,21,'#fff3d8','center',brush);
   c.restore();
-  line(c,[[301,52],[301,117]],'#8473559e',1.2);
-  write(c,'守崖将  ·  回风枪',327,81,29);
-  write(c,'画 中 行     /     断 风 崖',328,114,18,'#80694a');
+  // Keep the upper arc of the overhead pass clear of lettering.
+  write(c,'画 中 行   /   断 风 崖',62,37,17,'#80694a');
+  write(c,'守崖将 · 回风枪',62,149,23);
 }
 function bird(c,x,y,size,tilt){
   c.save();c.translate(x,y);c.rotate(tilt);c.scale(size,size);c.fillStyle='#486359';
@@ -69,10 +69,12 @@ export async function background(){
   return bg;
 }
 export function leaves(c,t){
-  const a=t/duration;
-  for(let i=0;i<13;i++){
-    const u=(a+i*.387)%1,x=1780-1930*u+37*sin(14*u+i),y=93+(i*131)%326+u*238+sin(i+22*u)*26;
-    if(x>1550||x<45)continue;
+  // Paired leaves exchange places at the seam, keeping the breeze at
+  // its original speed even though the new phrase takes half the time.
+  for(let j=0;j<12;j++){
+    const i=j%6,u=(t/(2*duration)+i*.387+(j>=6?.5:0))%1;
+    const x=1780-1930*u+37*sin(14*u+i),y=93+(i*131)%326+u*238+sin(i+22*u)*26;
+    if(x>1616||x< -16)continue;
     c.save();c.globalAlpha=clamp(Math.min(u,1-u)*7)*.64;c.translate(x,y);
     c.rotate(-.5+.79*sin(i+16*u));c.scale(.72+i%3*.23,cos(22*u+i));
     poly(c,[[-9,0],[-4,-1],[-6,-4],[0,-2],[4,-6],[3,-2],[9,-1],[4,1],[4,4],[-2,2]],i%3?'#b74122':'#db8a34');
@@ -88,12 +90,14 @@ export function compareLabels(c){
   g.addColorStop(0,'#90774b00');g.addColorStop(.5,'#90774ba8');g.addColorStop(1,'#90774b00');
   c.fillStyle=g;c.fillRect(799,159,1,497);
 }
+// Dust is tied to a new ground contact, never to a stationary parry.
+const landings=[...lead.map(arc=>[arc.at(-1)[0],'L']),...rear.map(arc=>[arc.at(-1)[0],'R'])];
 export function dust(c,q){
-  for(const hit of contacts){
-    const u=(q.t-hit+.02)/.29;
+  for(const [hit,leg] of landings){
+    const u=(q.t-hit)/.21;
     if(u<0||u>1)continue;
-    c.save();c.globalAlpha=(1-u)**2;
-    const [x,y]=proj(q.L[2]);
+    c.save();c.globalAlpha=(1-u)**2*(leg==='L'?1:.45);
+    const [x,y]=proj(q[leg][3]);
     for(let j=0;j<13;j++){
       const dx=(u*(j%2===0?-1:1)*(10+(j*11)%29)),dy=-u*(1-u)*(j*7%38);
       oval(c,x+dx,y+dy+2,1.45-.05*j,.62,j%3?'#a18858':'#6f6241',dx*.015);
