@@ -13,7 +13,7 @@ function tapered(c,a,b,widthA,widthB,color){
     [b[0]-x*widthB,b[1]-y*widthB],[a[0]-x*widthA,a[1]-y*widthA]],color);
   oval(c,a[0],a[1],widthA,widthA,color);oval(c,b[0],b[1],widthB,widthB,color);
 }
-function limb(c,points,thick,near,ghost,leg,boot=false){
+export function limb(c,points,thick,near,ghost,leg,boot=false){
   const pts=points.map(proj);
   const col=ghost||(near?'#10171e':'#25343b');
   if(!ghost)line(c,pts,'#fff4d89e',thick+2.35);

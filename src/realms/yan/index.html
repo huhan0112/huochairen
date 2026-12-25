@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>画中行 · 燕回的回风枪</title>
+<style>
+@font-face{font-family:YanBrush;src:url(data:font/woff2;base64,__FONT__)}
+*{box-sizing:border-box}
+body{margin:0;background:#1b2827;display:grid;place-items:center;height:100vh;color:#213d3c}
+main{width:min(100vw,177.77778vh);aspect-ratio:16/9;container-type:inline-size;position:relative;background:#f5f0de;user-select:none;overflow:hidden;font:1.4vw "KaiTi","STKaiti","SimSun",serif}
+canvas{width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;line-height:1.2;transition:none}
+button:hover{color:#a5331c;background:#fffcf16b}
+button:focus-visible,input:focus-visible{outline:.16cqw solid #a73521;outline-offset:.16cqw}
+nav{position:absolute;top:4.4%;right:3.75%;display:flex;gap:.72cqw}
+nav button{border:1px solid #7c725785;box-shadow:inset 0 0 0 2px #f8f5e4,inset 0 0 0 3px #b59b6b48;padding:.56cqw .84cqw;background:#faf7e8c9;font-size:1.21cqw;letter-spacing:.07cqw}
+nav button[aria-pressed=true],.speeds button[aria-pressed=true]{color:#fffae5;background:#224d4c;box-shadow:inset 0 0 0 2px #224d4c,inset 0 0 0 3px #ecdbac7d}
+footer{position:absolute;bottom:0;left:0;right:0;height:20.65%;padding:0 3.75cqw;font-size:1.25cqw;background:linear-gradient(#f9f6eaed,#f1ebd9);box-shadow:0 -.25cqw 1.5cqw #4534100f}
+footer::before{content:"";position:absolute;top:0;right:3.75cqw;left:3.75cqw;height:1px;background:#ae936b93}
+#chapters{display:grid;grid-template-columns:repeat(8,1fr);padding-top:1.18cqw;gap:.4cqw}
+#chapters button{transition:none;border:1px solid transparent;padding:.36cqw 0;letter-spacing:.19cqw;font-size:1.42cqw}
+#chapters i{font-style:normal;font-size:1.04cqw;margin-right:.65cqw;opacity:.68;color:#86714b}
+#chapters .current{background:#a03824;color:#fffae8;border-color:#a03824;box-shadow:inset 0 0 0 2px #a03824,inset 0 0 0 3px #efdaaf80}
+#chapters .current i{color:inherit}
+#track{position:relative;display:flex;align-items:center;height:2.43cqw;margin:0 .5cqw}
+#track::before{content:"";position:absolute;height:2px;width:100%;background:linear-gradient(to right,#a03824 var(--fill,0%),#b9ae8e var(--fill,0%))}
+#track b{width:.43cqw;aspect-ratio:1;position:absolute;background:#a59271;transform:translateX(-50%) rotate(45deg);box-shadow:0 0 0 1px #faf5e4}
+#seek{appearance:none;position:absolute;cursor:pointer;background:transparent;height:100%;margin:0 -.5cqw;width:calc(100% + 1cqw)}
+#seek::-webkit-slider-thumb{appearance:none;width:1cqw;height:1cqw;background:#a13720;transform:rotate(45deg);border:.13cqw solid #fff8e4;box-shadow:0 0 0 1px #92311b}
+#seek::-moz-range-thumb{width:.87cqw;height:.87cqw;background:#a13720;transform:rotate(45deg);border:.13cqw solid #fff8e4;border-radius:0}
+.controls,.controls>div{display:flex;align-items:center}
+.controls{justify-content:space-between;position:relative}
+.controls>div{gap:.3cqw}
+.controls button{height:3.03cqw;min-width:3.03cqw;padding:0 .62cqw}
+#play{background:#254a48;color:#fcf4dc;border-radius:50%;display:grid;place-items:center;margin:0 .2cqw}
+#play:hover{background:#a63e25}
+svg{width:1.32cqw;height:1.32cqw;vertical-align:middle;fill:currentColor}
+#clock{font:1.02cqw Consolas,monospace;margin-left:1cqw;letter-spacing:.02cqw}
+#caption{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:1.48cqw;letter-spacing:.16cqw}
+#caption::before,#caption::after{content:"";display:inline-block;vertical-align:middle;width:2.05cqw;height:1px;background:#a68851a3;margin:0 1.12cqw}
+.speeds{font:1.04cqw Georgia,serif;letter-spacing:.02cqw}
+.speeds button{min-width:4.3cqw;height:2.38cqw;border:1px solid #93805d80}
+.speeds span{font:1.15cqw KaiTi,serif;margin-right:.3cqw}
+#status{position:absolute;top:45%;left:0;right:0;text-align:center;font-size:1.5cqw;letter-spacing:.5cqw}
+main:not(.ready) nav,main:not(.ready) footer,main.clean nav,main.clean footer,.ready #status{display:none}
+</style></head><body>
+<main>
+<canvas width="1600" height="900" aria-label="燕回的回风枪演示。空格播放或暂停，左右方向键逐帧，数字一至八跳至各式。"></canvas>
+<div id="status">铺开画卷</div>
+<nav aria-label="画面">
+<button id="compare" aria-pressed="false" title="和游戏原有主角同屏对照（C）">主角对照</button>
+<button id="bones" aria-pressed="false" title="查看燕回的关节和枪杆（B）">骨骼</button>
+<button id="cloth" aria-pressed="false" title="收起背旗与盔缨，查看肩背轮廓">收起旗缨</button>
+<button id="clean" title="单击画面或按 Esc 返回">净景</button>
+</nav>
+<footer>
+<div id="chapters" role="group" aria-label="招式"></div>
+<div id="track"><input type="range" min="0" max="1055" value="0" id="seek" aria-label="动作进度"></div>
+<div class="controls">
+<div>
+<button id="prev" aria-label="上一帧" title="上一帧（←）"><svg viewBox="0 0 24 24"><path d="M4 4h2.8v16H4zM20 4 8 12l12 8z"/></svg></button>
+<button id="play" aria-label="暂停" title="播放或暂停（空格）"><svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button>
+<button id="next" aria-label="下一帧" title="下一帧（→）"><svg viewBox="0 0 24 24"><path d="M17 4h2.8v16H17zM4 4l12 8-12 8z"/></svg></button>
+<span id="clock"></span>
+</div>
+<div id="caption"></div>
+<div class="speeds"><span>速度</span><button data-rate=".25" aria-pressed="false">0.25×</button><button data-rate=".5" aria-pressed="false">0.5×</button><button data-rate="1" aria-pressed="true">1×</button></div>
+</div>
+</footer>
+</main><script>__SCRIPT__</script></body></html>
