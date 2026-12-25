@@ -1,0 +1,387 @@
+import {SealTrial,example,RADIUS} from '../seal/trial.js';
+import {NEUTRAL} from '../game.js';
+import {Journey} from '../growth.js';
+import {STEP,dist,toward,clamp} from '../math.js';
+import {spawn} from '../spirits.js';
+import {books} from './scrolls.js';
+const {cos,sin,PI,max,min,hypot,abs}=Math;
+export const point=(p,a,d)=>({x:p.x+cos(a)*d,y:p.y+sin(a)*d});
+const origin={x:0,y:0};
+export function project(p,q,a){
+  const x=p.x-q.x,y=p.y-q.y;
+  return [x*cos(a)+y*sin(a),y*cos(a)-x*sin(a)];
+}
+export function inLine(p,q,a,len,r){
+  const [along,side]=project(p,q,a);
+  return hypot(along-clamp(along,0,len),side)<=r;
+}
+const rim=(p,r=0)=>{
+  const d=hypot(p.x,p.y),k=(RADIUS-r)/(d||1);
+  if(k<1){p.x*=k;p.y*=k}return p;
+};
+export const rocks=[{x:-261,y:-68},{x:261,y:68}];
+export const springs=[{x:-239,y:0},{x:239,y:0}];
+export const anvils=[{x:-92,y:-68},{x:92,y:68}];
+export const onWater=(p,i,r=0)=>abs(p.y)<29+r&&p.x*(i?1:-1)>=-r&&abs(p.x)<=270+r;
+const names={bow:'逐风弓手',guard:'横关校尉',saber:'掠影刀客',pike:'追枪客',wind:'燕回',coal:'投炭手',hook:'锁炉使',shield:'镇砧卫',forge:'铸阙'};
+const waves=[
+  [['guard',0,-34,63,1],['bow',-200,-148,31,1.4],['bow',200,-148,31,2.5]],
+  [['saber',-136,-68,72,.8],['pike',133,-157,87,1.45]],
+  [['wind',96,-119,390,1]],
+  [['coal',-196,-97,74,.62],['coal',0,-235,74,1.68],['coal',196,-97,74,2.74]],
+  [['shield',-146,-74,118,1.1],['hook',149,-168,101,1.8]],
+  [['forge',75,-131,708,1]]
+];
+// All geometry and times below are simulation units. The renderer uses the
+// same locked plan as collision detection, including the end of a charge.
+export class Duo extends SealTrial{
+  constructor(book=0,room=0,options={}){
+    super(0,options);
+    this.book=book;this.room=room;this.rule=books[book];this.quiet=true;
+    this.run=new Journey({history:example(1).history.slice(0,this.rule.level-1)});
+    this.base=this.run.stats;this.refreshGear();
+    Object.assign(this.p,{x:0,y:171,hp:this.p.maxHP,a:-PI/2});
+    this.gifts=options.gifts||[];this.tailwind=this.windCD=this.ward=this.wardCD=0;
+    this.phase=0;this.flag=false;this.armored=true;this.cracks=0;
+    this.burn=[];this.coals=[];this.water=[0,0];this.slots=[];this.gales=[];this.echo=[];
+    this.land.near=()=>this.coals;
+    this.waves={killed:(_,e)=>this.fallen(e),reset(){}};
+    for(const [role,x,y,hp,next] of waves[book*3+room]){
+      const boss=room===2,e=spawn(this,x,y,boss?2:0,true);
+      Object.assign(e,{role,name:names[role],boss,hp,maxHp:hp,next,r:boss?31:21,
+        resolve:.93,seq:0,turn:0,off:0,open:0,plan:null,queue:[],wait:0,pace:0});
+      if(boss){
+        // Clamp the native hit before Game dispatches a death, so a critical
+        // can never bypass the objective or create a second kill receipt.
+        let life=hp;
+        Object.defineProperty(e,'hp',{enumerable:true,get:()=>life,set:value=>{
+          const floor=book?(this.armored?1:0):(this.phase===2?0:hp*.35);
+          life=max(floor,value);
+        }});
+        this.boss=e;
+      }
+    }
+    this.focusText='';this.lastBlow='';this.closing=null;
+  }
+  collect(){return null} // Never roll the unrelated shrine equipment table.
+  note(s,t=1.3){this.focusText=s;this.until=this.time+t}
+  glint(p,r,col='#fee59f'){this.fx.ring(p.x,p.y,3,r,col,.32)}
+  fallen(e){
+    e.plan=null;e.queue=[];
+    const live=this.foes.filter(v=>!v.dead);
+    if(!live.length){this.closing=this.time;return}
+    if(live.length===1&&this.room===1&&!this.book){
+      live[0].inherit=true;
+      this.note(live[0].role==='saber'?'遗招 · 追刺':'遗招 · 近身割');
+    }
+    if(live.length===1&&live[0].role==='guard'){
+      live[0].enrage=true;this.note('横关校尉 · 连刺');
+    }
+  }
+  interrupt(e,sec,text){
+    e.open=this.time+sec;e.next=e.open;e.queue=[];e.plan=null;
+    this.glint(e,e.r+31,'#a5ffef');if(text)this.note(text);
+  }
+  breakFlag(e){
+    if(!this.flag)return;
+    this.flag=false;this.phase=2;this.note('旗扣已断 · 迎风取隙',1.8);
+    this.glint(e,105);this.sound('shatter');
+  }
+  hit(e,a,pt,ac){
+    const t=this.time,behind=cos(toward(e,this.p)-e.a)<-.28;
+    if(e.coal){
+      if(!ac.cut.slot&&t>=e.land&&t<e.land+.6){
+        const target=this.foes.filter(f=>!f.dead).sort((v,w)=>(w.plan?1:0)-(v.plan?1:0)||dist(e,v)-dist(e,w))[0];
+        if(target){
+          e.dead=true;
+          this.echo.push({x:e.x,y:e.y,target});
+          this.sound('clink');this.note('返炭');
+        }
+      }
+      return;
+    }
+    if((e.role==='shield'||e.role==='guard')&&e.open<t&&!behind){
+      if(this.p.weapon.twoHanded||ac.counter)this.interrupt(e,1.4,'破架');
+      else {this.sound('clink');this.glint(e,26);this.note('正面架挡 · 绕背或换重剑',.85);return}
+    }
+    if(e.role==='wind'&&this.flag){
+      if(behind){this.breakFlag(e);this.interrupt(e,1.2)}
+      else {this.glint(e,35);this.sound('clink');return}
+    }
+    if(e.role==='forge'&&this.armored&&e.core>t&&!e.scored){
+      e.scored=true;this.cracks+=e.cold?2:1;this.armored=this.cracks<2;
+      this.note(this.armored?'炉甲有隙 · 再中一次':'炉甲已碎',1.5);
+      this.sound(this.armored?'clink':'shatter');this.glint(e,91,'#a5fff6');
+    }
+    const before=this.stats.counters;
+    super.hit(e,a,pt,ac);
+    if(this.gifts[1]&&this.stats.counters>before&&this.wardCD<=t){
+      this.ward=t+5;this.wardCD=t+12;this.note('淬骨 · 护劲');this.glint(this.p,47,'#70ffff');
+    }
+    if(e.boss&&!e.dead){
+      e.kx=e.ky=0;
+      if(this.phase===0&&e.hp<=e.maxHp*.7){
+        this.phase=1;e.seq=0;this.note(this.book?'开炉 · 引锤入泉':'回马枪 · 看背旗');
+        if(this.book)this.ignite(1);
+      }
+      if(e.hp<=e.maxHp*.35&&this.phase===1&&!this.flag){
+        e.seq=0;
+        if(this.book){this.phase=2;this.note('三锻 · 末锤后击炉心',2)}
+        else {this.flag=true;this.note('护旗 · 斩背扣、撞石或弹末击',2.4)}
+      }
+    }
+  }
+  harm(e,name,magnitude,parry=false,ground=false,finisher=false){
+    if(this.closing!==null||this.p.down)return;
+    const {hurt,parries,perfect}=this.stats,t=this.time;
+    const protectedHit=!ground&&this.ward>t;
+    super.wound({x:e.x,y:e.y,cause:parry?'sweep':'quake'},magnitude*(protectedHit?.7:1));
+    if(this.stats.hurt>hurt){this.lastBlow=name;if(protectedHit){this.ward=0;this.note('护劲卸力')}}
+    if(this.stats.perfect>perfect&&this.gifts[0]&&this.windCD<=t){
+      this.tailwind=t+1.2;this.windCD=t+4;this.note('踏风');
+    }
+    if(this.stats.parries>parries){
+      if(e.role&&e.role!=='bow'){
+        // A parry buys tempo, but only a final blow ends the whole sequence.
+        const follow=e.boss&&!finisher?e.queue:[];
+        this.interrupt(e,e.boss?(finisher?1.15:.82):1.4,'完美弹反');
+        e.queue=follow;
+        if(finisher&&e.role==='wind')this.breakFlag(e);
+      }else this.note('完美弹反');
+    }
+    return this.stats.hurt>hurt;
+  }
+  // Telegraph, tracking duration, lock duration, shape, damage, recovery.
+  plan(e,kind,name,track,lock,len,r,damage,recover,extra={}){
+    const at=this.time;
+    const m=e.plan={kind,name,at,lock:at+track,hit:at+track+lock,len,r,damage,recover,...extra};
+    this.aimPlan(e,m);e.strike=null;
+    if(e.boss)this.sound('cloth',kind==='hammer'?.68:1.1);
+  }
+  aimPlan(e,m){
+    const p=this.p,l=m.lead||0;
+    const q=rim({x:p.x+p.vx*l,y:p.y+p.vy*l},12);
+    m.a=e.a=toward(e,q);m.q=q;
+    if(m.kind==='rush'&&e.role==='wind'&&this.phase!==0){
+      // End a passing charge near enough for the returning sweep. Keep
+      // running to a stopping stone if it lies on the committed line.
+      m.len=min(630,dist(e,q)+113);
+      if(rocks.some(s=>inLine(s,e,m.a,630,54)))m.len=630;
+    }
+    if(m.kind==='hammer'){
+      // The heavy lunges toward his hammer, never teleports to the target.
+      m.to=point(q,m.a+PI,min(62,dist(e,q)));rim(m.to,e.r);
+    }
+  }
+  begin(e){
+    const d=dist(e,this.p),plan=(...args)=>this.plan(e,...args);
+    if(e.queue.length){e.queue.shift()();return}
+    const turn=e.seq++;
+    const stab=(name='截路刺',len=164,wait=.38,end=.83)=>plan('line',name,.18,wait,len,25,1.44,end,{parry:true});
+    const cut=()=>plan('sweep','近身割',.18,.36,106,0,1.4,1.02,{parry:true});
+    const dash=(name,len,r,damage,recover,lead=0)=>plan('rush',name,.29,.45,len,r,damage,recover,{lead});
+    switch(e.role){
+      case 'bow':plan('line','逐风箭',.55,.35,720,12,1.12,1.77,{parry:true});break;
+      case 'guard':
+        stab('横关刺',184,.43,e.enrage?.21:1.4);
+        if(e.enrage)e.queue.push(()=>stab('再刺'));break;
+      case 'saber':
+        if(e.inherit&&turn%2)dash('追刺',357,28,1.67,1.1,.21);
+        else if(d>117)dash('掠影',271,23,1.28,.87);
+        else cut();break;
+      case 'pike':
+        if(e.inherit&&turn%2)cut();
+        else dash('追身枪',415,29,1.62,1.34,.23);break;
+      case 'coal':plan('lob','掷炭',.44,.48,0,67,1,2.16,{lead:e.id%3===0?-.32:.04});break;
+      case 'hook':plan('line','锁炉钩',.39,.47,493,17,1.15,1.65);break;
+      case 'shield':dash('赤盾冲',393,36,1.85,1.6);break;
+      case 'wind':{
+        const ride=()=>dash('贯崖冲',630,40,1.97,.1);
+        if(this.phase===0){
+          stab('问路枪',202,.39,.14);
+          e.queue.push(()=>stab('迟来刺',238,.57,.24),()=>dash('贯崖冲',630,40,1.97,1.1));
+        }else{
+          if(this.phase===2){this.gale(e);e.next=this.time+1.62;e.queue.push(ride)}
+          else ride();
+          const sweep=(e.turn++%2)===0;
+          e.queue.push(()=>plan(sweep?'sweep':'line',sweep?'绷旗 · 回扫':'垂旗 · 返刺',0,sweep?.48:.86,sweep?156:309,sweep?0:28,1.89,1.18,{parry:true,finisher:true,sweep}));
+        }break;
+      }
+      case 'forge':{
+        const slam=(n,track,rest)=>plan('hammer',['落砧','初锻','截路','悬锤'][n],track,.65,0,108,n===3?2.45:1.9,rest,{n,lead:n===2?.18:0});
+        if(this.phase===2){
+          slam(1,.36,0);
+          e.queue.push(()=>slam(2,.25,0),()=>slam(3,.77,1.2));
+        }else{
+          plan('sweep','横柄',.24,.43,151,0,1.57,.22,{parry:true});
+          e.queue.push(()=>slam(0,.46,1.29));
+        }break;
+      }
+    }
+  }
+  release(e,m){
+    const p=this.p,t=this.time;
+    e.plan=null;e.next=t+m.recover;e.strike={...m,at:t};
+    this.sound(m.kind==='hammer'?'stone':'cloth',e.boss?.78:1.09);
+    if(m.kind==='rush'){
+      e.plan=m;m.distance=0;m.start={x:e.x,y:e.y};m.spent=false;return;
+    }
+    if(m.kind==='lob'){
+      this.coals.push({...m.q,land:t,r:23,mat:'leaf',coal:true});
+      this.glint(m.q,44);return;
+    }
+    if(m.kind==='hammer'){
+      this.slam(e,m);
+      if(dist(p,m.q)<=120)this.harm(e,m.name,m.damage,false,true);
+      return;
+    }
+    if(m.kind==='sweep'){
+      if(dist(p,e)<=m.len+12)this.harm(e,m.name,m.damage,true,false,m.finisher);
+      return;
+    }
+    const hits=q=>inLine(q,e,m.a,m.len,m.r+(q.r||12));
+    const [ahead]=project(p,e,m.a);
+    if(e.role==='bow'){
+      const guard=this.foes.find(q=>q.role==='guard'&&!q.dead);
+      if(guard&&hits(guard)&&(!hits(p)||project(guard,e,m.a)[0]<ahead)){
+        e.strike.len=dist(e,guard);this.interrupt(guard,1.4,'借箭破架');return;
+      }
+    }
+    if(e.role==='hook'){
+      const anvil=anvils.find(q=>hits({...q,r:28})&&(!hits(p)||project(q,e,m.a)[0]<ahead));
+      if(anvil){e.strike.len=dist(e,anvil);this.interrupt(e,1.7,'铁砧缠钩');return}
+    }
+    if(hits(p)&&this.harm(e,m.name,m.damage,m.parry,false,m.finisher)&&e.role==='hook'&&!p.down){
+      p.kx=-cos(m.a)*min(1840,dist(e,p)*9);p.ky=-sin(m.a)*min(1840,dist(e,p)*9);
+      this.note('锁链收紧 · 侧闪脱身');
+    }
+  }
+  charge(e,m){
+    const advance=min(m.len-m.distance,(e.boss?1150:853)*STEP);
+    const q=point(e,m.a,advance);rim(q,e.r*.68);
+    const end=dist(e,q)<advance*.65||m.distance+advance>=m.len-.01;
+    m.distance+=advance;
+    if(e.role==='shield'&&((abs(q.y)<30&&abs(e.y)>=30)||q.y*e.y<0)){
+      Object.assign(e,q);this.interrupt(e,1.8,'过水碎盾');return;
+    }
+    Object.assign(e,q);
+    if(e.role==='wind'&&rocks.some(s=>dist(e,s)<54)){
+      this.interrupt(e,1.6,'撞石 · 失衡');this.breakFlag(e);this.sound('stone');return;
+    }
+    if(this.room===1&&!this.book){
+      const other=this.foes.find(v=>v!==e&&!v.dead&&dist(v,e)<43);
+      if(other){this.interrupt(other,1.34);this.interrupt(e,1.34,'双锋相撞');return}
+    }
+    if(!m.spent&&dist(e,this.p)<=m.r+12){m.spent=true;this.harm(e,m.name,m.damage)}
+    if(end){e.plan=null;e.next=this.time+m.recover}
+  }
+  gale(e){
+    const side=e.turn%2?1:-1;
+    // Both fronts share a corridor. Adjacent gaps overlap and stay in bounds.
+    const gap=clamp(this.p.y,-135,135);
+    for(let i=0;i<2;i++)this.gales.push({x:-side*350,dir:side,at:this.time+.62+i*.57,gap:gap+(i?29:-6),spent:false});
+    this.note('双刃 · 入白隙',1.2);
+  }
+  ignite(k){
+    for(let j=0;j<2;j++){
+      const index=(k+j+8)%8;
+      if((index===4&&this.water[0]>this.time)||(index===0&&this.water[1]>this.time))continue;
+      this.slots=this.slots.filter(s=>s.index!==index);
+      if(this.slots.length===2)this.slots.shift();
+      this.slots.push({index,a:index*PI/4,at:this.time+.58,end:this.time+3.8});
+    }
+  }
+  slam(e,m){
+    const q=m.q,t=this.time;
+    this.glint(q,108,'#ffad55');this.fx.shakeAt(m.a,5);
+    const i=springs.findIndex(s=>dist(s,q)<=108);
+    const wet=this.phase>0&&(i>=0||this.water.some((v,j)=>v>t&&onWater(q,j)));
+    const k=Math.round(toward(origin,q)/(PI/4)),a=k*PI/4;
+    const channel=inLine(q,point(origin,a,39),a,285,24);
+    if(i>=0&&this.phase>0){
+      this.water[i]=t+6;this.slots=this.slots.filter(s=>s.index!==(i?0:4));
+      this.glint(springs[i],84,'#8dfdf2');this.sound('ring');this.note('青泉开 · 退火');
+      if(!m.n)this.interrupt(e,1.8);
+    }else if(channel&&!wet)this.ignite(k);
+    if(m.n===3&&this.armored){
+      e.scored=false;e.cold=wet;e.core=t+(wet?2.2:1.2);e.next=e.core;e.open=e.core;
+      this.note(wet?'冷锻 · 炉心全开':'炉心显露 · 击出裂痕',wet?2.2:1.2);
+    }
+  }
+  hazards(){
+    const t=this.time,p=this.p;
+    for(const q of this.coals)if(!q.dead&&t>=q.land+.6){
+      q.dead=true;
+      if(this.burn.length>=2)this.burn.shift();
+      this.burn.push({...q,end:t+3.5});
+    }
+    this.coals=this.coals.filter(q=>!q.dead);
+    this.burn=this.burn.filter(q=>t<q.end);this.slots=this.slots.filter(s=>s.end>t);
+    for(const q of this.burn)if(dist(q,p)<79)this.harm(q,'余火',1.14,false,true);
+    for(const s of this.slots)if(t>=s.at&&inLine(p,point(origin,s.a,40),s.a,278,28))this.harm(origin,'铜槽地火',1.2,false,true);
+    this.echo=this.echo.filter(q=>{
+      const e=q.target;if(e.dead)return false;
+      if(dist(e,q)<31){
+        this.interrupt(e,1.55,'返炭 · 断招');e.hp=max(1,e.hp-23);return false;
+      }
+      Object.assign(q,point(q,toward(q,e),STEP*708));return true;
+    });
+    this.gales=this.gales.filter(g=>{
+      if(t<g.at)return true;
+      g.x+=g.dir*STEP*448;
+      if(!g.spent&&abs(g.x-p.x)<20&&abs(g.gap-p.y)>54){
+        g.spent=true;this.harm({x:g.x-g.dir*24,y:p.y},'断旗风刃',1.53,false,true);
+      }
+      return abs(g.x)<351;
+    });
+  }
+  enemy(e){
+    const t=this.time,p=this.p,m=e.plan;
+    e.pace*=.88;
+    if(e.dead)return;
+    if(m){
+      if(m.distance!=null){this.charge(e,m);return}
+      if(t<m.lock)this.aimPlan(e,m);
+      if(m.kind==='hammer'&&t>=m.lock){
+        const left=max(STEP,m.hit-t);
+        e.x+=(m.to.x-e.x)*STEP/left;e.y+=(m.to.y-e.y)*STEP/left;
+      }
+      if(t+1e-6>=m.hit){
+        this.release(e,m);
+        if(m.kind==='hammer'&&m.recover===0&&!p.down&&e.queue.length)this.begin(e);
+      }
+      return;
+    }
+    e.x+=e.kx*STEP;e.y+=e.ky*STEP;e.kx*=.88;e.ky*=.88;rim(e,e.r);
+    if(e.open>t||e.next>t)return;
+    if(e.queue.length){this.begin(e);return}
+    const d=dist(e,p);e.a=toward(e,p);
+    const range={guard:153,wind:177,forge:138,hook:410}[e.role]||Infinity;
+    if(d>range&&t-e.next<(e.boss?1.04:1.58)){
+      Object.assign(e,point(e,e.a,STEP*(e.boss?189:153)));e.pace=1;e.anim+=STEP*13;
+      rim(e,e.r);return;
+    }
+    this.begin(e);
+  }
+  step(input=NEUTRAL){
+    if(this.status!=='fighting')return;
+    const p=this.p;
+    p.heal=0;
+    if(this.tailwind>this.time&&!p.action)input={...input,mx:input.mx*1.18,my:input.my*1.18};
+    super.tick(STEP,this.closing===null?input:NEUTRAL);
+    if(this.closing!==null){
+      if(this.time-this.closing>.55)this.status='won';
+      return;
+    }
+    for(const e of this.foes){
+      this.enemy(e);
+      if(p.down)break;
+      if(!e.dead&&e.plan?.distance==null&&(e.boss||this.tailwind<=this.time)&&p.action?.kind!=='dash'){
+        const d=dist(e,p);
+        if(d<e.r+10)Object.assign(p,point(e,toward(e,p),e.r+10));
+      }
+    }
+    rim(p,9);if(!p.down)this.hazards();
+    if(p.down)this.status='lost';
+  }
+}
