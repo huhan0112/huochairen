@@ -1,0 +1,135 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>画中行 · 破境双卷</title>
+<style>
+@font-face{font-family:ink;src:url("../../../art/brush.woff2") format("woff2");font-display:swap}
+:root{--paper:#f7f2e5;--ink:#213732;--red:#a43c25;--muted:#726954;--line:#b9aa8b;--strong:#234e4b;--wash:#e1e8db;--ser:"STKaiti","KaiTi","FangSong",serif;--brush:ink,"STKaiti","KaiTi",serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 45% 30%,#fffdf5 0,transparent 73%),linear-gradient(109deg,#eee5d2,#f8f3e7 55%,#eee5d3);color:var(--ink);font:18px/1.65 var(--ser);min-height:100vh;min-width:900px}
+body[data-key=forge]{--ink:#40291d;--strong:#783622;--wash:#f1dfc5;--red:#a7351a;--line:#ba9e7a}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;transition:color .15s,background .15s}button:hover{color:var(--red)}button:focus-visible{outline:2px solid var(--red);outline-offset:4px}h1,h2,h3,p,figure{margin:0}small{font:15px/1.4 var(--ser);color:var(--muted)}b{font-weight:normal}a{color:inherit}
+#book{width:min(94%,1580px);margin:auto;padding:22px 0 26px}header,.tabs,.pills,.between,.pager,.method{display:flex;align-items:center}header,.between,.pager{justify-content:space-between}.logo{display:flex;align-items:center;gap:16px}.brand{font:clamp(32px,2.6vw,44px)/1 var(--brush);letter-spacing:.09em;white-space:nowrap}.seal{font:16px/1.1 var(--ser);background:#a6351e;color:#fff2db;writing-mode:vertical-rl;letter-spacing:.16em;border:1px solid var(--paper);outline:1px solid #a6351e;padding:5px 3px 3px;display:inline-block;transform:rotate(3deg)}.logo small{border-left:1px solid var(--line);padding-left:19px;letter-spacing:.18em}.pills{border:1px solid var(--line);box-shadow:0 2px 8px #56401008}.pills button{padding:9px 22px;font-size:19px;line-height:1.4;letter-spacing:.08em}.pills b{font:16px Georgia;letter-spacing:.02em;margin-right:10px}.pills button.on{background:var(--strong);color:#fff5df;box-shadow:inset 0 0 0 3px var(--strong),inset 0 0 0 4px #f7dfac70}.top{border-bottom:1px solid var(--line);margin:21px 0 20px}.tabs{gap:clamp(25px,3.4vw,62px)}.tabs button{padding:9px 1px 10px;border-bottom:3px solid transparent;font-size:19px;letter-spacing:.08em}.tabs button.on{border-color:var(--red);color:var(--red)}.tabs span{font:14px Georgia;margin-right:9px;letter-spacing:.03em;opacity:.8}.top small{letter-spacing:.09em}
+.view{position:relative}.two{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(338px,1fr);gap:0;background:#fffcf34a;border:1px solid var(--line);box-shadow:0 10px 26px #5a452111}.plate{position:relative;align-self:stretch;cursor:zoom-in;display:block;width:100%;background:#e8dfcd;line-height:0;overflow:hidden}.plate img{width:100%;height:auto;display:block}.two .plate img{width:100%;min-height:100%;position:absolute;inset:0;object-fit:cover;object-position:52% 50%}.two .plate{min-height:clamp(470px,37.6vw,620px)}.zoom{position:absolute;right:13px;bottom:13px;background:#fffbebeb;border:1px solid #a89975;box-shadow:0 1px 8px #39220020;color:#36443a;font:15px/1 var(--ser);letter-spacing:.08em;padding:9px 12px;z-index:2}.plate:hover .zoom{background:var(--ink);color:white}
+aside{padding:clamp(22px,2vw,36px);align-self:center}.eyebrow{display:flex;align-items:center;gap:12px;letter-spacing:.16em;color:var(--red);font-size:15px}.eyebrow:before{content:"";width:7px;height:7px;transform:rotate(45deg);background:currentColor}h1{font:clamp(52px,4.4vw,77px)/1.23 var(--brush);letter-spacing:.09em;margin:10px 0 3px}h2{font:clamp(28px,2.35vw,42px)/1.3 var(--brush);letter-spacing:.11em}.poem{font-size:17px;color:var(--muted);letter-spacing:.075em}.bossline{border-top:1px solid var(--line);padding-top:17px;margin:17px 0 9px;gap:10px}.bossline b{font-size:25px}.quote{font-size:19px;line-height:1.6;margin:9px 0 18px}.chapters{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line);margin-bottom:12px}.chapters button{font-size:16px;padding:6px 0;white-space:nowrap;color:var(--muted)}.chapters button.on{background:var(--strong);color:#fff5df}.facts{font-size:16px;line-height:1.55;min-height:130px}.facts p+p{margin-top:8px}.facts strong,.accent{font-weight:normal;color:var(--red)}.facts strong{margin-right:8px;font-family:var(--ser)}.pager{margin-top:20px;gap:18px;padding:11px 0 0;border-top:1px solid var(--line)}.pager button{font-size:17px;letter-spacing:.07em;min-width:145px}.pager .forward{background:var(--strong);color:white;padding:9px 21px}.pager .forward:hover,.chapters .on:hover,.pills .on:hover{filter:brightness(1.13)}.pager small{text-align:center}
+.intro{margin:7px 0 15px;display:flex;align-items:baseline;justify-content:space-between;gap:16px}.intro strong{font-size:18px;font-weight:normal;color:var(--muted)}.strip{position:relative;border:1px solid var(--line)}.strip .plate img{width:100%}.flag{position:absolute;color:var(--ink);font:18px/1.2 var(--ser);min-width:118px;transform:translate(-50%,-45%);background:#fffae9f5;border:1px solid #8f7047;padding:9px 16px;box-shadow:0 3px 15px #39260d29;white-space:nowrap}.flag:before{content:"";position:absolute;bottom:-8px;left:calc(50% - 7px);background:inherit;width:13px;height:13px;border:1px solid #8f7047;border-top:0;border-left:0;transform:rotate(-45deg)}.flag.on{color:#fff3d8;background:var(--red);border-color:#ffedc4;outline:1px solid var(--red)}.flag span{font:16px var(--ser);opacity:.75;margin-right:10px}.flag:hover{box-shadow:0 0 0 3px #fff5d7df}.route{display:grid;grid-template-columns:1.05fr 1.35fr 1.35fr .72fr;border:1px solid var(--line);border-top:0;padding:21px 0;background:#fff9ed7d;align-items:center}.route>div,.route>button{padding:0 clamp(14px,1.7vw,26px)}.route>div+div,.route>button{border-left:1px solid var(--line)}.route .drop{text-align:center;width:100%}.route .icon{width:77px;margin:0 auto 6px}.drop span{font:16px var(--ser)}.rt h3,.cast h3{font:25px/1.6 var(--ser);color:var(--strong)}.route p,.cast p{line-height:1.6;font-size:17px}.route .start>span{color:var(--red);font-size:15px}.route .start p{font-size:15px;color:var(--muted)}.route .move{color:var(--red);font-size:15px;display:block;margin-bottom:4px}.route .start small{letter-spacing:.08em}.route p{min-height:3.2em}.cast{display:grid;grid-template-columns:repeat(4,1fr);margin-top:17px}.cast>div{padding:0 19px;border-left:1px solid var(--line)}.cast>div:first-child{border:0;padding-left:0}.cast>div:last-child{padding-right:0}.cast small{color:var(--red)}.cast p{margin-top:5px}.items{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);background:#fffcf670;padding:26px 0}.items>div{padding:0 9%;text-align:center}.items>div+div{border-left:1px solid var(--line)}.icon{display:block;aspect-ratio:1;background-image:url("art/relics.png");background-size:300% 200%;background-repeat:no-repeat;mix-blend-mode:multiply}.items .icon{width:clamp(130px,14vw,232px);margin:12px auto 17px;transition:transform .2s}.items .icon:hover{transform:translateY(-4px)}.items h3{font:25px/1.4 var(--ser)}.items small{color:var(--red);letter-spacing:.13em}.items p{margin-top:8px;color:var(--muted);font-size:16px}.rite{display:grid;grid-template-columns:1fr 1.45fr;gap:40px;margin:24px 0;align-items:center}.rite p{font-size:17px;line-height:1.65;margin-top:7px}.rite .award{background:var(--wash);padding:18px 23px;border-left:3px solid var(--strong)}.award h3{font:26px/1.35 var(--ser);color:var(--strong)}.award small{display:block;margin-top:9px}.marginal{letter-spacing:.12em}dialog{border:none;outline:none;padding:0;max-width:96vw;max-height:95vh;background:var(--paper);box-shadow:0 25px 65px #0006}dialog::backdrop{background:#101410d9}dialog img{display:block;max-width:95vw;max-height:90vh;object-fit:contain}dialog button{position:absolute;right:12px;top:12px;background:var(--paper);border:1px solid var(--line);font-size:23px;line-height:1;width:40px;height:40px}
+@media(max-width:1140px){.logo small{display:none}.tabs{gap:26px}.two{grid-template-columns:minmax(0,1.9fr) 316px}.two .plate img{object-position:49% 50%}.route{grid-template-columns:1fr 1fr 1fr .8fr}.cast h3{font-size:22px}.flag{font-size:16px;padding:8px}.quote{font-size:17px;margin-bottom:14px}.facts{font-size:16px}.two .plate{min-height:430px}aside{padding:18px}.intro strong{font-size:16px}.top small{letter-spacing:0}}
+.switcher{font:17px var(--ser);letter-spacing:.08em;display:flex;align-items:center;gap:15px}.switcher button{font:17px var(--ser);border-bottom:1px solid var(--red);color:var(--red);padding-bottom:4px}.tactics{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(320px,1fr);align-items:center;gap:30px;background:#fffcf5b8;border:1px solid var(--line);border-bottom:0;padding:24px}.chalk{text-align:center}.chalk svg{display:block;width:100%;margin:0 auto 10px}.steps h3{font:25px/1.5 var(--ser);margin:13px 0 14px}.steps p{font-size:17px;line-height:1.6;margin:9px 0}.steps p b{color:var(--red);margin-right:12px}.gantry{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);background:#f8f1e1}.gantry button{padding:9px 10px;letter-spacing:.12em}.gantry button+button{border-left:1px solid var(--line)}.gantry .on{color:#fff7df;background:var(--strong)}@media(max-width:1200px){.switcher small{display:none}.switcher button{font-size:16px}.tactics{padding:17px;gap:18px}.steps p{font-size:16px}}@media(max-width:1350px){#book{padding-top:16px}.top{margin:14px 0 16px}.two .plate{min-height:36.5vw}.bossline{margin:12px 0 6px;padding-top:12px}.quote{font-size:17px;line-height:1.5;margin:4px 0 15px}aside{padding:19px}h1{font-size:53px}.facts{min-height:117px;line-height:1.5}.pager{margin-top:15px}.tabs button{padding:6px 1px 9px}.bossline b{font-size:23px}}
+@media(max-width:1160px){.two .plate{min-height:0;aspect-ratio:16/9;align-self:center;border-block:1px solid var(--line)}.two .plate img{object-fit:contain;background:#efe7d3}.two{background:repeating-linear-gradient(90deg,#a799710a 0 1px,transparent 1px 7px),#f4eddd}h1{font-size:42px;line-height:1.15;margin:6px 0}.poem{display:none}.quote{font-size:16px;line-height:1.45;margin-bottom:12px}.eyebrow{font-size:14px}.bossline{margin-top:10px;padding-top:10px}.facts{font-size:15px}.chapters{margin-bottom:8px}.tabs button{font-size:17px}.two aside{background:#fffcf480;padding:15px}.top small{font-size:14px}.steps h3{font-size:23px}}
+</style></head><body><main id="book">
+<header><div class="logo"><div class="brand">画中行</div><span class="seal">破境</span><small>试炼图录　／　双关初稿</small></div><nav class="pills" aria-label="切换秘境"></nav></header>
+<div class="between top"><nav class="tabs" aria-label="图册章节"></nav><small id="note"></small></div>
+<section class="view" aria-live="polite"></section>
+<footer class="pager"></footer>
+</main><dialog id="detail" aria-label="原画大图"><img alt="原画"><button aria-label="关闭大图">×</button></dialog>
+<script>
+const books=[
+{
+ id:"wind", name:"断风崖", ring:"御风", lv:20, no:"上",boss:"燕回", title:"守崖将", mood:"山风折旗，长枪回首",quote:"他越过你的那一刻，才是真正的起手。",key:"看旗识变招", range:"60–100 秒",guide:"穿身以后，先看背旗。绷直是横扫，垂下是返刺。把闪避留给第二枪。",gift:"踏风",detail:"极限闪避后，普通移动加快 18%，持续 1.2 秒。能穿过普通杂兵，不能穿过首领或地形。每 4 秒最多触发一次。",detail2:"红巾顺风压低，脚下掠过一缕白痕。借这一小段加速，冲到枪手背后再还手。",loot:["裂风箭羽","断旗枪鐏","回风将印"],counts:[2,1,1], lore:["两名弓手各留下一片青白色尾羽。羽脉上的血红丝结，正是崖上猎弓的标记。","枪尾包着残旗的青铜锥套。两人倒下后，枪尾才从石缝里松脱。","燕钮青玉方印，底沿沾着朱砂。三物合在一处，便能辨出风中那半拍停顿。"],rite:"以箭羽听风，以枪鐏定身，最后将燕印按入掌心。残旗同时转向，侠客逆风一步，踏出崖边。",tags:["锁线","交叉追击","回马枪"],phases:[
+ ["100–70%","问路枪","枪尖点地，两刺一缓。燕回压低白缨后直冲，冲锋不可弹。","不要直退。把背后让给止马石，等枪路锁定后横移，撞岩可争取 1.6 秒。"],
+ ["70–35%","回马枪","穿身后有两种收尾。背旗绷直，立即横扫。背旗垂落，停半拍再返刺。","横扫向内闪，返刺向侧走。两种末击都能弹，弹中就有时间接重剑断岭。"],
+ ["35–0%","断旗阵","首次到 35% 时架枪护旗。正面硬攻只能打出火星。断旗后，两重风刃接随机一种回马枪。","诱他撞岩、弹开末击或绕背斩旗扣，任选其一。断旗只需一次，风刃缺口留给走位。"]
+ ],enemies:[
+ ["逐风弓手","蓑笠 · 长弓","箭线锁定后不再追踪。让枪手挡在中间，穿阵箭会先打碎他的枪架。"],
+ ["横关校尉","青缨 · 长枪","正面拒马，侧面追刺。第二场由同门追枪客上阵，专截闪避落点。"],
+ ["掠影刀客","黄巾 · 反握双刃","贴地突袭接短停顿。用第一刀骗出闪避，真正的威胁来自身后的长枪。"],
+ ["守崖将 · 燕回","白缨 · 背旗 · 银枪","背旗和腕势一起报招。看清旗尾，再决定是抢身贴近，还是等那半拍。"]
+ ],stages:[
+ ["箭舍坪","枪弓合猎","横关校尉 × 1　逐风弓手 × 2","校尉堵住中路，两翼弓手交替放箭。你去追弓手，枪就会朝侧面刺来。","绕到枪手身后，等箭线锁死再侧走。借箭破架后有 1.4 秒空当。也可先杀弓手，但校尉会改用连刺。","击败三人","引箭破架"],
+ ["双锋隘","双锋争隘","掠影刀客 × 1　追枪客 × 1","短刀先扑，长枪封住你的落脚点。两人交替主攻，副手每轮最多补刀一次。","走斜线让两人相撞。先斩刀客，枪客学会近身割。先斩枪客，刀客学会长距追刺。","击败两名守隘者","诱敌相撞"],
+ ["止马台","残旗不倒","守崖将 · 燕回","枪尖压低就是穿身。旗绷横扫，旗垂返刺。双重风刃从两侧压缩退路。","35% 必须断旗。可以诱撞两侧止马石，完美弹开回马枪末击，或绕背斩断旗扣。","断旗后击败燕回","引枪撞岩"]
+ ],places:[[13,52],[46,49],[84,52]],buttons:["看燕回出枪","看铸阙落锤"]
+},
+{
+ id:"forge", name:"烬炉关", ring:"淬骨",lv:30,no:"下", boss:"铸阙",title:"炉主",mood:"铁落生火，遇水开锋",quote:"这一锤砸在哪里，由你来定。",key:"借锤开泉眼",range:"85–130 秒",guide:"铜槽导火，青泉退火。把重锤引到泉闸边，等锤头烧白再离开落点。",gift:"淬骨",detail:"一次完美弹反或极限闪避后，须在反击时限内命中，才能凝成一层护劲。持续 5 秒，使下一次直接受击少承受 30% 伤害。触发后冷却 12 秒，不叠层。",detail2:"一圈冷青色水纹掠过腕骨，受击时裂成铜屑。护劲不挡地火、不回血，换装也不会刷新。",loot:["燎火砂","青泉铜钥","地脉炉心"],counts:[3,1,1],lore:["焦黑炉渣中长出的橙红晶簇。三个投炭手被击败后，砂心才会安静下来。","守闸者随身携带的铜钥。镂空水纹中央嵌着青玉，钥齿与泉闸严丝合缝。","一尊小小的双耳三足炉。炉腹能看见跳动的熔核，凉透以后仍如心跳。"],rite:"铜钥旋开泉闸，燎火砂投入炉心。水汽散开，侠客将剑横于臂前，以剑背轻叩手腕，铜声止，骨劲成。",tags:["封路","钩锁","熔火重锤"],phases:[
+ ["100–70%","落砧","炉主先以锤柄横扫，再高举巨锤砸地。锤柄可弹，落锤不可弹。被砸中的铜槽会导火。","看锤底。橙光转白时落点锁定，横移出圈，再从没亮的铜槽一侧贴身。"],
+ ["70–35%","开炉","炉主点燃两条相邻铜槽。两道泉闸露出青铜裂纹，重锤能震开泉闸。","把落点压在泉闸上。冷泉清掉一条火路，锤头骤冷，炉主僵直 1.8 秒。没砸中可等下一锤。"],
+ ["35–0%","淬火三锻","三锤连落。第一锤逼位，第二锤截退路，第三锤延迟落下。炉心只在第三锤后露出。","第三锤引入水道，趁 2.2 秒击碎炉甲。也可在两轮末锤后各打裂一次炉心。破甲后照常收尾。"]
+ ],enemies:[
+ ["投炭手","炭篓 · 长钳","先夹起火种，再投向退路。火种落地后可以被剑击飞，命中同伴会打断投掷。"],
+ ["锁炉使","铜喙 · 弯钩","铁链先垂后绷，勾中会把侠客拖回炉前。侧闪过钩头，让锁链缠到铁砧上。"],
+ ["镇砧卫","重盾 · 短锤","盾缝烧红后开锤。盾面能拦正面攻击，过热的盾一旦撞进水槽就会炸开。"],
+ ["炉主 · 铸阙","双铜环 · 方头熔锤","肩后铜环一前一后亮起。第三锤故意停拍，盯住锤头，比跟着节奏连按闪避可靠。"]
+ ],stages:[
+ ["堆炭场","火种围猎","投炭手 × 3","三人从三角位轮投，一次瞄脚下，一次封退路。最后一人改为连投，最多同时保留两片火地。","用普攻把刚落地的火种扫向另一名投炭手，打断他抬手。也可绕外圈逐个突击。","击败三名投炭手","击回火种"],
+ ["引泉渠","锁链过水","锁炉使 × 1　镇砧卫 × 1","钩锁往回拖，盾卫沿直线把人顶向火边。横穿场地的浅水槽可以自由走过。","引钩缠砧，趁锁炉使收链时引盾冲过水。盾裂后可先打盾卫，也可绕背先杀锁炉使。","击败两名守闸者","过水碎盾"],
+ ["八方炉","炉心三锻","炉主 · 铸阙","八条铜槽只能同时烧两条，落锤逼你决定下一片火地在哪。最后三锤改变间隔，切忌连闪。","前两锤让出退路，第三锤引向泉闸。锤头遇水后从侧面打炉心，错过就等下一轮。","击碎炉甲并击败铸阙","引锤开泉"]
+ ],places:[[13,50],[50,48],[84,51]]
+}
+];
+const boards=[
+  [
+    {headline:"把自己和枪手排成一线",units:[[181,82,"弓"],[193,249,"弓"],[390,155,"枪"],[545,208,"侠"]],enemy:["M215 94 L360 145","M219 236 L348 185"],hero:"M548 233 Q545 283 414 262 Q346 255 361 193",spots:[[389,155]],extras:"",notes:["靠近中路枪手，引他向你追刺，站到上方弓手的射线上。","箭路一收窄就向下侧移。枪手挡箭，正面枪架碎开。","借 1.4 秒破绽回身出剑。下一箭从另一侧来，别停在原地。"]},
+    {headline:"两个人越近，越容易互相挡路",units:[[182,167,"枪"],[414,202,"刀"],[566,167,"侠"]],enemy:["M211 167 H390","M412 231 Q380 263 342 236"],hero:"M562 143 Q533 83 419 93 Q354 96 348 145",spots:[[417,168]],extras:"",notes:["退到窄处，迫使刀客沿着长枪的追击方向切进来。","刀客扑低，枪路锁死，再向侧后闪。让追枪客撞上同伴。","双敌同时失衡，先打威胁更大的那位。收尾时留意幸存者学到的新招。"]},
+    {headline:"留给回马枪的那半拍",units:[[170,174,"燕"],[525,174,"侠"],[633,174,"岩"],[159,76,"岩"]],enemy:["M196 174 L598 174"],hero:"M521 148 Q506 80 594 82 Q670 80 658 136",spots:[[605,174]],extras:"",notes:["白缨压低，背靠一侧止马石，故意让枪尖对准自己。","枪路定住后横移。躲出冲锋线，别沿着枪尖直退。","燕回撞岩，趁硬直斩旗。也可以弹开回马枪末击，或直接绕背斩旗扣。"]}
+  ],[
+    {headline:"先打回火种，再追投炭手",units:[[149,175,"炭"],[391,68,"炭"],[610,218,"炭"],[416,222,"侠"],[341,190,"火"]],enemy:["M175 177 L314 189","M411 82 Q512 95 537 156"],hero:"M397 204 L366 193 M316 168 Q289 94 361 74",spots:[[342,189]],extras:'<circle cx="547" cy="199" r="37" fill="url(#embers)" stroke="#ac4328" stroke-dasharray="5 5"/>',notes:["三个投炭手轮流出手。橙圈预告火地，第二枚专封退路。","新落地的火种会短暂发白，向另一名投炭手挥出普攻。","火种飞回，打断下一次投掷。错过白光就走外圈，别追进火地。"]},
+    {headline:"先让铁链缠砧，再让热盾过水",units:[[183,91,"钩"],[532,82,"盾"],[321,158,"砧"],[480,240,"侠"]],enemy:["M207 101 L294 146","M530 107 L498 224"],hero:"M449 246 Q367 279 334 206 M494 263 Q544 297 604 245",spots:[[316,156],[512,175]],extras:'<path d="M66 179 H702" stroke="#789e9c" stroke-width="33" opacity=".35"/><path d="M64 179 H703" stroke="#366e71" stroke-width="1.5" stroke-dasharray="16 8"/>',notes:["先靠铁砧让钩索撞上砧角，锁炉使收链时无法再次出钩。","再到浅渠另一侧，等盾缝烧红、冲撞锁定后侧闪。","热盾撞进冷水，盾面裂开。若先杀钩手，仍可靠重剑或绕背破盾。"]},
+    {headline:"把最后一锤带进冷泉",units:[[337,176,"炉"],[537,177,"侠"],[641,178,"泉"],[123,178,"泉"]],enemy:["M361 175 H482"],hero:"M537 202 Q535 275 443 247 Q391 230 359 198",spots:[[581,177]],extras:'<path d="M336 177 L275 57 M336 177 L395 57" stroke="#b34723" stroke-width="14" opacity=".68"/><path d="M671 176 L512 176" stroke="#328781" opacity=".4" stroke-width="34"/><circle cx="552" cy="177" r="100" fill="url(#embers)" stroke="#b34723" stroke-dasharray="6 4"/>',notes:["前两锤把火留在同一侧，再向有青纹的泉闸靠拢。","最后一锤会故意悬停，等锤底由橙转白，侧闪出圈。","泉闸被震开，锤头骤冷。2.2 秒内击中炉心可直接破甲。普通末锤后累计两次命中也能破甲。"]}
+  ]
+];
+function tactics(b,i){
+ const d=boards[b][i];
+ const c=(x,y,r,stroke,fill)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" stroke="'+stroke+'" fill="'+fill+'" stroke-width="2"/>';
+ const unit=([x,y,s])=>{
+   const friendly=s==='侠',neutral='岩砧泉'.includes(s),fire=s==='火';
+   return c(x,y,24,neutral?'#7e6b47':friendly?'#165852':'#953921','#fff7df')+c(x,y,20,'none',neutral?'#796f5a':friendly?'#165852':fire?'#ca6728':'#993e2a')+'<text x="'+x+'" y="'+(y+7)+'" font-size="20" text-anchor="middle" fill="#fff6db">'+s+'</text>'
+ };
+ const line=(s,teal=false)=>'<path d="'+s+'" fill="none" stroke="'+(teal?'#126965':'#ac3b24')+'" stroke-width="4.5" '+(teal?'stroke-dasharray="10 7"':'')+' marker-end="url(#'+(teal?'good':'bad')+')"/>';
+ return '<div class="tactics"><div class="chalk"><svg viewBox="0 0 768 336" role="img" aria-label="'+d.headline+'，俯视位置示意"><defs><pattern id="cells" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#9e8958" opacity=".18"/></pattern><pattern id="embers" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0V10" fill="none" stroke="#aa371c" stroke-width="5" opacity=".17"/></pattern>'+
+ ['bad','good'].map((s,k)=>'<marker id="'+s+'" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5L1 2.5Z" fill="'+(k?'#126965':'#ac3b24')+'"/></marker>').join('')+
+ '</defs><rect width="100%" height="100%" fill="url(#cells)"/><path d="M39 165 Q41 69 184 38 L578 38 Q713 61 729 166 Q723 266 575 296 L185 296 Q54 273 39 165Z" stroke="#b59b6a" fill="#fff7e681" stroke-width="1.5"/>'+d.extras+d.spots.map(([x,y])=>c(x,y,34,"#be8e36","#edbc373b")).join('')+d.enemy.map(s=>line(s)).join('')+line(d.hero,true)+d.units.map(unit).join('')+'</svg><small>朱线　敌方攻势　　 <span style="color:#126965">青虚线　化解路线</span>　　 金圈　破局点</small></div><div class="steps"><div class="eyebrow">'+books[b].stages[i][6]+'　／　俯视示意</div><h3>'+d.headline+'</h3>'+d.notes.map((txt,j)=>'<p><b>'+['起势','应对','反打'][j]+'</b>'+txt+'</p>').join('')+'</div></div>'
+}
+let showBoard=false;
+
+const pages=['首领对阵','三关阵势','对手图鉴','突破信物'],ord=['壹','贰','叁','肆'],assets={};
+const $=s=>document.querySelector(s);
+const picture=k=>assets[k]||('art/'+k+'.png');
+let [book,page,act]=[0,0,0];
+const getState=()=>{let q=location.hash.slice(1).split('-').map(Number);return [q[0]===30?1:0,[0,1,2,3].includes(q[1])?q[1]:0,[0,1,2].includes(q[2])?q[2]:0]};
+const toggle=(name,index,value,title)=>'<button data-'+name+'="'+index+'" aria-pressed="'+(index===value)+'" class="'+(index===value?'on':'')+'">'+title+'</button>';
+const photo=(key,desc)=>'<button class="plate" data-full="'+key+'" title="查看完整原画"><img alt="'+desc+'" src="'+picture(key)+'"><span class="zoom">看原画　↗</span></button>';
+const relic=i=>'<i class="icon" aria-hidden="true" style="background-position:'+i*50+'% '+book*100+'%"></i>';
+function paint(){
+  const d=books[book],id=d.id,scene=d.stages[act],phase=d.phases[act];
+  document.body.dataset.key=id;
+  document.title='画中行 · '+d.name+' / '+pages[page];
+  $('.pills').innerHTML=books.map((d,i)=>toggle('book',i,book,'<b>'+d.lv+' 级</b>'+d.name)).join('');
+  $('.tabs').innerHTML=pages.map((s,i)=>toggle('page',i,page,'<span>0'+(i+1)+'</span>'+s)).join('');
+  $('#note').textContent=['概念原画　·　点击右侧招式切换阶段','点选图中的关名，查看站位与打法','从左到右　·　四种敌人轮廓','逐关结算　·　通关一轮集齐'][page];
+  if(page===1)$('#note').innerHTML='<span class="switcher"><small>'+(showBoard?'俯视示意　·　位置不按比例':'点图中关名切换战场')+'</small><button data-board="toggle">'+(showBoard?'返回关隘图':'查看拆招图')+'　↗</button></span>';
+  let out='';
+  if(page===0){
+    out='<div class="two">'+photo(id+'-duel',d.name+' · 侠客对阵'+d.boss)+'<aside><div class="eyebrow">'+d.lv+' 级　破境 · '+d.ring+'</div><h1>'+d.name+'</h1><div class="poem">'+d.mood+'</div><div class="between bossline"><b>'+d.title+' · '+d.boss+'</b><small>'+d.key+'</small></div><p class="quote">'+d.quote+'</p><div class="chapters">'+d.phases.map((p,i)=>toggle('act',i,act,p[1])).join('')+'</div><div class="facts"><p><strong>'+phase[0]+'</strong>'+phase[2]+'</p><p><strong>拆招</strong>'+phase[3]+'</p></div></aside></div>';
+  }else if(page===1){
+    out='<div class="strip">'+photo(id+'-road',d.name+'关隘地势图')+d.stages.map((s,i)=>'<button class="flag '+(act===i?'on':'')+'" aria-pressed="'+(act===i)+'" style="left:'+d.places[i][0]+'%;top:'+d.places[i][1]+'%" data-act="'+i+'"><span>'+ord[i]+'</span>'+s[0]+'</button>').join('')+'</div><div class="route"><div class="start"><small>第'+ord[act]+'战　／　'+scene[0]+'</small><h3>'+scene[1]+'</h3><p>'+scene[2]+'</p></div><div><span class="move">敌阵　·　'+d.tags[act]+'</span><p>'+scene[3]+'</p></div><div><span class="move">破局　·　'+scene[6]+'</span><p>'+scene[4]+'</p></div><button data-page="3" class="drop" title="翻至突破信物">'+relic(act)+'<span>'+d.loot[act]+' × '+d.counts[act]+' ↗</span></button></div>';
+    if(showBoard)out='<div class="gantry">'+d.stages.map((s,i)=>toggle('act',i,act,ord[i]+'　'+s[0])).join('')+'</div>'+tactics(book,act)+out.slice(out.indexOf('<div class="route">'));
+  }else if(page===2){
+    out='<div class="strip">'+photo(id+'-cast',d.name+' · 敌人全身设定')+'</div><div class="cast">'+d.enemies.map((a,i)=>'<div><small>'+ord[i]+'　'+a[1]+'</small><h3>'+a[0]+'</h3><p>'+a[2]+'</p></div>').join('')+'</div>';
+  }else{
+    out='<div class="intro"><h2>'+d.name+' · '+d.ring+'</h2><button class="accent" data-full="relics">六件材料总览　↗</button></div><div class="items">'+d.loot.map((s,i)=>'<div><small>'+ord[i]+'　'+d.stages[i][0]+' · 必得</small>'+relic(i)+'<h3>'+s+'　× '+d.counts[i]+'</h3><p>'+d.lore[i]+'</p></div>').join('')+'</div><div class="rite"><div><div class="eyebrow">'+d.lv+' 级圆满　·　'+d.ring+'仪式</div><p>'+d.rite+'</p></div><div class="award"><h3>境界能力　·　'+d.gift+'</h3><p>'+d.detail+'</p><small>'+d.detail2+'</small></div></div>';
+  }
+  $('.view').innerHTML=out;
+  $('.pager').innerHTML='<button data-delta="-1">←　'+(page?pages[page-1]:books[1-book].name+' · 信物')+'</button><small>'+['首领战目标 '+d.range+'　·　场内不限时　·　数值待试打','开门 5 分钟，封门 10 分钟　·　过关存进度，失利重试本场','黑圆头与细肢保留　·　兵器、重心和头饰区分敌我','材料不分品质　·　经验溢出保留　·　突破无需掷骰'][page]+'</small><button class="forward" data-delta="1">'+(page<3?pages[page+1]:books[1-book].name+' · 首领')+'　→</button>';
+}
+function go(b,p,a=0){
+ const reset=book!==b||page!==p;book=b;page=p;act=a;history.replaceState(null,'','#'+books[b].lv+'-'+p+'-'+a);paint();
+ if(reset)window.scrollTo(0,0);
+}
+function flip(n){let k=(book*4+page+n+8)%8;go(k>>2,k%4)}
+document.addEventListener('click',ev=>{
+ if($('#detail').open){$('#detail').close();return}
+ const el=ev.target.closest('button');if(!el)return;
+ const t=el.dataset;
+ if('board'in t){showBoard=!showBoard;paint();return}
+ if('full'in t){$('#detail img').src=picture(t.full);$('#detail').showModal()}
+ if('book'in t)go(+t.book,page,act);
+ if('page'in t)go(book,+t.page);
+ if('act'in t)go(book,page,+t.act);
+ if('delta'in t)flip(+t.delta);
+});
+document.addEventListener('keydown',ev=>{
+ if($('#detail').open||ev.ctrlKey||ev.altKey||ev.metaKey)return;
+ if(ev.key==='ArrowRight'||ev.key==='ArrowLeft'){ev.preventDefault();flip(ev.key==='ArrowRight'?1:-1)}
+ if(/^[1-3]$/.test(ev.key)&&page<2)go(book,page,+ev.key-1);
+});
+window.addEventListener('hashchange',()=>{[book,page,act]=getState();paint()});
+[book,page,act]=getState();paint();
+</script></body></html>
