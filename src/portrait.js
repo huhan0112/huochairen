@@ -117,11 +117,11 @@ function wrapNeck(c,n,t){
 }
 function limb(c,chain,leg=false,bareFoot=true){
   const [a,b,d]=chain.map(xy);
-  line(c,[a,b,d],INK,leg?11.6:8.4);
-  line(c,[a,b],INK,leg?12.4:8.6);
-  oval(c,...b,leg?9.35:8.55,leg?10.61:8.63,'#0c0c0c',.28);
+  line(c,[a,b,d],INK,leg?8.5:6.68);
+  line(c,[a,b],INK,leg?9.25:7.24);
+  oval(c,...b,leg?5.42:4.46,leg?5.76:4.68,'#0c0c0c',.28);
   if(leg&&bareFoot){
-    c.save();c.translate(d[0],636);
+    c.save();c.translate(d[0],639);c.scale(.88,.77);
     const w=d[0]<820?31:44;
     brush(c,'#101011',-6,-12,[-11,-2,-19,12,-9,13],[5,14,w,17,w,11],
       [w,5,9,3,5,-7],[2,-10,-3,-11,-6,-12]);
@@ -131,7 +131,7 @@ function limb(c,chain,leg=false,bareFoot=true){
 function fist(c,pos,right,q){
   const blade=right||q.twoHanded?q.blade:q.offBlade;
   const grip=right?q.grip:q.supportGrip;
-  c.save();c.translate(...xy(pos));
+  c.save();c.translate(...xy(pos));c.scale(.8,.8);
   if(!blade){
     c.rotate(.18+.045*q.breath);oval(c,0,0,7.25,13.4,INK);oval(c,5,-2,4.3,7.5,INK,-.56);
   }else{

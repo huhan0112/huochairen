@@ -7,6 +7,7 @@ import terrace from '../../art/sky-terrace.png';
 import ape from '../../art/mandrill.png';
 import arts from '../../art/mountain-arts.png';
 import {bough} from './grove.js';
+import {drawBeast} from '../beast-stride.js';
 
 // Keep these assets out of the overworld's image decode path. Once decoded,
 // the same source sheets serve all three colour keys and every retry.
@@ -39,7 +40,8 @@ export function mountainApe(c,g,e,stage){
   const [sheet,x,y,w,h,px,py,ratio,fx,fy]=frames[pose],s=e.r/ratio;
   const energy=g.fx.reduced?0:1,hit=compression(e,g.time,g.fx.reduced);
   const dip=wind?9*sin(surge*TAU):rush&&pose===2?14*sin(through*3.14):rush?-7:0;
-  const lift=(dip+sin(e.anim*1.44)*2.9)*energy;
+  const walking=pose===0&&e.state==='chase'&&e.travelPose?.amount>.035;
+  const lift=walking?0:(dip+sin(e.anim*1.44)*2.9)*energy;
   const dx=wind?-cos(a)*10*surge:rush?cos(a)*7:0;
   c.save();c.translate(e.x,e.y*DEPTH);
   c.globalAlpha=life;
@@ -51,7 +53,9 @@ export function mountainApe(c,g,e,stage){
   const tilt=pose===4?wind?.19*surge:rush?.19-.39*through:-.18*clamp(e.timer):wind?.08*surge:rush?-.046:0;
   c.rotate(tilt*energy);c.scale(1+hit*.07,1-hit*.19);
   c.globalAlpha=life*spawn;
-  c.drawImage(stage[sheet],x,y,w,h,x-px,y-py,w,h);
+  const paint=()=>c.drawImage(stage[sheet],x,y,w,h,x-px,y-py,w,h);
+  if(walking)drawBeast(c,'mountain',e.travelPose,paint,sign<0);
+  else paint();
   if(e.flash>.02){
     glow(c,-41,-154,161,'#ffb95a',e.flash*4.8);
     gleam(c,-35,-153,56,2.6,'#fff5c5');

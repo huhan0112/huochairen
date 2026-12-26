@@ -2,6 +2,8 @@ import alea from 'alea';
 import {site,nearbyShrines} from './maple-shrine.js';
 import {TILE} from './world-scale.js';
 import {need,killXP,MAX_LEVEL} from './growth.js';
+import {books} from './realms/scrolls.js';
+import {records,validRecords,volumeFor,volumeAt,complete,tickWindows} from './realms/journey.js';
 
 // Positions are pegged to the four-way lanes shared by chunk corners.
 // Every macro-region has its own ferry. Its river bank is chosen independently
@@ -37,7 +39,7 @@ export function compassAngle(word){
   return i<0?null:i*Math.PI/4;
 }
 export function direction(p,s,last=''){
-  return distance(p,s)<=(s.kind==='bell'?150:135)?'已抵达':bearing(p,s,last)+'方';
+  return distance(p,s)<=(s.kind==='bell'||volumeFor(s.kind)?150:135)?'已抵达':bearing(p,s,last)+'方';
 }
 // Keep the displayed destination across a bisector. Discovery and entry
 // still use the real nearest site, including after a large movement or load.
@@ -114,9 +116,52 @@ export function nearestFerry(land,x,y){
   }
   return best;
 }
+// The two new gates use different lanes from the existing crossroads.
+// Their RNG never advances the generator for scenery, encounters or loot.
+const gateCache=new WeakMap();
+export function realmGates(land,i,j){
+  let cache=gateCache.get(land);
+  if(!cache)gateCache.set(land,cache=new Map());
+  const id=cellKey(i,j);
+  if(cache.has(id))return cache.get(id);
+  const gates={},bell=ferry(land,i,j),ox=i*SECTOR,oy=j*SECTOR;
+  for(const {id:kind} of books){
+    const rng=alea(land.seed,'realm-gate-v1',kind,i,j),heading=rng()*Math.PI*2;
+    let best,score=-Infinity;
+    for(let n=0;n<42;n++){
+      const angle=heading+n*2.39996323,r=(kind==='wind'?11600:15100)+rng()*2450;
+      const x=ox+(Math.floor(Math.cos(angle)*r/TILE)+.5)*TILE;
+      const y=oy+Math.round(Math.sin(angle)*r/TILE)*TILE;
+      const point={x,y},zone=land.atlas.sample(x,y).zone;
+      const gap=Math.min(distance(point,bell),gates.wind?distance(point,gates.wind):Infinity,
+        distance(point,nearbyShrines(land,x,y)[0]));
+      const value=Math.min(gap,3900)-Math.max(0,land.river(x,y)+65)*9-
+        (zone.type==='maple'?1600:0)-n*4;
+      if(value>score){score=value;best={x,y,id,kind,zone:zone.key}}
+      if(score>3650)break;
+    }
+    gates[kind]=best;
+  }
+  if(cache.size>=36)cache.delete(cache.keys().next().value);
+  cache.set(id,gates);return gates;
+}
+export const localRealms=(land,x,y)=>realmGates(land,Math.round(x/SECTOR),Math.round(y/SECTOR));
+function nearestRealms(land,x,y){
+  const u=Math.round(x/SECTOR),v=Math.round(y/SECTOR),p={x,y};
+  const result={...realmGates(land,u,v)};
+  for(let i=u-1;i<=u+1;i++)for(let j=v-1;j<=v+1;j++){
+    if(i===u&&j===v)continue;
+    const lower=D(x-i*SECTOR,y-j*SECTOR)-18100;
+    if(lower>Math.max(distance(p,result.wind),distance(p,result.forge)))continue;
+    const other=realmGates(land,i,j);
+    for(const {id} of books)if(distance(p,other[id])<distance(p,result[id]))result[id]=other[id];
+  }
+  return result;
+}
 export function readSite(land,key){
   const [kind,id]=key.split(':'),[i,j]=id.split(',').map(Number);
   if(kind==='bell')return ferry(land,i,j);
+  if(volumeFor(kind))return realmGates(land,i,j)[kind];
   const cell=land.atlas.cell(i,j);
   if(cell.type!=='maple')return null;
   const tree=site(land,cell);
@@ -124,8 +169,8 @@ export function readSite(land,key){
 }
 export const landmarkKey=s=>s.kind+':'+s.id;
 export const fmtTime=n=>Math.floor(Math.ceil(n)/60)+':'+String(Math.ceil(n)%60).padStart(2,'0');
-export const titleOf=s=>s.kind==='bell'?'沉钟渡':'丹枫谷';
-export const rankOf=s=>s.kind==='bell'?10:5;
+export const titleOf=s=>volumeFor(s.kind)?.name??(s.kind==='bell'?'沉钟渡':'丹枫谷');
+export const rankOf=s=>volumeFor(s.kind)?.level??(s.kind==='bell'?10:5);
 export function checkPassage(v){
   checked(v&&[1,2].includes(v.layout)&&Number.isInteger(v.stage)&&v.stage>=0&&v.stage<=4);
   checked(v.tide===-1||Number.isFinite(v.tide)&&v.tide>=0&&v.tide<CYCLE);
@@ -137,7 +182,8 @@ export function checkPassage(v){
     blocks.add(row[0]);
   }
   checked(Array.isArray(v.known)&&v.known.length<=12000&&new Set(v.known).size===v.known.length);
-  for(const k of v.known)checked(typeof k==='string'&&/^(bell|maple):-?\d{1,8},-?\d{1,8}$/.test(k));
+  for(const k of v.known)checked(typeof k==='string'&&/^(bell|maple|wind|forge):-?\d{1,8},-?\d{1,8}$/.test(k));
+  checked(validRecords(v));
   checked(typeof v.focus==='string'&&(v.focus===''||v.known.includes(v.focus)));
   checked(v.tide===-1||v.known.some(k=>k.startsWith('bell:')));
   checked(v.tide!==-1||v.stage===0||v.stage===4);
@@ -150,6 +196,8 @@ export class Passage{
     this.pages=new Map();this.known=new Map();this.focus='';this.epoch=0;
     this.signs={};this.headings={};this.shelved='';this.muted='';this.hidden=false;
     this.tide=-1;this.stage=g.run.level>10?4:0;this.hasFerry=false;
+    this.discovered=new Set();
+    this.volumes=records(g.run.level,data?.volumes);
     if(data){
       checkPassage(data);
       this.stage=data.stage;this.tide=data.tide;this.focus=data.focus||'';
@@ -162,6 +210,7 @@ export class Passage{
         const s=readSite(g.land,key);
         checked(s&&this.seen(s.x,s.y)&&landmarkKey(s)===key);this.known.set(key,s);
         if(s.kind==='bell')this.hasFerry=true;
+        this.discovered.add(s.kind);
       }
     }
     this.observe(g);
@@ -169,7 +218,7 @@ export class Passage{
   snapshot(){
     // G changes visibility for this excursion. Only the pin itself belongs
     // to the archive, including when an autosave lands while it is hidden.
-    return {layout:this.layout,stage:this.stage,tide:this.tide,focus:this.focus||this.shelved,known:[...this.known.keys()],
+    return {layout:this.layout,stage:this.stage,tide:this.tide,volumes:records(0,this.volumes),focus:this.focus||this.shelved,known:[...this.known.keys()],
       pages:Array.from(this.pages,([k,v])=>[k,encodePage(v)])};
   }
   seen(x,y){
@@ -202,8 +251,9 @@ export class Passage{
       const marks=this.reveal(u*65,v*65);
       let sites=0;
       this.gate=nearestFerry(g.land,x,y);
+      this.gates=nearestRealms(g.land,x,y);
       const tree=nearbyShrines(g.land,x,y)[0];
-      for(const s of [this.gate,{...tree,kind:'maple'}]){
+      for(const s of [this.gate,{...tree,kind:'maple'},...Object.values(this.gates)]){
         const target=steadySite(g.p,this.signs[s.kind],s);
         this.signs[s.kind]=target;
         this.headings[s.kind]={word:this.bearing(g.p,target),id:target.id};
@@ -211,6 +261,7 @@ export class Passage{
         if(!this.known.has(key)&&distance(s,g.p)<525){
           this.known.set(key,s);this.epoch++;sites++;
           if(s.kind==='bell')this.hasFerry=true;
+          this.discovered.add(s.kind);
           this.message='发现'+titleOf(s)+' · T 查看山河图';
         }
       }
@@ -227,8 +278,13 @@ export class Passage{
     if(this.tide<0&&this.stage<3&&g.run.level>=10&&this.hasFerry){
       this.tide=0;this.epoch++;this.message='沉钟渡已退潮 · 入口开放五分钟';
     }
+    const b=volumeAt(g.run.level),record=b&&this.volumes[b.id];
+    if(b&&!g.run.choices&&!complete(record)&&record.elapsed<0&&this.discovered.has(b.id)){
+      record.elapsed=0;this.epoch++;this.message=b.name+'已开 · 入口开放五分钟';
+    }
   }
   advance(dt){
+    tickWindows(this,dt);
     if(this.tide<0||this.stage>=3)return;
     const t=this.tide,total=t+dt;
     let now=total%CYCLE;
@@ -264,6 +320,8 @@ export class Passage{
   // Hints do not create a waypoint or a save record. A manually selected
   // site stays pinned even after crossing into a different region.
   guideKind(g){
+    const b=volumeAt(g.run.level);
+    if(b&&!complete(this.volumes[b.id]))return b.id;
     return g.run.level>=10&&this.stage<3?'bell':g.run.level>=5&&g.run.level<10?'maple':'';
   }
   guide(g){
@@ -294,6 +352,8 @@ export class Passage{
   // A request for a rumour gives one bearing in words. It never registers a
   // waypoint, opens an unexplored page or enables precise tracking through fog.
   rumour(g){
+    const b=volumeFor(this.guideKind(g));
+    if(b)return this.discovered.has(b.id)?'':b.name+'在'+this.bearing(g.p,this.signs[b.id])+'方。';
     const bell=g.run.level>=10&&this.stage<3;
     if(g.run.level<5||[...this.known.values()].some(s=>s.kind===(bell?'bell':'maple')))return '';
     const s=this.signs[bell?'bell':'maple'];
@@ -301,11 +361,12 @@ export class Passage{
     return bell?'水面传来钟声，听着像在'+dir+'边。':'一片红枫从'+dir+'边飘来，叶上有一道旧印。';
   }
   atGate(g){return distance(g.p,this.gate)<=150}
+  nearbyRealm(g,radius=150){return Object.values(this.gates).find(s=>distance(g.p,s)<=radius)}
   canEnter(g){return this.open&&g.run.level>=10&&this.stage<3&&this.atGate(g)}
   toggle(g){
     if(this.focus){this.pin('');return false}
     const targets=Array.from(this.known.values()).sort((a,b)=>distance(a,g.p)-distance(b,g.p));
-    const selected=g.run.level>=10&&this.stage<3?targets.find(s=>s.kind==='bell')||targets[0]:targets[0];
+    const selected=targets.find(s=>s.kind===this.guideKind(g))||targets[0];
     if(selected)this.pin(landmarkKey(selected));
     return !!selected;
   }

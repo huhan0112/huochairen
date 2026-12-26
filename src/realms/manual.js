@@ -54,6 +54,10 @@ export function openManual(view,which,reduced,leave){
       center=[750-(right+left)*zoom*.5,354-(top+bottom)*zoom*.5];
       return;
     }
+    if(role==='forge'){
+      // Allow room for the swept topknot through a raised hammer pose.
+      top-=28;left-=36;right+=36;
+    }
     const pad=probe.e.boss?36:24;
     zoom=Math.min(probe.e.boss?3.08:3.7,616/(bottom-top+2*pad),1240/(right-left+2*pad));
     center=[750-(right+left)*zoom*.29,338-(top+bottom)*zoom*.5];

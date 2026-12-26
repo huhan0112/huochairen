@@ -1,4 +1,5 @@
 import {skillFor} from './skills.js';
+import {barrier,progressLabel,volumeAt} from './realms/journey.js';
 import {RANKS,GIFTS,preview,need} from './growth.js';
 import {PI,TAU,cos,sin,max,min,clamp,frac,ease,mix,hypot,DEPTH,HERO_SCALE} from './math.js';
 import {glow,gleam,oval,line,poly,offscreen,spear} from './paint.js';
@@ -264,8 +265,8 @@ export function progress(c,g,pause=false,touch=false){
   }else{
     glow(c,0,0,extent+138,'#152f2d',.54,.115);
     const start=-extent+54,end=extent-67;
-    const full=level===10&&g.passage&&!g.passage.done&&amount>=1;
-    const total=full?['圆满 · 取铜','圆满 · 采珠','圆满 · 问钟','齐备 · 开脉'][g.passage.stage]:g.run.xp+' / '+ceiling;
+    const full=barrier(g.passage,level)&&amount>=1,b=volumeAt(level);
+    const total=full?(b?progressLabel(g.passage,b):['圆满 · 取铜','圆满 · 采珠','圆满 · 问钟','齐备 · 开脉'][g.passage.stage]):g.run.xp+' / '+ceiling;
     const lx=-extent+14,rx=extent-9;
     glow(c,lx,0,59,'#0e2827',.68,.38);glow(c,rx,0,80,'#0e2827',.69,.29);
     c.shadowColor='#102320';c.shadowBlur=3*s;

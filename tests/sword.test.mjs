@@ -48,8 +48,8 @@ test('1728 strikes: all forms, 16 directions, three blades and three rates. Only
     const a=i*TAU/16,g=arena(w,speed);
     const fore=target(g,a,104),rear=target(g,a,-120),far=target(g,a,420);
     g.beginCut(c,a);complete(g);
-    near(100-fore.hp,w.power*c.damage*(c.twin?2:1));
-    near(100-rear.hp,c.turn?w.power*c.damage:0);near(far.hp,100);
+    near(100-fore.hp,.90*w.power*c.damage*(c.twin?2:1));
+    near(100-rear.hp,c.turn?.90*w.power*c.damage:0);near(far.hp,100);
     assert.equal(g.stats.hits,c.twin||c.turn?2:1);n++;
   }
   assert.equal(n,1728);
@@ -64,7 +64,7 @@ test('1296 moving starts, including a full reversal and lateral run. No extra hi
     g.startAttack(a,motion);const c=g.p.action.cut;
     assert.equal(c.id,run===-1?'retreat':run===0?'skim':'cut');
     complete(g,motion);
-    near(100-fore.hp,w.power*c.damage);near(100-rear.hp,0);n++;
+    near(100-fore.hp,.90*w.power*c.damage);near(100-rear.hp,0);n++;
   }
   assert.equal(n,1296);
 });
@@ -112,7 +112,7 @@ test('双飞 uses two live hit sets. The separating turn is harmless and one kil
     }
     assert.ok(rest>0);assert.deepEqual(passes,[0,1]);assert.equal(trails.size,2);
     assert.ok([...trails][1].first&&[...trails][1].notch);
-    near(100-survivor.hp,2*w.power*1.75*c.damage);
+    near(100-survivor.hp,2*w.power*.90*1.65*c.damage);
     assert.equal(cues.filter(k=>k==='swish').length,2);
     assert.ok(victim.dead);assert.equal(g.stats.killed,1);assert.equal(g.run.xp,victim.xp);
     assert.equal(g.stats.hits,3);assert.equal(g.feedback.criticalHits,3);
@@ -129,7 +129,7 @@ test('a roll cancelling 双飞 suppresses pass two, while a queued weapon swap w
     assert.equal(g.p.weapon,SWORDS[0]);
     if(cancel)assert.equal(g.p.action.kind,'roll');
     play(g,85);
-    near(100-e.hp,c.damage*(cancel?1:2));assert.equal(g.stats.hits,cancel?1:2);
+    near(100-e.hp,.90*c.damage*(cancel?1:2));assert.equal(g.stats.hits,cancel?1:2);
     assert.equal(g.p.weapon,SWORDS[cancel?0:1]);
   }
 });

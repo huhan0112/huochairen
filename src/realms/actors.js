@@ -1,6 +1,8 @@
 import {drawYan} from './yan/draw.js';
+import {drawSoldier} from './soldier-costume.js';
+import {drawForge} from './forge-costume.js';
 import {DEPTH,HEIGHT,clamp,mix} from '../math.js';
-const {sin,cos,PI,max}=Math,ink='#14191b',gold='#edbd6c',pale='#fff1c8',red='#b0321d';
+const {sin,cos,PI}=Math,ink='#14191b',gold='#edbd6c',pale='#fff1c8',red='#b0321d';
 export function line(c,col,w,...pts){
   c.beginPath();for(const [x,y] of pts)c.lineTo(x,y);
   c.strokeStyle=col;c.lineWidth=w;c.stroke();
@@ -33,15 +35,6 @@ function section(c,a,b,fn){
   const x=b[0]-a[0],y=b[1]-a[1];
   c.save();c.translate(...a);c.rotate(Math.atan2(y,x));fn(Math.hypot(x,y));c.restore();
 }
-function band(c,a,b,w,tint){
-  section(c,a,b,len=>{
-    if(len<2)return;
-    const start=len*.18,end=len*.87;
-    metal(c,tint,[start,-w],[end,-w*.68],[len-1,0],[end,w*.66],[start,w]);
-    line(c,gold,.9,[start+2,-w*.87],[start+2,w*.87]);
-    line(c,'#eabc734c',.8,[start,0],[end,0]);
-  });
-}
 function blade(c,a,b,curve=1){
   section(c,a,b,d=>{
     line(c,ink,4,[-5,0],[4,0]);
@@ -50,29 +43,31 @@ function blade(c,a,b,curve=1){
     line(c,'#ad7231',3,[2,-5],[2,5]);
   });
 }
-function chain(c,a,b,loft,t){
+function chain(c,a,b,loft,t,casting){
   const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-  const n=Math.max(4,Math.ceil(len/6));let p=a;
+  const n=casting?Math.max(10,Math.ceil(len/6)):10;let p=a;
   for(let i=1;i<=n;i++){
-    const u=i/n,q=between(a,b,u);q[1]+=loft*sin(u*PI)+sin(t*11+u*5)*2;
+    const u=i/n,q=between(a,b,u);q[1]+=(loft+sin(t*7+u*5)*1.2)*sin(u*PI);
     line(c,ink,3.3,p,q);line(c,i%2?gold:'#83552f',1.4,p,q);p=q;
   }
   section(c,a,b,d=>{
-    c.beginPath();c.arc(d+4,2,7,PI*.73,PI*2.23);c.strokeStyle=ink;c.lineWidth=4;c.stroke();
+    c.beginPath();c.arc(d+7,0,7,PI*.73,PI*2.23);c.strokeStyle=ink;c.lineWidth=4;c.stroke();
     c.strokeStyle=gold;c.lineWidth=1;c.stroke();
-    poly(c,ink,[d+13,3],[d+8,-5],[d+9,5]);
+    poly(c,ink,[d+14,4],[d+8,1],[d+11,6]);
   });
 }
-function weapons(c,e,g,pose,project){
-  const k=e.role,t=g.time,r=e.rig,u=r.u,m=e.plan;
+function weapons(c,e,g,pose,project,hand){
+  const k=e.role,t=g.time,r=e.rig,m=e.plan;
   const a=project(pose.grip),b=project(pose.tip),tail=project(pose.butt),back=project(pose.arms[1][2]);
   if(k==='saber'){
-    blade(c,back,project(pose.offTip),-1);blade(c,a,b);return;
+    if(hand===1)blade(c,back,project(pose.offTip),-1);
+    else blade(c,a,b);
+    return;
   }
   if(k==='bow'){
     const lean=sin(r.a)*6,L=[a[0]+lean-4*cos(r.a),a[1]-31],R=[a[0]-lean-4*cos(r.a),a[1]+30];
-    const hinge=[a[0]+10*cos(r.a),a[1]];
-    c.beginPath();c.moveTo(...L);c.quadraticCurveTo(hinge[0]+cos(r.a)*6,a[1],...R);
+    const hinge=[a[0]+4*cos(r.a),a[1]];
+    c.beginPath();c.moveTo(...L);c.quadraticCurveTo(hinge[0],a[1],...R);
     c.strokeStyle=ink;c.lineWidth=3.9;c.stroke();c.strokeStyle='#d0954f';c.lineWidth=1.8;c.stroke();
     line(c,'#3b2d1b',1.5,L,back,R);line(c,pale,.7,L,back,R);
     if(m&&!m.launch){
@@ -88,14 +83,14 @@ function weapons(c,e,g,pose,project){
       const st=e.strike,f=1-clamp((t-st.at)/.31)**1.6;
       if(st.launch)tip=between(b,project(st.launch.to),f);
     }
-    chain(c,a,tip,r.weight>.41?3:19,t);return;
+    chain(c,a,tip,mix(16,3,r.weight),t,tip!==b);return;
   }
   if(k==='coal'){
     if(m?.launch||!m&&e.next>t+.35)return;
     disc(c,...a,8,'#772914');disc(c,...a,5,'#f58922');disc(c,...a,2.6,pale);
     poly(c,'#ff9a37',a,[a[0]-6,a[1]-7],[a[0]-2,a[1]-16],[a[0]+4,a[1]-2]);return;
   }
-  const hammer=k==='forge'||k==='shield';
+  const hammer=k==='shield';
   line(c,ink,hammer?6:4.1,tail,b);line(c,hammer?'#b37437':'#a37d4c',hammer?2.4:1.4,tail,b);
   line(c,'#fff2b1',.65,[tail[0],tail[1]-1],[b[0],b[1]-1]);
   disc(c,...tail,2.7,gold);
@@ -136,47 +131,6 @@ function missiles(c,e,t,project){
     section(c,p,q,d=>poly(c,ink,[d+5,0],[d-3,-3],[d-3,3]));
   }
 }
-function armor(c,g,e,p,P,col){
-  const t=g.time,r=e.rig,k=e.role,forge=k==='forge',boss=e.boss;
-  const hip=P(p.pelvis),chest=P(p.chest);
-  line(c,ink,boss?8:6,hip,chest);
-  if(boss||k==='guard'||k==='shield'){
-    section(c,hip,chest,len=>{
-      c.rotate(PI/2);
-      for(let h=-1;h<=1;h++){
-        c.save();c.translate(h*6,-2);c.rotate(-h*.33+clamp(r.lean*.00095,-.19,.19));
-        plate(c,0,0,5.8,10+2*h,col);c.restore();
-      }
-      for(let i=0;i<3;i++)plate(c,0,-len+i*len*.26,10-i,len*.32,col);
-      line(c,'#5e3424',4,[-9,0],[9,0]);line(c,gold,1.4,[-9,0],[9,0]);disc(c,0,0,2.7,gold);
-    });
-  }else plate(c,chest[0],chest[1]-2,7,8,col);
-  if(forge&&g.armored){
-    const [x,y]=between(chest,hip,.36),exposed=e.core>t;
-    disc(c,x,y,8.6,ink);disc(c,x,y,7.1,gold);disc(c,x,y,5.4,exposed?'#fffde8':'#fc681b');
-    if(exposed){disc(c,x,y,14+(g.fx.reduced?0:sin(t*12)*3),'#fff4ae70');disc(c,x,y,6,'white')}
-    else for(const h of [-1,1])line(c,ink,1.1,[x-6,y+h*2],[x+6,y+h*2]);
-  }
-}
-function headgear(c,g,e,p,P,col){
-  const [x,y]=P(p.head),r=e.rig,k=e.role,boss=e.boss;
-  const dx=cos(r.a),dy=sin(r.a),face=dx*5;
-  c.save();c.translate(x,y);c.rotate(.009*r.controls[1]*dx);
-  disc(c,0,0,11.7,ink);
-  if(e.flash>.035)disc(c,0,0,11.7,'#fff3bd66');
-  for(const h of [-1,1]){
-    const u=face+h*(4.7-Math.abs(dx)),v=1+2*dy;
-    line(c,k==='forge'?'#ffcf78':'#fffbe8',1.6,[u+h*2,v-1],[u-h*1.8,v+.8]);
-  }
-  if(boss){
-    metal(c,col,[-14,-4],[-9,-11],[-2,-15],[8,-12],[14,-4]);
-    disc(c,0,-15,2.5,gold);line(c,gold,1.2,[0,-14],[face,-4]);
-    line(c,'#fff6c4',.75,[-12,-5],[12,-5]);
-  }else if(k!=='saber'){
-    metal(c,col,[-17,-5],[-3,-16],[16,-5]);line(c,gold,1,[-13,-5],[13,-5]);
-  }
-  c.restore();
-}
 function rigOverlay(c,p,P){
   const chains=[...p.arms,...p.legs,[p.pelvis,p.chest,p.head],[p.arms[0][0],p.arms[1][0]],
     [p.legs[0][0],p.legs[1][0]],[p.butt,p.grip,p.tip]];
@@ -187,62 +141,16 @@ function rigOverlay(c,p,P){
 }
 export function actor(c,g,e,showRig=false){
   if(e.role==='wind')return drawYan(c,g,e,showRig);
-  const t=g.time,r=e.rig,p=r.pose,s=r.s,k=e.role,m=e.plan;
+  const t=g.time,r=e.rig,p=r.pose,s=r.s,k=e.role;
   const P=v=>[(v[0]-e.x)/s,((v[1]-e.y)*DEPTH-v[2]*HEIGHT)/s];
-  const col=k==='coal'||k==='bow'?'#956b34':g.book?'#623b30':'#24404c';
-  const hip=P(p.pelvis),chest=P(p.chest),head=P(p.head);
-  const side=cos(r.lag)>=0?1:-1,back=cos(r.lag);
-  const air=clamp(r.controls[9]/35),u=r.u;
+  const side=cos(r.lag)>=0?1:-1;
   c.save();c.translate(e.x,e.y*DEPTH);c.scale(s,s);
   if(e.dead){const v=e.fall/e.deathTime;c.globalAlpha=v;c.rotate((1-v)*1.39*side)}
-  disc(c,0,0,(29-air*9),'#30160838',6-air*2);
-  for(const [, ,foot] of p.legs)if(foot[2]<4)disc(c,...P(foot),8,'#33170e3c',2.8);
-  c.save();c.translate(...chest);c.scale(back,1);
-  if(k==='pike'){
-    for(let i=0;i<2;i++){
-      line(c,ink,2,[-2,7],[-15+i*9,-26]);
-      poly(c,i?'#9d4026':'#1a444a',[-15+i*9,-26],[-43+i*4,-28+i*11+4*sin(t*6)],[-12+i*9,-17]);
-    }
-  }else if(k==='forge')for(const h of [-1,1]){
-    const x=-13+h*12,y=-2+h*6;
-    disc(c,x,y,13,ink);disc(c,x,y,11.5,u>(h<0?.12:.5)&&r.weight>.5?'#ff981d':'#bd7b39');
-    disc(c,x,y,8.4,ink);disc(c,x,y,7,'#57362c');
+  if(k==='forge'){
+    drawForge(c,g,e,P);if(showRig)rigOverlay(c,p,P);
+    c.restore();return;
   }
-  if(k==='coal'){
-    plate(c,-13,-2,11,21,'#8c643d');
-    for(let j=0;j<4;j++)disc(c,-20+5*j,-4+sin(j*3)*2,3,'#fd6c20');
-  }
-  c.restore();
-  if(e.boss||k==='saber'){
-    c.save();c.translate(...head);c.scale(back,1);
-    braid(c,t,-2,e.boss?-13:-7,k==='forge'?'#d53617':gold,e.boss?54:35,
-      clamp(-r.lean*.064,-10,9)+r.controls[9]*.32);
-    c.restore();
-  }
-  const depth=chain=>chain[1][1]+chain[2][1];
-  for(const leg of [...p.legs].sort((a,b)=>depth(a)-depth(b))){
-    const [h,knee,foot,toe]=leg.map(P);
-    line(c,ink,4.8,hip,h,knee,foot,toe);
-    if(e.boss||k==='guard'||k==='shield'){band(c,knee,foot,3.6,col);disc(c,...knee,2.7,gold);disc(c,...knee,1.6,ink)}
-  }
-  const arms=[...p.arms].sort((a,b)=>depth(a)-depth(b));
-  function limb(arm){
-    const [sh,el,hand]=arm.map(P);
-    line(c,ink,4.6,chest,sh,el,hand);
-    if(e.boss||k==='guard'||k==='shield'){
-      band(c,el,hand,e.boss?3.8:3.1,col);plate(c,sh[0],sh[1]-3,e.boss?7.9:5.8,6,col);
-    }else line(c,gold,1.7,between(el,hand,.72),between(el,hand,.78));
-  }
-  limb(arms[0]);
-  if(p.grip[1]<p.chest[1]-5)weapons(c,e,g,p,P);
-  armor(c,g,e,p,P,col);headgear(c,g,e,p,P,col);limb(arms[1]);
-  if(p.grip[1]>=p.chest[1]-5)weapons(c,e,g,p,P);
-  for(const arm of arms)disc(c,...P(arm[2]),3.3,ink);
-  if(k==='shield'||k==='guard'){
-    const [x,y]=P(p.arms[1][2]),hot=m?.kind==='rush';
-    c.save();c.translate(x,y);c.rotate(cos(r.a)*r.controls[1]*.017);
-    plate(c,0,-16,11,34,hot?'#c34122':col);disc(c,0,0,6,ink);disc(c,0,0,4,hot?'#fff7c9':gold);c.restore();
-  }
+  drawSoldier(c,g,e,P,hand=>weapons(c,e,g,p,P,hand));
   missiles(c,e,t,P);if(showRig)rigOverlay(c,p,P);
   c.restore();
 }

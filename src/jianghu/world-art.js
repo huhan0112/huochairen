@@ -2,7 +2,9 @@ import {DEPTH,TAU,clamp,dist,ease} from '../math.js';
 import {oval,glow,line} from '../paint.js';
 import {bearing} from '../passage.js';
 import {STORIES,REGIONS,appearance,title,isGuard,rankName} from './routes.js';
-import {definition,drawSprite,drawChest,paintSprite} from './atlas.js';
+import {definition,drawSprite,drawSurface,drawChest,paintSprite} from './atlas.js';
+import {samplePatrol} from './field.js';
+import {drawWalker,waiting} from './walk-art.js';
 
 const rockTypes={rock:'s',rocks:'m',peak:'l',ridge:'l'};
 const {abs,cos,sin,min,max}=Math;
@@ -16,6 +18,23 @@ function stoneArt(e,g){
   const scale=76*e.scale*f.heightRatio/f.visibleHeight;
   e.jade={id,zone,scale,width:f.rect[2]*scale,height:f.rect[3]*scale};
   return e.jade;
+}
+function faultLines(c,w,h,stage){
+  if(stage==='light'){c.fillStyle='#fffbe7';c.fillRect(0,0,w,h);return}
+  const paths=[
+    [[.43,.28],[.49,.41],[.455,.49],[.53,.56],[.51,.67]],
+    [[.46,.49],[.36,.54],[.32,.52],[.22,.63]],
+    [[.53,.56],[.65,.47],[.7,.48],[.83,.31]],
+    [[.51,.67],[.59,.74],[.56,.8],[.62,.94]],
+    [[.355,.54],[.37,.65],[.27,.78],[.15,.8]],
+    [[.65,.47],[.61,.38],[.64,.33],[.57,.11]]
+  ];
+  const weight=min(w,h)*(.005+stage*.003);
+  for(const path of paths.slice(0,[0,1,3,6][stage])){
+    const pts=path.map(([x,y])=>[w*x,h*y]);
+    line(c,pts,'#182828db',weight*1.7);
+    line(c,pts.map(([x,y])=>[x+weight*.56,y-weight*.34]),'#ffe2aeb0',weight*.51);
+  }
 }
 export function stone(c,g,e,shadow=false){
   if(!g.jianghu||!rockTypes[e.kind])return false;
@@ -32,16 +51,28 @@ export function stone(c,g,e,shadow=false){
   const overlap=ease(abs(e.x-g.p.x),width*.59,width*.16)*ease((e.y-g.p.y)*DEPTH,-16,27)*ease((e.y-g.p.y)*DEPTH,height+34,height*.61);
   c.save();c.translate(x,y);c.globalAlpha=(.19+.81*growth)*(1-.65*overlap);
   if(growth<1){c.beginPath();c.rect(-width,-height*growth,width*2,height*1.6);c.clip()}
-  const phase=e.dead?left>.72?'cracked':left>.31?'burst':'debris':e.flash>.017?'cracked':null;
-  if(phase){
-    const name='rock_'+zone+'_'+phase;
-    drawSprite(c,name,0,0,{width:width*(phase==='burst'?1.34:1),alpha:e.dead?min(1,left*9):1});
-  }else{
+  if(!e.dead||left>.54){
+    c.save();
+    // Large stones keep their footing. Small stones translate as one rigid
+    // body, without changing their aspect ratio, outline or collision shape.
+    const hit=clamp(e.flash/.109);
+    if(!g.fx.reduced&&e.kind==='rock'&&hit>0){
+      const kick=1.8*hit*sin((1-hit)*10);
+      c.translate(cos(e.hitA)*kick,sin(e.hitA)*kick*DEPTH);
+    }
+    if(e.dead)c.globalAlpha*=ease(left,.54,.88);
     drawSprite(c,id,0,0,{scale});
     if(e.hp<e.maxHp){
-      const dx=width*.13;
-      line(c,[[-dx,-height*.62],[0,-height*.49],[-dx*.4,-height*.31],[dx*.66,-height*.19]],'#243d38bf',1.6);
+      const loss=1-e.hp/e.maxHp,stage=loss<.36?1:loss<.68?2:3;
+      drawSurface(c,id,scale,stage,.62+loss*.38,faultLines);
     }
+    if(hit>0)drawSurface(c,id,scale,'light',hit*(g.fx.reduced?.12:.53),faultLines);
+    c.restore();
+  }
+  if(e.dead){
+    const burst=ease(left,1,.68)*ease(left,.24,.47);
+    drawSprite(c,'rock_'+zone+'_burst',0,0,{width:width*1.24,alpha:burst});
+    drawSprite(c,'rock_'+zone+'_debris',0,0,{width,alpha:ease(left,.51,.28)*min(1,left*9)});
   }
   c.restore();return true;
 }
@@ -52,8 +83,13 @@ export function queueField(c,g,queue){
     if(!nearFrame(s,g.cam,616))continue;
     queue.push({encounter:s,y:s.y});
   }
-  for(const n of j.people){
-    if(!nearFrame(n,g.cam,140))continue;
+  for(const actor of j.people){
+    if(!nearFrame(actor,g.cam,160))continue;
+    const speaking=actor.role!=='passer'&&j.focus?.id===actor.s.id;
+    const witness=actor.role==='passer'&&j.activity?.id===actor.s.id&&j.activity.code==='exposed';
+    const pause=speaking?j.attentionAt:witness?j.activity.watchAt:null;
+    const sample=actor.route?samplePatrol(actor,pause??(j.clock+j.watchTime)):actor;
+    const n=speaking||witness?{...sample,moving:false}:sample;
     oval(c,n.x+1,n.y*DEPTH,22,6,'#232d2842');
     queue.push({person:n,y:n.y});
   }
@@ -63,6 +99,7 @@ function pose(n,j,g){
   const time=action?g.time-action.at:99;
   const speak=j.dialog?.id===s.id||j.focus?.id===s.id;
   if(n.role==='passer'&&action?.code==='exposed')return time<.78?'folk-1':time<1.7?'folk-2':'folk-3';
+  if(n.moving)return n.actor+'-stride';
   if(n.role==='owner'){
     if(action?.code==='returned')return time<1.1?'merchant-2':'merchant-3';
     if(!j.done(s)&&speak)return 'merchant-1';
@@ -85,8 +122,11 @@ export function person(c,g,n){
   if(!f)return;
   const x=n.x,y=n.y*DEPTH,scale=74/f.referenceHeight;
   const facingPlayer=j.focus?.id===n.s.id&&n.role!=='passer';
-  const flip=facingPlayer?g.p.x>x:cos(n.a)>0;
-  drawSprite(c,id,x,y,{scale,flip});
+  const flip=facingPlayer?g.p.x>x:n.moving&&n.travelPose?.dx?n.travelPose.dx>0:cos(n.a)>0;
+  if(!drawWalker(c,id,x,y,74,flip,n.travelPose)){
+    if(id.endsWith('-idle'))waiting(c,id,x,y,scale,flip,j.clock+j.watchTime+n.s.x);
+    else drawSprite(c,id,x,y,{scale,flip});
+  }
   if(n.role==='passer'||j.done(n.s)&&!(n.s.kind==='forest'&&j.hasLetter()))return;
   const badge=STORIES[n.s.kind]?.[3];
   if(badge)paintSprite(c,badge,x-14,y-110,28,28);

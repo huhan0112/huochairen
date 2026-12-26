@@ -3,7 +3,9 @@ import {Renderer} from '../render.js';
 import {DEPTH,TAU,clamp,ease} from '../math.js';
 import {offscreen,line,oval,glow,poly,sprite} from '../paint.js';
 import {paintFootfalls} from '../seal/footfalls.js';
-import {guardVisual} from './guard-trial.js';
+import {guardVisual,guardHeight} from './guard-trial.js';
+import {drawWalker,waiting} from './walk-art.js';
+import {drawBeast} from '../beast-stride.js';
 import {drawSprite,definition,paintSprite} from './atlas.js';
 import {guardDais} from './world-art.js';
 
@@ -140,7 +142,19 @@ function terrain(art,g,r){
   }
   return plate;
 }
-const actorSize={wolf:98,ape:140,chief:116,scorpion:109,bamboo:99};
+export function guardBody(c,e,v,x,y,h,time){
+  const mobile=v.phase==='chase'||v.phase==='idle';
+  const walking=mobile&&e.travelPose?.amount>.035;
+  const scale=h/definition(v.frame).referenceHeight;
+  if(walking&&['wolf','ape','scorpion'].includes(e.actor)){
+    c.save();c.translate(x,y);c.scale((v.flip?-1:1)*h/200,h/200);
+    drawBeast(c,e.actor,e.travelPose,()=>drawSprite(c,v.frame,0,0,{scale:scale*200/h}),v.flip);
+    c.restore();
+  }else if(!(mobile&&drawWalker(c,v.frame,x,y,h,v.flip,e.travelPose,time+e.id))){
+    if(mobile)waiting(c,v.frame,x,y,scale,v.flip,time+e.id);
+    else drawSprite(c,v.frame,x,y,{scale,flip:v.flip});
+  }
+}
 function artFx(c,g,e,v,h){
   const f=definition(v.fx);
   if(!f)return;
@@ -169,7 +183,7 @@ class GuardPaper{
   actor(c,g,e){
     const v=guardVisual(e),f=definition(v.frame);
     if(!f)return false;
-    const x=e.x,y=e.y*DEPTH,h=actorSize[e.actor]||79,fx=definition(v.fx);
+    const x=e.x,y=e.y*DEPTH,h=guardHeight(e),fx=definition(v.fx);
     c.save();c.globalAlpha=v.alpha;
     oval(c,x+4,y+1,e.r*1.15,e.r*.44,'#1b352d66');
     if(fx&&fx.layer!=='front')artFx(c,g,e,v,h);
@@ -177,7 +191,7 @@ class GuardPaper{
       const n=g.fx.reduced?3:1+Math.min(3,Math.floor(g.time/.31));
       drawSprite(c,'rise-'+n,x,y,{width:h*2.48,alpha:clamp((1.27-g.time)*4)});
     }
-    drawSprite(c,v.frame,x,y,{scale:h/f.referenceHeight,flip:v.flip});
+    guardBody(c,e,v,x,y,h,g.time);
     if(fx&&fx.layer==='front')artFx(c,g,e,v,h);
     if(e.hurt>0&&!e.dead)glow(c,x,y-h*.47,h*.48,'#ffd486',.42*clamp(e.hurt/.12));
     if(!e.dead){

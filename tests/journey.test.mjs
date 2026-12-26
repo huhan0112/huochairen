@@ -74,7 +74,7 @@ test('physical power and actual guaranteed crit multiply live hits, scenery give
   const e=spawn(g,107,0,2,true);e.hp=e.maxHp=100;
   run(g,65,{fire:false,aim:0,click:false});
   g.tick(STEP,{...NEUTRAL,click:true,aim:0});run(g,75,{aim:0});
-  assert.ok(Math.abs(e.hp-(100-1.13*2*1.75))<1e-6);
+  assert.ok(Math.abs(e.hp-(100-1.13*.90*2*1.65))<1e-6);
   assert.equal(g.run.xp,0);
   for(let k=0;k<5;k++){
     const h=arena();h.run.stats.power=9000;

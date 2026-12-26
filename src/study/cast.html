@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>画中行 · 群像步态</title>
+<style>
+@font-face{font-family:brush;src:url(data:font/woff2;base64,__BRUSH__) format('woff2')}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#fbf6e9,#e6e2d4);color:#233e37;font:18px/1.5 KaiTi,STKaiti,"Microsoft YaHei",serif}
+main{width:min(95vw,1680px,166vh);min-width:915px;padding:18px 0}
+header,nav,section,footer,#people,.speed{display:flex;align-items:center;gap:8px}
+header,footer{justify-content:space-between}
+h1{font:clamp(32px,3.25vw,51px)/1.15 brush,KaiTi,serif;letter-spacing:.09em;margin:0}
+h1 small{font:17px KaiTi,serif;vertical-align:middle;color:#6c7467}
+button,select{font:inherit;color:inherit;cursor:pointer;padding:4px 11px;line-height:1.5;border:1px solid transparent;background:none;white-space:nowrap}
+button:hover,select:hover{background:#b7774d18;color:#9f3a24}
+button[aria-pressed=true]{background:#26453d;color:#fff8e7}
+nav button{font-size:clamp(18px,1.65vw,23px);padding:5px 14px}
+nav button[aria-pressed=true]{background:none;color:#a73b24;border-bottom:2px solid}
+#people{gap:4px;margin:13px 0 15px;border-top:1px solid #beb8a3;padding-top:12px}
+#people button{font-size:clamp(15px,1.3vw,20px)}
+canvas{display:block;width:100%;height:auto;cursor:pointer;box-shadow:0 0 0 1px #71817355,0 8px 24px #192b210d}
+section{margin:15px 0 12px;font:14px "Microsoft YaHei",sans-serif;gap:9px}
+section button,select{border:1px solid #acb09d}
+#play{color:#fff8e9;background:#a13b27;min-width:72px;border-color:#a13b27}
+input{flex:1;min-width:100px;accent-color:#a13b27;cursor:ew-resize}
+output{font:14px Consolas,monospace;min-width:90px;color:#596d5f}
+footer{border-top:1px solid #beb8a3;padding-top:11px;color:#657369;font-size:16px}
+#hint{color:#334e41}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #a03d27;outline-offset:2px}
+</style>
+<main>
+<header><h1>画中行 <small>群 像 步 态</small></h1><nav id="groups" aria-label="角色分组"></nav></header>
+<div id="people" aria-label="选择角色"></div>
+<canvas width="1440" height="560" aria-label="同速步态对照，单击暂停或继续"></canvas>
+<section>
+  <button id="play">暂停</button><button id="prev" title="左方向键">上一帧</button><button id="next" title="右方向键">下一帧</button>
+  <input id="timeline" type="range" min="0" max="720" value="0" aria-label="定位到指定时刻"><output id="time">0.00 / 6 s</output>
+  <div class="speed"><button id="slow" aria-pressed="false">半速</button><button id="normal" aria-pressed="true">原速</button></div>
+  <select id="mode" aria-label="动作">
+    <option value="walk">行走</option><option value="run">快跑</option><option value="stop">起步与收步</option><option value="still">停步</option>
+    <option value="patrol" id="route">往返巡行</option>
+  </select>
+  <button id="turn">转身</button><button id="lineup" aria-pressed="false">主角与双将</button>
+</section>
+<footer><span id="hint">正在展开画卷…</span><span>空格播放或暂停　← → 逐帧</span></footer>
+</main>
+<script>__DATA__</script>
+<script>__CODE__</script>
+<script>
+const byId=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const paper=Cast.backdrop(Before?720:1440),modes=byId('mode'),bar=byId('timeline');
+let index=Cast.roster.findIndex(p=>p.id==='hook'),sign=1,speed=1,running=true,frame=0,last=0,reel;
+let lineup=false,bones=false,base=0;
+const wide=Cast.backdrop(1440);
+const groups=[...new Set(Cast.roster.map(r=>r.group))];
+function buttons(id,items,selected,onClick){
+  byId(id).replaceChildren(...items.map(([k,text])=>{
+    const b=document.createElement('button');b.textContent=text;
+    b.setAttribute('aria-pressed',String(k===selected));b.onclick=()=>onClick(k);return b;
+  }));
+}
+function show(){
+  if(!reel)return;
+  reel.seek(frame+base);reel.paint(ctx,bones);bar.value=Math.round(frame);
+  byId('time').textContent=(frame/120).toFixed(2)+' / '+(+bar.max/120).toFixed(1)+' s';
+}
+function choose(i,group=false){
+  index=i;lineup=group;base=0;
+  const p=Cast.roster[i];
+  buttons('groups',groups.map((g,k)=>[k,g]),p.kind,k=>choose(Cast.roster.findIndex(v=>v.kind===k)));
+  buttons('people',Cast.roster.flatMap((v,k)=>v.kind===p.kind?[[k,v.name]]:[]),i,choose);
+  byId('lineup').setAttribute('aria-pressed',String(lineup));
+  byId('route').disabled=lineup||p.kind!==0;
+  modes.querySelector('[value="stop"]').disabled=lineup;
+  if(modes.selectedOptions[0].disabled)modes.value='walk';
+  const route=modes.value==='patrol';
+  bar.max=route?Math.round(120*2*Math.PI/(p.id==='villager'?.55:.72)):720;
+  reel=lineup?Cast.lineup(modes.value,sign,wide):Cast.reel(i,Before,modes.value,sign,paper);frame=0;last=0;
+  byId('hint').textContent=lineup?'同一缩放下对照身形和步态。按 B 查看骨骼。':(Before?'左为原版，右为新版。':'当前为新版。')+
+    (route?'按江湖巡行路线往返，镜头跟随角色。':modes.value==='still'?'定点观察站姿和呼吸。':
+      '画面采用直线移步，实际路线随场景变化。')+(p.kind===3?' 按 B 查看骨骼。':'');
+  show();
+}
+function play(flag){running=flag;last=0;byId('play').textContent=running?'暂停':'继续'}
+function nudge(d){play(false);frame=Math.max(0,Math.min(+bar.max,Math.round(frame)+d));show()}
+function rate(v){
+  speed=v;byId('slow').setAttribute('aria-pressed',String(v===.5));
+  byId('normal').setAttribute('aria-pressed',String(v===1));
+}
+function draw(t){
+  if(running&&last){
+    frame+=Math.min(100,t-last)*.12*speed;
+    if(frame>=+bar.max){
+      frame-=+bar.max;
+      if(modes.value!=='stop'&&modes.value!=='patrol')base+=+bar.max;
+    }
+    show();
+  }
+  last=t;requestAnimationFrame(draw);
+}
+ctx.fillStyle='#ebe7d7';ctx.fillRect(0,0,1440,560);ctx.fillStyle='#496151';ctx.textAlign='center';
+ctx.font='32px KaiTi,serif';ctx.fillText('正在展开画卷…',720,280);
+async function start(){
+  await Promise.all([Cast.prepare(),document.fonts.ready]);choose(index);
+  byId('play').onclick=canvas.onclick=()=>play(!running);
+  byId('prev').onclick=()=>nudge(-1);byId('next').onclick=()=>nudge(1);
+  byId('slow').onclick=()=>rate(.5);byId('normal').onclick=()=>rate(1);
+  byId('turn').onclick=()=>{const f=frame;sign*=-1;choose(index,lineup);frame=f;show()};
+  byId('lineup').onclick=()=>choose(index,!lineup);
+  modes.onchange=()=>choose(index,lineup);
+  bar.oninput=()=>{play(false);frame=+bar.value;show()};
+  window.addEventListener('keydown',ev=>{
+    if(ev.target===modes||ev.metaKey||ev.altKey||ev.ctrlKey)return;
+    if(ev.code==='KeyB'&&(lineup||Cast.roster[index].kind===3)){bones=!bones;show()}
+    else if(ev.code==='Space')play(!running);
+    else if(ev.key==='ArrowLeft'||ev.key==='ArrowRight')nudge(ev.key==='ArrowRight'?1:-1);
+    else return;ev.preventDefault();
+  });
+  requestAnimationFrame(draw);
+}
+start().catch(err=>{byId('hint').textContent='画卷未能展开。'+err.message;console.error(err)});
+</script>
+</html>

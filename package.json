@@ -13,6 +13,8 @@
     "report:survival": "node tests/survival-grid.mjs",
     "build:realms": "node src/realms/build.mjs",
     "build:yan": "node src/realms/yan/build.mjs",
+    "build:gait": "node src/study/build.mjs",
+    "build:cast": "node src/study/build-cast.mjs",
     "build:preview": "node scripts/build-preview.mjs",
     "check:art": "node scripts/field-art.mjs",
     "test": "node --test tests/*.test.mjs src/realms/*.test.mjs src/realms/yan/*.test.mjs"

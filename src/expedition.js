@@ -12,6 +12,10 @@ import {need} from './growth.js';
 import {materialGuide} from './passage-guide.js';
 import {DEPTH,AIM_LIFT} from './math.js';
 import {area} from './ecology.js';
+import {books} from './realms/scrolls.js';
+import {admit} from './realms/challenge.js';
+import {volumeFor,canBreak,breakthrough,opened,complete,secondsLeft} from './realms/journey.js';
+import {RealmView,realmLedger,displayRelics,gateStatus,introduction,portrait,relic} from './realms/field-view.js';
 
 const compass='<svg class="north" viewBox="-41 -58 82 104"><circle cy="4" r="32" stroke="#696a52" fill="#f9f5e3aa"/><circle cy="4" r="26" stroke="#958768" stroke-dasharray="1 4" fill="none"/><path d="M0 -32L7 4 0 38 -7 4Z" fill="#263f3d"/><path d="M0 -32L7 4H-7Z" fill="#a63d22"/><path d="M-38 4L0 0 38 4 0 8Z" fill="#967a4f"/><text y="-37" font-family="KaiTi,serif" font-size="19" fill="#273a31" text-anchor="middle">北</text></svg>';
 const art=(i)=>'<span class="icon" data-i="'+i+'"><img alt="'+GOODS[i].name+'" draggable="false"></span>';
@@ -26,7 +30,7 @@ export class Expedition{
   constructor({sound,save,leave}){
     this.sound=sound;this.save=save;this.leave=leave;
     this.host=document.createElement('section');this.host.id='expedition';this.host.hidden=true;
-    this.host.setAttribute('aria-label','山河图与开脉');document.body.append(this.host);
+    this.host.setAttribute('aria-label','山河图与境界突破');document.body.append(this.host);
     this.root=this.host.attachShadow({mode:'open'});
     this.root.innerHTML='<style>'+style+'</style><div id="main"></div>';
     this.el=this.root.querySelector('#main');
@@ -45,7 +49,13 @@ export class Expedition{
   get pass(){return this.field.passage}
   q(s){return this.el.querySelector(s)}
   clear(){this.keys.clear();this.guard=this.left=this.click=false;this.mouse=this.skill=this.evade=this.sword=null;if(this.game)clearCombatInput(this.game.p)}
-  blur(){this.clear();if(this.fighting)this.pause()}
+  blur(){
+    this.clear();if(this.fighting)this.pause();
+    if(this.scene==='intro'){
+      this.introHeld=true;this.sound.pause(true);
+      this.q('[data-do="skip"]').textContent='已暂停 · 按空格迎战';
+    }
+  }
   openGuard(g,assets,site,settings){
     this.field=g;this.assets=assets;this.options=settings;
     this.host.hidden=false;this.guardSite=site;this.start(false);
@@ -56,9 +66,12 @@ export class Expedition{
     this.homeView=null;this.game=null;this.view=null;this.entered=false;
     this.clear();this.sound.pause(true);
     if(type==='gate')this.selected=landmarkKey(this.pass.gate);
+    this.atEntrance=!settings.fromBag&&volumeFor(type)?type:null;
+    if(this.atEntrance)this.selected=landmarkKey(this.pass.gates[type]);
     this.show(type);
   }
   exit(ascended=false){
+    this.visit?.leave();this.visit=null;this.atEntrance=null;this.realmTarget=this.film=null;
     if(this.guardSite){this.game?.recall();this.guardSite=null}
     this.chart?.destroy();this.chart=null;this.clear();
     this.host.hidden=true;this.scene='away';this.el.replaceChildren();
@@ -69,42 +82,48 @@ export class Expedition{
   }
   pictures(){
     for(const im of this.el.querySelectorAll('.icon img:not([src])'))im.src=tideLoot;
+    if(this.q('.token'))displayRelics(this.el);
   }
   show(type){
     const p=this.pass,g=this.field;
-    if(this.guardSite){
-      if(id==='retry'&&this.scene==='lost'){this.start(false);return}
-      if(id==='record'&&this.scene==='unwritten'){this.finishGuard();return}
-    }
+    const volume=volumeFor(type);
     if(this.chart){
       this.homeView=[this.chart.x,this.chart.y,this.chart.zoom];
       this.chart.destroy();this.chart=null;
     }
+    if(this.atEntrance!==type)this.atEntrance=null;
     this.scene=type;this.clear();this.sound.pause(true);
     this.game=this.view=this.canvas=this.timer=this.gauge=null;
-    const title=type==='map'?'山河图':type==='goods'?'开脉三物':'沉钟渡';
+    const title=volume?.name||(type==='map'?'山河图':type==='goods'?'开脉三物':'沉钟渡');
     const sub=type==='map'?'行卷':type==='goods'?'行囊':'秘境';
     const count=p.known.size;
     const gate=[...p.known.values()].find(s=>s.kind==='bell');
     const where=area(g.land,g.p.x,g.p.y).name;
-    const foot=type==='map'?'<span><kbd>T</kbd>合卷　　滚轮缩放　·　拖动平移　·　空格回到自身　·　Home 总览</span><span>已发现 '+count+' 处地标　·　未探明处隐于云雾</span>':
+    const foot=volume?'<span><kbd>Esc</kbd>返回　　<kbd>T</kbd>山河图</span><span>'+
+      (this.atEntrance===type?'山门计时中':'查看材料时停表')+'　·　'+(this.options.guest?'本次试游不存档':'随当前角色存档')+'</span>':
+      type==='map'?'<span><kbd>T</kbd>合卷　　滚轮缩放　·　拖动平移　·　空格回到自身　·　Home 总览</span><span>已发现 '+count+' 处地标　·　未探明处隐于云雾</span>':
       '<span><kbd>Esc</kbd>返回　　<kbd>T</kbd>山河图</span><span>'+(type==='gate'?(p.stage>=3?'三关已结算':p.tide<0?'十级首次开渡':this.options.paused?'山野暂停中':'渡口页面随潮汐走时'):'查看材料时潮汐暂停')+'　·　'+(this.options.guest?'本次试游不存档':'随当前角色存档')+'</span>';
     const tabs=cmd('map','山河图',type==='map'?'on':'')+cmd('goods','开脉材料',type==='goods'?'on':'')+
-      (gate?cmd('gate','沉钟渡',type==='gate'?'on':''):'')+cmd('leave',this.options.fromBag?'返回行囊 ↩':'返回山野 ↩','back');
+      (gate?cmd('gate','沉钟渡',type==='gate'?'on':''):'')+
+      books.map(b=>cmd(b.id,b.name,b===volume?'on':'')).join('')+
+      cmd('leave',this.options.fromBag?'返回行囊 ↩':'返回山野 ↩','back');
     this.el.innerHTML='<div class="sheet"><header><div class="flex"><h1>'+title+'</h1><span class="seal">'+sub+'</span><small>画 中 行　／　'+g.run.level+' 级<br>'+where+'</small></div><div class="nav">'+tabs+'</div></header><main></main><footer>'+foot+'</footer></div>';
     const main=this.q('main');
     if(type==='map'){
       main.className='map';
       const {maple:tree,bell}=p.signs;
       const row=(s,level)=>'<span><i>'+titleOf(s)+'</i><b>'+p.direction(g.p,s)+'</b><small>'+
-        (g.run.level<level?level+' 级开放':s.kind==='bell'&&p.stage>=3?'已完成':p.known.has(landmarkKey(s))?nSteps(g.p,s):'未探明')+'</small></span>';
-      const bearings='<div class="bearings" aria-label="相对侠客的方位">'+row(tree,5)+row(bell,10)+'</div>';
+        (g.run.level<level?level+' 级开放':s.kind==='bell'&&p.stage>=3||volumeFor(s.kind)&&complete(p.volumes[s.kind])?'已完成':
+          p.known.has(landmarkKey(s))?nSteps(g.p,s):'未探明')+'</small></span>';
+      const bearings='<div class="bearings" aria-label="相对侠客的方位">'+row(tree,5)+row(bell,10)+
+        books.map(b=>row(p.signs[b.id],b.level)).join('')+'</div>';
       main.innerHTML='<div class="mapbox"><canvas aria-label="山河图，滚轮缩放，拖动平移"></canvas><div class="landmarks"></div><div class="place"><b>所在</b>　'+where+'　·　'+g.run.level+' 级'+bearings+'</div>'+compass+'<div class="ruler"><b></b><span></span></div><div class="controls"><button data-do="overview" title="总览已探索区域（Home）" aria-label="总览已探索区域"><svg viewBox="0 0 24 24" width="64%" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/><path d="M6 16l5-8 3 5 1-2 3 5Z"/></svg></button><button data-do="plus" title="放大">＋</button><button data-do="center" title="回到侠客身边">◎</button><button data-do="minus" title="缩小">−</button></div></div><aside></aside>';
       this.chart=new Chart(this.q('.mapbox'),g,this.assets,key=>{this.selected=key;this.sidebar()});
       if(this.homeView)[this.chart.x,this.chart.y,this.chart.zoom]=this.homeView;
       else if(g.run.level>1&&p.pages.size>5)this.chart.zoom=.149;
       this.sidebar();
-    }else if(type==='goods')this.goods(main);
+    }else if(volume)realmLedger(this,main,volume,btn);
+    else if(type==='goods')this.goods(main);
     else this.gate(main);
     this.pictures();
   }
@@ -119,7 +138,11 @@ export class Expedition{
     const known=selected?rankOf(selected)+' 级　·　'+p.direction(g.p,selected)+'　·　'+nSteps(g.p,selected):'身在此处　·　以侠客为中心';
     const focused=!!selected&&p.focus===this.selected;
     let detail,buttons='';
-    if(gate){
+    const volume=volumeFor(kind);
+    if(volume){
+      detail='<h3>'+gateStatus(g,volume)+'</h3><p>'+volume.theme+'。首胜收集三关信物，圆满后突破'+volume.realm+'。</p>';
+      buttons+=btn(kind,'查看三关与材料　↗');
+    }else if(gate){
       detail='<h3>'+this.tideStatus()+'</h3><p>退潮五分钟，涨潮十分钟。入渡后可从容迎战，三关合得开脉所需。</p>';
       buttons+=btn('gate','查看渡口与材料　↗');
     }else if(selected){
@@ -128,8 +151,8 @@ export class Expedition{
       if(distance(g.p,selected)<=135)buttons+=btn('shrine','前往古枫印　↗');
     }else{
       detail='<h3>山川入画</h3><p>'+(sites.length?'点击地图上的地标，或用下方箭头翻看已发现的地点。':'云雾下不显示地形和入口。走近古枫或江岸铜钟后，地标会留在这幅画卷里。')+'</p>';
-      if(p.rumour(g))buttons+=btn('listen',g.run.level>=10&&p.stage<3?'循声寻渡':'听风寻枫',true);
-      buttons+=btn('goods',p.ready(g.run)?'材料齐备 · 去开脉':'查看进阶材料　↗');
+      if(p.rumour(g))buttons+=btn('listen',volumeFor(p.guideKind(g))?'听风辨向':g.run.level>=10&&p.stage<3?'循声寻渡':'听风寻枫',true);
+      buttons+=btn(g.run.level>=30?'forge':g.run.level>=20?'wind':'goods',p.ready(g.run)?'材料齐备 · 去开脉':'查看进阶材料　↗');
     }
     if(selected)buttons+=btn('follow',focused?'取消追踪':'追踪此地　→',true);
     else if(!sites.length&&!p.rumour(g))buttons+=btn('center','回到侠客身边',true);
@@ -137,8 +160,13 @@ export class Expedition{
     const turn=sites.length?'<div class="pages">'+cmd('prev','‹')+'<span>'+(at?'地标 '+at+' / '+sites.length:'已发现 '+sites.length+' 处')+'</span>'+cmd('next','›')+'</div>':'';
     const panel=this.q('aside');
     panel.innerHTML='<div class="eyebrow">'+(selected?'发现地标':'当前地区')+'</div><h2>'+title+'</h2><div class="jade">'+known+'</div><canvas class="region"></canvas><div class="section">'+detail+'</div><div class="tail">'+turn+buttons+'</div>';
-    const pic=panel.querySelector('canvas'),src=sheet?.[gate?1:0]||sheet||this.assets.landscape.parts.field[0];
-    pic.width=src.width;pic.height=src.height;pic.getContext('2d').drawImage(src,0,0);
+    const pic=panel.querySelector('canvas');
+    if(volume){
+      const image=new Image();image.className='region';image.alt=volume.boss;image.src=portrait(volume);pic.replaceWith(image);
+    }else{
+      const src=sheet?.[gate?1:0]||sheet||this.assets.landscape.parts.field[0];
+      pic.width=src.width;pic.height=src.height;pic.getContext('2d').drawImage(src,0,0);
+    }
     this.chart.selected=this.selected;this.chart.draw();
   }
   tideStatus(){
@@ -189,8 +217,26 @@ export class Expedition{
   }
   act(id){
     const p=this.pass,g=this.field;
-    if(['map','goods','gate'].includes(id)){this.show(id);return}
+    if(this.guardSite){
+      if(id==='retry'&&this.scene==='lost'){this.start(false);return}
+      if(id==='record'&&this.scene==='unwritten'){this.finishGuard();return}
+    }
     if(id==='leave'){this.exit();return}
+    if(this.visit){
+      if(id==='skip'&&this.scene==='intro'){this.start(true);return}
+      if(id==='record'&&this.scene==='unwritten'){this.finishRealm();return}
+      if(id==='retry'&&this.scene==='lost'){this.start(true);return}
+      if(id==='nextRoom'&&this.scene==='won'&&this.visit.room<3){this.prepareRealm();return}
+      if(id==='ledger'&&this.scene==='won'&&this.visit.room===3){
+        const b=this.visit.book;this.visit.leave();this.visit=null;this.atEntrance=null;
+        this.show(b.id);return;
+      }
+      if(id!=='pause'&&id!=='resume')return;
+    }
+    if(volumeFor(id)){this.show(id);return}
+    const volume=volumeFor(this.scene);
+    if(volume&&this.realmAction(id,volume))return;
+    if(['map','goods','gate'].includes(id)){this.show(id);return}
     if(id==='field'||id==='listenBell'){
       if(id==='listenBell'){
         // A rumour restores the bearing while preserving any manual pin.
@@ -225,18 +271,72 @@ export class Expedition{
     else if(id==='pause')this.pause();
     else if(id==='resume'&&this.scene==='paused'){this.scene='battle';this.q('.shade')?.remove();this.clear();this.sound.pause(false)}
   }
+  realmAction(id,b){
+    const g=this.field,heading=b.name+'　／　'+b.level+' 级';
+    if(id==='admit'){
+      this.visit=admit(g,b,(...a)=>this.sound.play(...a));
+      if(this.visit){this.entered=true;this.options.fromBag=false;this.options.paused=false;this.prepareRealm()}
+    }else if(id==='trackRealm'){
+      if(this.pass.pin(landmarkKey(this.realmTarget))){this.options.fromBag=false;this.exit()}
+    }else if(id==='realmRules'){
+      this.dialog('山门有时','<p>达到对应等级并发现山门后，先开五分钟，再闭十分钟，循环往复。</p>'+
+        '<p>山野、山门和关内交战时计时，暂停、看图、整理行囊和离线时停表。</p>'+
+        '<p>入关后没有时限。失手可原关重试，离开后保留首胜信物，下次开门再续。每关以当前行装满血入场。</p>',
+        btn('dismiss','明白了',true),heading);
+    }else if(id==='breakRealm'&&canBreak(g,b)){
+      this.dialog('突破'+b.realm,'<div class="summary">'+b.rooms.map((r,i)=>'<div>'+relic(b,i)+r[1]+' × '+r[2]+'</div>').join('')+
+        '</div><p>确认后消耗三种信物，升至 '+(b.level+1)+' 级，保留 '+(g.run.xp-need(b.level))+' 点额外经验。</p><p>'+b.gift+' · '+b.bonus+'</p>',
+        btn('dismiss','暂缓')+btn('confirmRealm','确认突破',true),heading);
+    }else if(id==='confirmRealm'&&canBreak(g,b)){
+      if(breakthrough(g,b,this.save))this.exit(true);
+      else this.dialog('画卷未能写入','<p>经验和信物已保留。请检查存储空间或其他窗口，再重试。</p>',
+        btn('dismiss','返回')+btn('confirmRealm','重试写入',true),heading);
+    }else return false;
+    return true;
+  }
+  prepareRealm(){
+    if(this.visit.room!==2){this.start(true);return}
+    const b=this.visit.book;
+    this.clear();this.view=this.game=this.canvas=null;
+    this.scene='intro';this.introHeld=false;this.sound.unlock();this.sound.pause(false);
+    this.film=introduction(this,b,'<div class="filmTools">'+btn('leave','离开秘境')+btn('skip','空格　跳过 ›',true)+'</div>');
+  }
+  finishRealm(){
+    const g=this.game,b=this.visit.book,[room,name,n,,tip,story]=b.rooms[g.room];
+    const heading=b.name+'　／　'+room;
+    if(g.status==='lost'){
+      this.scene='lost';this.save();
+      this.dialog(g.lastBlow?'败于'+g.lastBlow:'暂退一步','<p>'+tip+'</p><p>已过关卡保留。原地重试不受闭门影响。</p>',
+        btn('leave','返回山野')+btn('retry','重试本关　F',true),heading);
+    }else if(!this.visit.finish(g,this.save)){
+      this.scene='unwritten';
+      this.dialog('信物尚未入卷','<p>本关胜利尚未保存。请检查存储空间或其他窗口。直接离开将放弃本关进度。</p>',
+        btn('leave','放弃本关')+btn('record','重试写入　F',true),heading);
+    }else{
+      this.scene='won';
+      const next=b.rooms[this.visit.room];
+      this.dialog(name+' × '+n,relic(b,g.room)+'<p>'+story+'</p><p>'+(next?'下一关 · '+next[0]+'。'+next[4]:
+        '三物已齐。'+b.level+' 级经验满后，可从行囊确认突破'+b.realm+'。')+'</p>',
+        btn('leave','返回山野')+(next?btn('nextRoom','继续闯关　F',true):btn('ledger','查看突破　F',true)),heading);
+    }
+  }
   start(continuing){
     const g=this.field,sound=(...a)=>this.sound.play(...a);
     const site=this.guardSite;
-    const game=site?new GuardTrial(g,site,sound):continuing?new TideTrial(this.pass.stage,g,sound):challenge(g,sound);
+    const game=this.visit?this.visit.start():site?new GuardTrial(g,site,sound):continuing?new TideTrial(this.pass.stage,g,sound):challenge(g,sound);
     if(!game)return;
+    this.film=null;
     this.chart?.destroy();this.chart=null;
     this.entered=true;this.options.fromBag=false;this.options.paused=false;this.game=game;this.scene='battle';this.clear();this.sound.unlock();this.sound.pause(false);
-    const info=site?(site.kind==='raid'?'山路相逢':regionName(site.zone)+'　/　'+rankName(site.rank)):'沉钟渡　/　'+['壹','贰','叁'][game.index];
-    const heading=site?game.rule.name:GOODS[game.index].phase;
-    const View=site?GuardView:FerryView;
+    const info=this.visit?game.rule.name+'　／　第 '+(game.room+1)+' 关':site?(site.kind==='raid'?'山路相逢':regionName(site.zone)+'　/　'+rankName(site.rank)):'沉钟渡　/　'+['壹','贰','叁'][game.index];
+    const heading=this.visit?game.rule.rooms[game.room][0]:site?game.rule.name:GOODS[game.index].phase;
+    const View=this.visit?RealmView:site?GuardView:FerryView;
     this.el.innerHTML='<div class="arena"><canvas aria-label="'+heading+'战斗"></canvas><div class="hud"><div class="row"><div class="panel"><small>'+info+'</small><h3>'+heading+'</h3></div><div class="panel objective"><b></b><div class="hp" hidden><i></i></div><small></small></div><div class="panel player"><div class="row2"></div><div class="hp"><i></i></div><small></small>　'+cmd('pause','暂停')+'</div></div><div class="panel info">WASD 移动　左键挥剑　右键弹反　Shift 闪避　1–'+(game.gear[5]===-1?'3':'4')+' 换剑　Q 突击　E 解围</div></div></div>';
     const canvas=this.q('canvas');
+    if(this.visit){
+      canvas.parentElement.classList.add('realmArena');
+      canvas.insertAdjacentHTML('beforebegin','<div class="realmScene" aria-hidden="true"></div>');
+    }
     this.canvas=canvas;this.view=new View(canvas.getContext('2d'),this.assets,game);
     canvas.oncontextmenu=e=>e.preventDefault();
     canvas.onmousemove=e=>{if(this.fighting)this.mouse=[e.clientX,e.clientY]};
@@ -253,6 +353,11 @@ export class Expedition{
   pause(){
     if(!this.fighting)return;
     this.scene='paused';this.clear();this.sound.pause(true);
+    if(this.visit){
+      const b=this.visit.book,r=b.rooms[this.game.room];
+      this.dialog('暂歇片刻','<p>'+r[4]+'</p><p>'+skillHelp(this.game.p.weapon)+'</p><p>离开保留已过关卡，再入场需等山门开放。</p>',
+        btn('leave','返回山野')+btn('resume','继续挑战',true),b.name+' · '+r[0]);return;
+    }
     if(this.guardSite){
       this.dialog('暂歇片刻','<p>侧绕石柱可以拉开距离。离开后守卫回防，下次可从头挑战。</p><p>'+skillHelp(this.game.p.weapon)+'</p>',btn('leave','返回山野')+btn('resume','继续挑战',true),this.game.rule.name);return;
     }
@@ -263,6 +368,10 @@ export class Expedition{
     if(k==='Tab'||k==='Space'||k.startsWith('Arrow'))e.preventDefault();
     if(e.repeat)return;
     if(k==='KeyM'){this.sound.mute();return}
+    if(this.scene==='intro'){
+      if(['Escape','Enter','Space','KeyF'].includes(k))this.act('skip');
+      return;
+    }
     if(this.fighting){
       if(['Escape','KeyP','Tab'].includes(k))return this.pause();
       this.keys.add(k);
@@ -273,6 +382,11 @@ export class Expedition{
       return;
     }
     if(this.q('.shade')){
+      if(this.visit&&this.scene!=='paused'){
+        if(k==='Escape')this.exit();
+        else if(k==='Enter'||k==='KeyF')this.act(this.scene==='lost'?'retry':this.scene==='unwritten'?'record':this.visit.room===3?'ledger':'nextRoom');
+        return;
+      }
       if(this.guardSite&&this.scene!=='paused'){
         if(k==='Escape')this.exit();
         else if(k==='Enter'||k==='KeyF')this.act(this.scene==='lost'?'retry':this.scene==='unwritten'?'record':'leave');
@@ -290,6 +404,10 @@ export class Expedition{
       // A keyboard return is a fresh look from the hero. Clicking the map
       // tab instead preserves an intentional pan while comparing materials.
       this.homeView=null;this.selected='';this.show('map');return;
+    }
+    if(volumeFor(this.scene)&&(k==='KeyF'||k==='Enter')){
+      const button=this.q('.ledger .primary:not(:disabled)');if(button)this.act(button.dataset.do);
+      return;
     }
     if(k==='KeyF'&&this.scene==='goods'&&this.q('.ledger [data-do="enter"]')){
       this.act('enter');return;
@@ -313,7 +431,8 @@ export class Expedition{
     const x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),y=down('KeyS','ArrowDown')-down('KeyW','ArrowUp');
     const len=Math.hypot(x,y)||1,g=this.game;
     let aim=null;
-    if(this.mouse){
+    if(this.mouse&&this.visit)aim=this.view.aim(this.mouse);
+    else if(this.mouse){
       const focus=g.feedback.focusView(g);
       const ax=((this.mouse[0]-innerWidth*.5)/this.view.scale+focus.dx)/focus.zoom+g.cam.x-g.p.x;
       const ay=(((this.mouse[1]-innerHeight*.5)/this.view.scale+focus.dy)/focus.zoom+AIM_LIFT)/DEPTH+g.cam.y-g.p.y;
@@ -338,6 +457,24 @@ export class Expedition{
     }
   }
   step(dt,commands){
+    if(this.scene==='intro'){
+      if(!this.introHeld&&this.film(dt))this.act('skip');
+      return;
+    }
+    if(this.atEntrance===this.scene&&!this.options.paused&&!this.q('.shade')){
+      const b=volumeFor(this.scene),x=this.pass.volumes[b.id];
+      if(x.elapsed<0||complete(x))return;
+      const was=opened(x),before=Math.ceil(secondsLeft(x));
+      this.pass.advance(dt);
+      if(was!==opened(x)){this.show(b.id);this.save()}
+      else if(before!==Math.ceil(secondsLeft(x))){
+        const text=gateStatus(this.field,b);
+        this.q('[data-clock]').textContent=text;
+        const closed=this.q('[data-do="admit"]:disabled');if(closed)closed.textContent=text;
+        if(Math.ceil(secondsLeft(x))%15===0)this.save();
+      }
+      return;
+    }
     if(this.scene==='gate'&&this.pass.tide>=0&&this.pass.stage<3&&!this.el.lastElementChild?.classList.contains('shade')&&!this.options.paused){
       const p=this.pass,was=p.open,before=Math.ceil(p.remaining);
       p.advance(dt);
@@ -352,9 +489,12 @@ export class Expedition{
     }
     if(!this.fighting)return;
     const game=this.game;
-    game.step(commands||this.input());if(!this.guardSite)this.pass.advance(dt);
+    game.step(commands||this.input());
+    if(this.visit)this.visit.sync();
+    if(!this.guardSite)this.pass.advance(dt);
     if(game.status==='fighting')return;
     this.paint();this.clear();this.sound.pause(true);
+    if(this.visit){this.finishRealm();return}
     if(this.guardSite){this.finishGuard();return}
     const m=GOODS[game.index];
     if(game.status==='won'&&completeRoom(this.field,game)){
@@ -371,6 +511,7 @@ export class Expedition{
     if(!this.view||!this.fighting&&!force)return;
     const g=this.game,w=g.waves,p=g.p,b=w.boss;
     this.view.draw();
+    if(this.visit){this.view.hud(this);return}
     const guard=this.guardSite;
     const message=guard?(b.dead?'清理余敌':b.name)+'　·　余 '+w.remaining+' 人':g.index===0?'渡卫　'+w.remaining+' / 3':g.index===1?'潮眼　'+w.remaining+' / 2':'守钟人'+(b&&b.hp<=b.maxHp*.5?'　·　回响':'');
     const hint=guard?(!w.alert?'向北靠近，留意守卫':b?.move&&!b.dead?b.skillName+'　·　'+(guardHints[b.actor]||'看准起手再侧闪'):'绕过山石，回身出剑'):g.index===2&&b?.move?(b.move.kind==='quake'?'震地　·　抬锤时退开':'横锤　·　右键弹反'):notices[g.index];

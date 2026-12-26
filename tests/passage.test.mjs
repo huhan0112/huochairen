@@ -69,7 +69,7 @@ test('fog covers unseen land; hints and backtracking never leak pins, trails or 
   const negative={x:-46010,y:-66000};move(g,negative);
   const state=p.snapshot();move(g,t,140);move(g,s);move(g,negative);
   assert.deepEqual(p.snapshot(),state);
-  assert.deepEqual(Object.keys(state).sort(),['focus','known','layout','pages','stage','tide']);
+  assert.deepEqual(Object.keys(state).sort(),['focus','known','layout','pages','stage','tide','volumes']);
   assert.ok(state.pages.every(([,bits])=>bits.length===64));
   const g2=restore(snapshot(g));assert.deepEqual(g2.passage.snapshot(),state);
   assert.ok(g2.passage.seen(negative.x,negative.y));assert.ok(!g2.passage.seen(negative.x+2800,negative.y));

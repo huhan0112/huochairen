@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {UPPER_SCALE} from '../src/proportions.js';
+import {HERO_ARM} from '../src/proportions.js';
 import {Game,NEUTRAL} from '../src/game.js';
 import {STEP,HERO_SCALE,sub,hypot,offset,cos,sin} from '../src/math.js';
 import {SWORDS,FORMS,BY_ID} from '../src/weapons.js';
@@ -17,8 +17,8 @@ function arena(weapon,speed){
 function checkHands(g){
   const p=g.p,q=p.pose,b=q.blade;
   for(const [s,j,w] of [q.left,q.right]){
-    assert.ok(Math.abs(distance(s,j)-21*UPPER_SCALE)<.001);
-    assert.ok(Math.abs(distance(j,w)-22*UPPER_SCALE)<.001);
+    assert.ok(Math.abs(distance(s,j)-21*HERO_ARM)<.001);
+    assert.ok(Math.abs(distance(j,w)-22*HERO_ARM)<.001);
   }
   assert.equal(b.hand,q.right[2]);
   if(p.weapon===sun){
@@ -83,7 +83,7 @@ test('the sabre contact, hit, and trail use the same wrist, one hit per active p
     };
     for(let i=0;p.action&&i<160;i++)g.tick(STEP);
     assert.deepEqual(seen,sides);
-    assert.ok(Math.abs(100-e.hp-moon.power*cut.damage*sides.length)<.001);
+    assert.ok(Math.abs(100-e.hp-moon.power*cut.damage*.9*sides.length)<.001);
   }
 });
 test('cancelling with a dash retires both hit sets, and swapping removes the secondary blade',()=>{

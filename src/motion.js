@@ -1,4 +1,5 @@
 import {clamp,cos,sin,abs,hypot,ease,decay,mix,wrap} from './math.js';
+import {brakeFeet} from './gait.js';
 
 // One sample per unfrozen player tick. These timers never own player input,
 // collision history, equipment, or the attack clock.
@@ -27,11 +28,14 @@ export function advanceMotion(g,dt,input){
   const angle=wrap(p.a-m.a);
   m.turn=mix(m.turn,!ac?clamp(angle/(15*dt),-1,1):0,decay(23,dt));
   m.a=p.a;
+  if(walking||ac||m.stop>=.31)m.brake=null;
   if(walking&&!m.walk){m.launch=0;m.stop=1}
-  if(!walking&&m.walk&&m.speed>92){
+  if(!walking&&!ac&&m.walk&&m.speed>48){
+    brakeFeet(p,m,dt);
     m.stop=0;m.stopA=m.moveA;m.stopPower=clamp(m.speed/280);m.launch=1;
   }
   m.walk=walking;m.speed=speed;m.moveA=p.moveA;
+  m.carry=mix(m.carry||0,ease(p.run,.02,.32),decay(walking?13:11,dt));
   if(m.weapon!==p.weapon){
     m.weapon=p.weapon;m.swap=m.release=0;m.pending=false;m.finish=2;
   }
@@ -110,12 +114,12 @@ export function actingControls(p,base){
   lean(c,a+Math.PI/2,-4.3*turn*p.run);
   if(launch){
     lean(c,p.moveA,6*launch);shift(c,p.moveA,3*launch);
-    c.drop+=5.2*launch;c.pitch-=.127*launch;c.off+=7*launch;
+    c.drop+=3.25*launch;c.pitch-=.127*launch;c.off+=7*launch;
   }
   if(stop){
     // Hips run past the heels, shoulders check backwards, tip follows.
     shift(c,m.stopA,5.5*stop);lean(c,m.stopA,-10.5*stop);
-    c.drop+=8.8*stop;c.handZ+=5*stop;c.off-=8*stop;
+    c.drop+=4.65*stop;c.handZ+=5*stop;c.off-=8*stop;
     c.pitch+=(heavy?.13:.23)*stop;c.arm+=.28*stop;
   }
   if(hit||recover){

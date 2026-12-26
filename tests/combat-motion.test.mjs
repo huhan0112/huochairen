@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {UPPER_SCALE} from '../src/proportions.js';
+import {HERO_ARM} from '../src/proportions.js';
 import {Game,NEUTRAL} from '../src/game.js';
 import {STEP,sub,offset,hypot,cos,sin} from '../src/math.js';
 import {Practice} from '../src/practice/session.js';
@@ -19,8 +19,8 @@ const distance=(a,b)=>hypot(...sub(a,b));
 function checkJoints(p){
   const q=p.pose.display||p.pose;
   for(const [s,e,h] of [q.left,q.right]){
-    assert.ok(Math.abs(distance(s,e)-21*UPPER_SCALE)<.001);
-    assert.ok(Math.abs(distance(e,h)-22*UPPER_SCALE)<.001);
+    assert.ok(Math.abs(distance(s,e)-21*HERO_ARM)<.001);
+    assert.ok(Math.abs(distance(e,h)-22*HERO_ARM)<.001);
   }
   assert.equal(q.right[2],q.blade.hand);
   if(p.weapon.twoHanded)assert.ok(distance(q.left[2],offset(q.blade.hand,q.blade.dir,-14))<.001);

@@ -8,8 +8,10 @@ import {Land} from './world.js';
 import {nearbyShrines} from './maple-shrine.js';
 import {Waves} from './waves.js';
 import {Passage} from './passage.js';
+import {barrier} from './realms/journey.js';
 import {massOf,resist,impactTime} from './inertia.js';
 import {poseAt,changePose,cloth} from './rig.js';
+import {strideSpan} from './gait.js';
 import {advanceDrape} from './drape.js';
 import {Effects} from './effects.js';
 import {Feedback} from './feedback.js';
@@ -18,6 +20,8 @@ import {chooseCut,passBounds,passAt,defencePoint} from './technique.js';
 import {PI,TAU,STEP,DEPTH,HERO_SCALE,CAMERA_LIFT,wrap,mix,clamp,cos,sin,hypot,angleMix,decay,exp,atan2,dist,toward,segmentT,max,min,abs,ease,blend,rand} from './math.js';
 import {spawn,swarm} from './spirits.js';
 import {healInterval,primed} from './threats.js';
+import {inField,basicCut,fieldBlock,contactResponse,resisting,openingBlow,
+  BASIC_DAMAGE,CRITICAL_DAMAGE,WOUND_GUARD,HEAL_AMOUNT,REGEN_DELAY} from './field-balance.js';
 
 import {Journey,killXP,pressure,MAX_LEVEL} from './growth.js';
 
@@ -55,6 +59,7 @@ export class Game{
     this.cam={x:0,y:-CAMERA_LIFT,halfW:710,halfH:562};
     this.fx=new Effects();this.feedback=new Feedback();this.sound=sound;
     this.time=0;this.age=0;this.started=false;this.quiet=quiet;
+    this.tailwind=this.windCD=this.ward=this.wardCD=0;
     this.foes=[];this.changed=new Set();
     this.hurtFlash=0;this.spawnIn=.28;this.seq=0;this.killsToHeal=0;
     this.stats={killed:0,broken:0,cut:0,strikes:0,hits:0,dashes:0,rolls:0,downs:0,hurt:0,blocked:0,
@@ -75,9 +80,8 @@ export class Game{
     return true;
   }
   advanceLevel(){
-    // Once an old, higher-level scroll has crossed this gate it never loses
-    // the unlock. A fresh level ten retains surplus XP until the ritual.
-    if(this.passage&&!this.passage.done&&this.run.level===10)return false;
+    // A milestone holds surplus XP until the player confirms the ritual.
+    if(barrier(this.passage,this.run.level))return false;
     return this.run.advance();
   }
   grant(e){
@@ -162,7 +166,7 @@ export class Game{
     for(const key of ['q','e'])if(p.cooldown[key]>0)p.cooldown[key]=max(0,p.cooldown[key]-dt);
     if(p.pendingSkill)expireSkill(p,this.time);
     p.heal+=dt;
-    if(p.heal>8&&p.hp<p.maxHP&&p.down<=0){this.heal(20);p.heal=4}
+    if(p.heal>REGEN_DELAY&&p.hp<p.maxHP&&p.down<=0){this.heal(HEAL_AMOUNT);p.heal=REGEN_DELAY-4}
     for(const e of this.changed){
       e.flash=max(0,e.flash-dt);
       e.stun=max(0,e.stun-dt);
@@ -371,7 +375,7 @@ export class Game{
       const aim=angleMix(free,input.aim??p.a,ease(p.wait,0,.23));
       p.a=angleMix(p.a,aim,decay(18,dt));
     }
-    const vel=329*control;
+    const vel=329*control*(this.tailwind>this.time&&!p.action?1.18:1);
     const targetX=vel*input.mx,targetY=vel*input.my;
     p.vx=normal?mix(p.vx,targetX,decay(moving?24:31,dt)):0;
     p.vy=normal?mix(p.vy,targetY,decay(moving?24:31,dt)):0;
@@ -391,8 +395,8 @@ export class Game{
     p.run=mix(p.run,normal?clamp((moving?distance:stride)/267):0,decay(20,dt));
     const alignment=cos(p.moveA-p.a);
     const combat=ac?.kind==='attack'?1:ease(p.wait,0,.23);
-    const length=mix(144,98+46*max(0,alignment)+18*max(0,-alignment),combat);
-    p.strideLength=mix(p.strideLength||144,length,decay(26,dt));
+    const length=mix(strideSpan(stride),98+46*max(0,alignment)+18*max(0,-alignment),combat);
+    p.strideLength=mix(p.strideLength||length,length,decay(26,dt));
     // A running lunge also covers ground. Counting only the input speed
     // would leave the rear foot anchored well beyond its physical reach.
     const push=normal&&moving&&ac?.kind==='attack'?(distance-stride)*ease(p.run,.28,.81):0;
@@ -540,10 +544,11 @@ export class Game{
     const strong=!!(c.thrust||c.turn||c.strong),leaf=e.mat==='leaf';
     const growth=this.run.stats;
     const critical=e.mat==='shade'&&Math.random()*100<(ac.crit??growth.crit);
-    const blocked=e.mat==='shade'&&defend(this,e,a,c);
+    const blocked=e.mat==='shade'&&(defend(this,e,a,c)||fieldBlock(this,e,a,ac));
     if(blocked)ac.shield=true;
     const extra=e.mat==='shade'?specialHit(this,e,ac,blocked):0;
-    const dmg=p.weapon.power*(c.damage+extra)*(ac.power??growth.power)/100*(critical?1.75:1)*(blocked?.3:1);
+    const base=c.damage*(e.mat==='shade'&&basicCut(ac)?BASIC_DAMAGE:1);
+    const dmg=p.weapon.power*(base+extra)*(ac.power??growth.power)/100*(critical?CRITICAL_DAMAGE:1)*(blocked?.3:1);
     const stone=e.mat==='rock'||e.mat==='earth',wood=e.mat==='tree';
     e.hp=max(0,e.hp-dmg);e.dead=e.hp<=0;
     e.hitA=a;e.flash=leaf?.074:.109;e.stun=leaf?.015:c.hitstop+.037;
@@ -553,7 +558,9 @@ export class Game{
     }
     if(e.mat==='shade'||e.animal){
       const mass=massOf(p.weapon);
-      const force=c.kick*(e.elite?.52-.39*e.resolve:1)*(e.animal?1:mass.push)*(blocked?.07:e.mat==='shade'?.74:1);
+      const response=e.animal?1:contactResponse(this,e,ac,blocked);
+      const force=c.kick*response*(e.elite?.52-.39*e.resolve:1)*(e.animal?1:mass.push)*(blocked?.07:e.mat==='shade'?.74:1);
+      e.stun*=response;
       if(e.elite&&!e.dead)e.stun*=1-.89*e.resolve;
       // Project the deflection partly along the live edge velocity.
       const prev=ac.prev?.tip,tip=p.pose.edge.tip;
@@ -567,7 +574,7 @@ export class Game{
       if(e.animal)e.flee=.81;
       else {
         e.hurt=.12;this.lastCombat=this.time;
-        e.hitAt=this.time;e.crush=(e.elite?.168:.265)*(strong?1.12:1)*(critical?1.24:1)*mass.push;
+        e.hitAt=this.time;e.crush=(e.elite?.168:.265)*(strong?1.12:1)*(critical?1.24:1)*mass.push*max(.28,response);
         e.elastic=e.elite?.241:.196;
         e.finish=c.turn?'turn':c.thrust?'pierce':c.lift?'lift':'split';
         if(e.dead){
@@ -585,11 +592,12 @@ export class Game{
         }
         else if(e.move){
           const canStagger=!e.elite&&!blocked&&e.state==='wind'&&this.time>=(e.poiseUntil||0)
-            &&(e.kind===3?strong:e.kind!==4&&e.timer>e.move.wind*.39);
+            &&!resisting(e,this.time)&&(e.kind===3?strong||inField(this)&&openingBlow(this,ac):
+              e.kind!==4&&e.timer>e.move.wind*.39);
           if(canStagger){cancelMove(e,.31);e.poiseUntil=this.time+2.35}
           else e.stun=e.kx=e.ky=0;
         }else if(blocked){e.stun=0;e.kx=e.ky=0}
-        else if(!e.elite&&e.state!=='recover')e.state='chase';
+        else if(!e.elite&&e.state!=='recover'&&!(resisting(e,this.time)&&e.state==='wind'))e.state='chase';
         press(this,e,ac,blocked);
         if(e.dead){
           if(p.focus===e)p.focus=null;
@@ -600,7 +608,7 @@ export class Game{
               const interval=healInterval(this.run.level,this.age);
               this.killsToHeal+=Math.min(interval,e.credit??1);
               if(this.killsToHeal>=interval){
-                this.killsToHeal-=interval;this.heal(20);
+                this.killsToHeal-=interval;this.heal(HEAL_AMOUNT);
               }
             }
           }
@@ -659,11 +667,20 @@ export class Game{
     const guardScale=deflect(this,e);
     if(!guardScale)return;
     multiple*=guardScale;
+    const protectedHit=this.ward>this.time&&!e.ground&&e.move?.kind!=='quake'&&
+      !['fissure','maple','潮眼'].includes(e.cause);
+    if(protectedHit){
+      this.ward=0;
+      if(this.note)this.note('护劲卸力');
+      else p.answer={label:'护劲卸力',until:this.time+.55};
+    }
     this.lastInjury=e.cause||e.move?.kind||ROLES[e.kind]||'墨灵';
     const a=toward(e,p);
-    p.kx=cos(a)*243;p.ky=sin(a)*243;
-    p.recoilA=a;p.recoil=1;p.immune=1.06;p.wound=.215;p.heal=0;
-    const damage=min(p.hp,20*(e.strength||1)*multiple*100/(100+this.run.stats.armor),p.maxHP*.48);
+    const shove=inField(this)&&e.elite&&e.move?.kind==='quake'?328:243;
+    p.kx=cos(a)*shove;p.ky=sin(a)*shove;
+    p.recoilA=a;p.recoil=1;p.immune=WOUND_GUARD;p.wound=.215;p.heal=0;
+    const direct=min(20*(e.strength||1)*multiple*100/(100+this.run.stats.armor),p.maxHP*.48);
+    const damage=min(p.hp,direct*(protectedHit?.7:1));
     p.hp=max(0,p.hp-damage);p.healthAt=this.time;this.feedback.hero(this,'pain',damage);
     this.stats.hurt++;this.lastCombat=this.time;
     this.fx.shakeAt(a,4.9);
@@ -672,6 +689,7 @@ export class Game{
     if(p.hp<=0){
       p.down=1.18;p.action=null;p.focus=null;this.swapNotice=null;p.formHistory.length=0;p.formIndex=0;p.freeze=0;p.vx=p.vy=0;
       this.stats.downs++;
+      this.tailwind=this.windCD=this.ward=this.wardCD=0;
       this.run=new Journey();this.age=0;this.killsToHeal=0;this.seq=0;this.lights=[];
       this.deathNotice=3.2;this.feedback.focus=null;this.survey=null;this.roadCredit=0;this.lastSkill=null;
       clearCombatInput(p);p.cooldown.q=p.cooldown.e=0;

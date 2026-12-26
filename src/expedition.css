@@ -135,3 +135,36 @@ aside .pages{display:flex;align-items:center;justify-content:space-between;gap:.
 .summary{display:flex;align-items:center;gap:.64em}.summary .icon{width:4em;height:4em;margin:0 auto}.summary>div{flex:1;text-align:center;font-size:1em}
 @media(min-aspect-ratio:2/1){.sheet{padding-inline:4vw}.hero{grid-template-columns:minmax(0,1fr) 28em}.hero img{object-position:center 61%}.card .icon{width:12em;height:12em}}
 @media(max-aspect-ratio:3/2){#main{font-size:min(1.38vw,1.92vh)}.sheet{padding:0 1.58em}.map{grid-template-columns:minmax(0,1fr) 20em}.hero{grid-template-columns:minmax(0,1fr) 22.4em}.card .icon{width:11.5em;height:11.5em}.stage .icon{width:4.45em;height:4.45em}}
+/* The formal dual-volume encounter uses the same 1440 × 810 frame as practice. */
+.nav{gap:1.12em}
+.nav button{letter-spacing:.045em}
+.realmLedger .roomArt{position:relative;flex:1;min-height:5em;margin:1em 0 2.2em;background-position:center;background-size:cover;border:1px solid #ad9773}
+.realmLedger .roomArt .token{position:absolute;bottom:-1.75em;right:.7em;width:6.2em;height:6.2em;border:1px solid #ac8a5a;border-radius:50%;background-color:#faf2d9;mix-blend-mode:normal;box-shadow:0 .2em .8em #271b1340}
+.icon.token{background-image:var(--relics);background-size:300% 200%;background-repeat:no-repeat}
+.realmLedger .card .meta{min-height:2.7em;gap:.45em;line-height:1.4;font-size:.92em}
+.realmLedger .card .meta small{white-space:nowrap}
+.realmLedger .card p{min-height:4.86em}
+.realmLedger .ledger{padding-top:.85em;margin-top:.85em;gap:1.1em}
+.realmLedger .ledger button{white-space:nowrap}
+.realmLedger .ledger .instructions{font-size:.96em}
+.realmArena{inset:50% auto auto 50%;transform:translate(-50%,-50%);overflow:hidden;width:min(100vw,177.77778vh);height:min(100vh,56.25vw);font-size:min(1.19vw,2.08vh);isolation:isolate}
+.realmArena .realmScene,.realmArena>canvas{position:absolute;inset:0}
+.realmArena .realmScene{pointer-events:none}
+.realmScene canvas{position:absolute}
+.realmArena .objective{max-width:31em}
+.realmArena .objective .hp{position:relative}
+.realmArena .objective .hp:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 34.6%,#fff7cd 34.6% 35.2%,transparent 35.2% 69.7%,#fff7cd 69.7% 70.3%,transparent 70.3%)}
+.movie{position:absolute;inset:0;background:#101516;color:#fff4d5;overflow:hidden}
+.movie .scene,.movie canvas{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.movie .road{height:100%;width:auto;min-width:100%;position:absolute;object-fit:cover;right:0;top:0}
+.movie .matte{position:absolute;inset:0;background:linear-gradient(#061a1b59,transparent 31%,transparent 60%,#081419ef);box-shadow:inset 0 2em #101716,inset 0 -2em #101716}
+.movie canvas{clip-path:inset(2em 0);pointer-events:none}
+.movie .inscription{position:absolute;left:6%;bottom:8.6%;text-shadow:0 .2em .6em #110907}
+.movie h2{display:inline-block;font-size:4.5em;letter-spacing:.16em;line-height:1.1}
+.movie .seal{font-size:.21em;vertical-align:top;line-height:1.3}
+.movie .role{font-size:1.24em;color:#ffe2ac;letter-spacing:.16em;display:inline-block;margin-right:.9em}
+.movie .quote{font-size:1.38em;letter-spacing:.32em;margin-top:.58em;padding-top:.55em;border-top:1px solid #ffdf9f8c}
+.movie #ink{position:absolute;inset:0;background:#101716;pointer-events:none}
+.filmTools{position:absolute;bottom:7%;right:3.4%;display:flex;gap:1em}
+.filmTools .plain{color:#fff5da;background:#1e211e99}
+@media(max-aspect-ratio:3/2){.nav{gap:.87em;font-size:1em}.realmLedger .card .meta{font-size:.87em}.realmLedger .ledger{gap:.76em}.realmLedger .ledger button{padding:.66em .88em}}

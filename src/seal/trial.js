@@ -6,7 +6,9 @@ import {mountIdle} from '../rig.js';
 import {Game,NEUTRAL} from '../game.js';
 import {followArena} from '../arena.js';
 import {STEP} from '../math.js';
+import {advanceTravel} from '../locomotion.js';
 import {Journey} from '../growth.js';
+import {giftsOf} from '../realms/journey.js';
 import {SWORDS} from '../weapons.js';
 import {setLook} from '../drape.js';
 import {advanceFootfalls} from './footfalls.js';
@@ -49,6 +51,7 @@ export class SealTrial extends Game{
     else visualMask=dressAppearance(this.p,gear,this.series,glamour);
     // A challenge owns a detached Journey. A defeat can only reset this copy.
     this.run=travel?new Journey(travel.run):example(d);this.base=this.run.stats;this.gear=gear.slice();
+    this.gifts=giftsOf(travel?.passage);
     this.p.weapon=SWORDS[travel?.sword??sword]||SWORDS[0];
     this.steel=player([false,false,false,false,false,true],0).weapon;
     if(gear[5]>=0){
@@ -95,6 +98,9 @@ export class SealTrial extends Game{
     this.followArena();
     // A rush originating near the rim may end just outside the ward.
     for(const e of this.foes)if(!e.dead&&!e.move&&!e.withdraw)this.land.separate(e,e.r);
+    const boss=this.waves.boss;
+    if(boss&&!boss.actor&&!boss.rig&&!boss.dead)
+      advanceTravel(boss,boss.r*3.5,boss.state==='chase'&&!boss.stun&&!boss.move);
     if(this.p.down||this.stats.downs){this.status='lost';return}
     if(this.waves.defeated&&this.time-this.closing>=(this.fx.reduced?.86:.52)){
       this.status='won';this.mark=null;this.sound('rise');

@@ -1,4 +1,5 @@
 import {Atlas,terrain,counts,duration} from './ecology.js';
+import {openGround} from './field-density.js';
 import alea from 'alea';
 import {createNoise2D} from 'simplex-noise';
 import RBush from 'rbush';
@@ -100,7 +101,7 @@ export class Land {
         add(trees[Math.abs(Math.trunc(o[1]))%trees.length],o[1],o[2],o[3],true);
       }else add(...o,true);
     }
-    const nearOrigin=abs(i)<2 && abs(j)<2;
+    const opening=items.length,nearOrigin=abs(i)<2 && abs(j)<2;
     const grove=this.biome(ox,oy);
     const legacy=nearOrigin&&!this.atlas.wide||this.legacy.has(id);
     const {zone,rim}=this.atlas.sample(ox,oy);
@@ -153,6 +154,7 @@ export class Land {
         if(sites.some(s=>((e.x-s.x)/444)**2+((e.y-s.y-57)/410)**2<1))items.splice(n,1);
       }
     }
+    if(!legacy)openGround(this,items,opening,id,serial);
     // Apply changes AFTER generation: destroying a tree must not change the
     // sequence of RNG calls or move its neighbours when the chunk returns.
     for(const e of items){

@@ -86,7 +86,7 @@ test('changing gear between wind-up and impact does not transfer power onto a pr
   k.book.piles[5][3]=1;k.book.best[5]=3;k.book.fieldDrops=1;
   k.equip(g,k.book.best);assert.ok(g.run.stats.power>hit.power);
   assert.equal(g.p.weapon,SWORDS[0]);assert.equal(g.p.swap,STEEL);
-  const e=foe(g);g.hit(e,0,[94,0,28],hit);near(100-e.hp,SWORDS[0].power*BY_ID.cut.damage);
+  const e=foe(g);g.hit(e,0,[94,0,28],hit);near(100-e.hp,.90*SWORDS[0].power*BY_ID.cut.damage);
   g.foes.length=0;for(let i=0;i<96;i++)g.tick(STEP);
   assert.equal(g.p.weapon,STEEL);
 });

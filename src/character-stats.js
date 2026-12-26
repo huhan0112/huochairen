@@ -1,4 +1,5 @@
 import {fmt} from './growth.js';
+import {BASIC_DAMAGE,CRITICAL_DAMAGE} from './field-balance.js';
 import {SLOTS,equipped} from './outfit.js';
 import {piece,byId} from './catalogue.js';
 import {TRAVEL} from './drape.js';
@@ -25,9 +26,9 @@ export function characterData(g){
     }),
     stats:[
       {title:'生命',value:fmt(p.hp)+' / '+fmt(p.maxHP),lines:['初始上限　100',(kit?'赤血与行装　+':'赤血碎片　+')+fmt(s.life-100),'已损失　'+fmt(p.maxHP-p.hp)]},
-      {title:'物理攻击',value:fmt(s.power),lines:['初始攻击　100',(kit?'破军与行装　+':'破军碎片　+')+fmt(s.power-100-converted),'暴击转化　+'+fmt(converted),blade+'攻击倍率　×'+fmt(w.power)]},
+      {title:'物理攻击',value:fmt(s.power),lines:['初始攻击　100',(kit?'破军与行装　+':'破军碎片　+')+fmt(s.power-100-converted),'暴击转化　+'+fmt(converted),blade+' ×'+fmt(w.power)+'　普攻 ×'+fmt(BASIC_DAMAGE)]},
       {title:'攻击速度',value:fmt(s.speed)+'%',lines:['初始速度　100%',(kit?'流光与行装　+':'流光加成　+')+fmt(s.speed-100)+'%','超过 200% 后增益减半','最高 250%']},
-      {title:'暴击率',value:fmt(s.crit)+'%',lines:['累计暴击率　'+fmt(points)+'%','溢出暴击率　'+fmt(s.overflow)+'%','转化物攻　+'+fmt(converted),'暴击伤害　×1.75']},
+      {title:'暴击率',value:fmt(s.crit)+'%',lines:['累计暴击率　'+fmt(points)+'%','溢出暴击率　'+fmt(s.overflow)+'%','转化物攻　+'+fmt(converted),'暴击伤害　×'+CRITICAL_DAMAGE]},
       {title:'防御力',value:fmt(s.armor),lines:[(kit?'玄武与行装　+':'玄武碎片　+')+fmt(s.armor),'伤害减免　'+fmt(100*s.armor/(100+s.armor))+'%','实际承伤　'+fmt(10000/(100+s.armor))+'%']}
     ]
   };

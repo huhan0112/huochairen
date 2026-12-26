@@ -1,4 +1,5 @@
 import {Passage,checkPassage} from './passage.js';
+import {validRecords,volumeAt,effectClocks,remainingEffects} from './realms/journey.js';
 import {Wanderings} from './jianghu/field.js';
 import {checkJournal} from './jianghu/receipts.js';
 import {FieldKit} from './field-kit.js';
@@ -88,6 +89,10 @@ export function snapshot(g,world=pack(g.land.edits)){
   const p=g.p,kit=g.travel?.snapshot();
   const recovery=g.passage&&(p.cooldown.q||p.cooldown.e)?{
     skills:[p.cooldown.q,p.recharge.q,p.cooldown.e,p.recharge.e]}:{};
+  if(g.passage){
+    const effects=remainingEffects(g);
+    if(effects.some(t=>t>0))recovery.realmEffects=effects;
+  }
   return {...recovery,...(g.jianghu&&!g.jianghu.demo?{jianghu:g.jianghu.snapshot()}:{}),...(g.passage?{passage:g.passage.snapshot()}:{}),schema:g.passage?7:kit?(kit.workshop||kit.glamour?6:5):3,...(kit?{kit}:{}),updated:Date.now(),seed:g.land.seed,
     forming:[...g.land.growing].filter(e=>e.hp<e.maxHp).map(e=>[e.id,Math.min(e.span,Math.max(0,g.time-e.germ))]),
     until:clocks(g.land),legacy:[...g.land.legacy],waves:g.waves.snapshot(),
@@ -132,7 +137,16 @@ export function validate(data){
     const kit=new FieldKit(data.kit,Math.min(6,data.schema));life=kit.attributes(j).life;
   }else check(data.kit===undefined);
   check(data.hp<=life+.0001);
-  const held=data.schema===7&&j.level===10&&data.passage.stage<4;
+  const milestone=volumeAt(j.level);
+  if(data.schema===7)check(validRecords(data.passage,j.level,data.downs));
+  if(data.realmEffects!==undefined){
+    const t=data.realmEffects,v=data.passage?.volumes;
+    check(v&&Array.isArray(t)&&t.length===4);
+    for(const [i,span] of [1.2,4,5,12].entries())check(finite(t[i],span+1e-5)&&t[i]>=0);
+    check(t[0]<=t[1]&&t[2]<=t[3]&&(!t[1]||v.wind.advanced)&&(!t[3]||v.forge.advanced));
+  }
+  const held=data.schema===7&&(j.level===10&&data.passage.stage<4||
+    milestone&&!data.passage.volumes?.[milestone.id].advanced);
   if(data.schema===7&&j.level>10)check(data.passage.stage===4);
   check(j.level===100?r.xp===0:r.choices||held||r.xp<(data.schema===2?oldCost:need)(j.level));
   check(Array.isArray(data.world));
@@ -181,6 +195,7 @@ export function restore(data,sound=()=>{}){
   if(data.schema===7)g.passage=new Passage(g,data.passage);
   if(data.jianghu)g.jianghu=new Wanderings(g,data.jianghu);
   if(data.skills)[p.cooldown.q,p.recharge.q,p.cooldown.e,p.recharge.e]=data.skills;
+  if(data.realmEffects)effectClocks.forEach((k,i)=>{g[k]=data.realmEffects[i]?g.time+data.realmEffects[i]:0});
   g.spawnIn=.03;
   return g;
 }

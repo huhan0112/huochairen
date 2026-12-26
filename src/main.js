@@ -4,6 +4,7 @@ import {loadBook} from './jianghu/atlas.js';
 import {JourneyUI} from './jianghu/journey.js';
 import {loadLandscape,drawFerry} from './landscape.js';
 import {Passage,landmarkKey} from './passage.js';
+import {volumeAt,barrier} from './realms/journey.js';
 import {need} from './growth.js';
 import {ferryTour} from './tide-tour.js';
 import {Expedition} from './expedition.js';
@@ -65,7 +66,7 @@ async function boot(){
     flush();menu.dismiss();save();canvas.inert=true;touch?.update(false,false,false,false);
     expedition.open(g,art,type,{fromBag,paused:pause,guest:book.slot===null,shrine:()=>browse()});
   }
-  road.openMaterials=()=>openBook('goods',true);
+  road.openMaterials=()=>openBook(g.run.level>=30?'forge':g.run.level>=20?'wind':'goods',true);
   function browse(type=null){
     if(!g||interrupted||road.active||expedition.active||ceremony||g.p.down||pause&&!type)return;
     if(!type&&!atShrine(g))return;
@@ -330,6 +331,10 @@ async function boot(){
     if(k==='KeyM'){sound.mute();return}
     if(k==='KeyL'&&!pause&&!ceremony&&!g.p.down&&g.jianghu){e.preventDefault();journey.openLedger();return}
     if(k==='KeyF'){
+      if(!pause&&!ceremony&&!g.p.down){
+        const site=g.passage.nearbyRealm(g);
+        if(site){e.preventDefault();openBook(site.kind);return}
+      }
       if(!pause&&!ceremony&&!g.p.down&&g.passage.atGate(g)){e.preventDefault();openBook('gate');return}
       if(!pause&&!ceremony&&!g.p.down&&atShrine(g)){e.preventDefault();browse();return}
       if(!pause&&!ceremony&&!g.p.down&&journey.interact()){e.preventDefault();return}
@@ -398,10 +403,17 @@ async function boot(){
       g.notedLevel=g.run.level;
       if(g.run.level===5)menu.toast('丹枫谷初印已开 · T 查看山河图');
       if(g.run.level===10&&!g.passage.done&&!g.passage.hasFerry)menu.toast('十级已至 · T 打开山河图，循声寻渡');
+      const b=volumeAt(g.run.level);
+      if(b&&barrier(g.passage,g.run.level))menu.toast(b.level+' 级已至 · T 打开山河图，寻找'+b.name);
     }
     if(g.passage.message){menu.toast(g.passage.message);g.passage.message=''}
-    const full=g.run.level===10&&!g.run.choices&&g.run.xp>=need(10)&&!g.passage.done;
-    if(full&&!g.notedCap)menu.toast(g.passage.ready(g.run)?'材料齐备 · Tab 行囊中鸣钟开脉':'十级圆满 · 经验保留，按 T 查看沉钟渡线索');
+    const full=barrier(g.passage,g.run.level)&&!g.run.choices&&g.run.xp>=need(g.run.level);
+    if(full&&!g.notedCap){
+      const b=volumeAt(g.run.level);
+      if(b)menu.toast(g.passage.volumes[b.id].seals===7?'材料齐备 · Tab 行囊中突破'+b.realm:
+        b.level+' 级圆满 · 经验保留，按 T 寻找'+b.name);
+      else menu.toast(g.passage.ready(g.run)?'材料齐备 · Tab 行囊中鸣钟开脉':'十级圆满 · 经验保留，按 T 查看沉钟渡线索');
+    }
     g.notedCap=full;
     if(!g.p.down&&g.travel.rest.size&&(action.mx||action.my||g.p.action||g.time-g.lastCombat<1.5))g.travel.advance(dt);
     if(g.run.choices)beginChoice();

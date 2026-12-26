@@ -1,8 +1,9 @@
+import {entrance} from './entrance.js';
 import {books,blank,normalize,nextRoom,settle,count,ascend,windowAt} from './scrolls.js';
 import {Duo} from './duo.js';
 import {paint} from './paint.js';
 import {aimAt,frame,mountScene,panScene,captionRow} from './camera.js';
-import {AIM_LIFT,DEPTH,STEP,clamp} from '../math.js';
+import {AIM_LIFT,DEPTH,STEP} from '../math.js';
 import {SWORDS} from '../weapons.js';
 import {skillFor,collectSkill} from '../skills.js';
 import {AudioBus} from '../sound.js';
@@ -111,38 +112,13 @@ function reward(){
 }
 function movie(preview){
   resetKeys();state='movie';panel.innerHTML='';
-  const b=book();
-  view.innerHTML=`<div class="movie"><img class="road" id="pan" src="${art('road')}" alt=""><img class="scene" id="duel" src="${art('armored')}" alt="${b.boss}披甲出战">
-   <div class="matte"></div><canvas id="dust" width="1440" height="810"></canvas>
-   <div class="inscription" id="title"><div class="role">${b.rooms[2][0]}　／　${b.title}</div><h2>${b.boss}<span class="seal">决战</span></h2><div class="quote">${b.line}</div></div>
-   <div id="ink"></div>${btn('skip','空格　跳过 ›','skip')}</div>`;
-  film={preview,t:0,ready:false,stroke:false};const token=film;
-  Promise.all([$('pan').decode(),$('duel').decode()]).catch(()=>{}).then(()=>{if(film===token&&state==='movie')film.ready=true});
-  cinematic(0);sound('cloth');
+  film={preview,advance:entrance(view,book(),art('road'),art('armored'),btn('skip','空格　跳过 ›','skip'),minimal,sound)};
 }
-function cinematic(dt){
-  if(film.ready)film.t+=dt;
-  const t=film.t,duration=minimal?3.1:5.8,entry=minimal?0:1.38;
-  if(t>=duration){skip();return}
-  if(t>entry+.12&&!film.stroke){film.stroke=true;sound('gong',i?.77:1.08)}
-  $('pan').style.transform=minimal?'none':'translateX('+Math.max(0,1-t/1.58)*9+'%)';
-  $('duel').style.opacity=+(t>=entry);
-  // Reveal the opponent first, then the entire standoff, without distorting the painting.
-  const s=minimal?1:clamp((t-entry)/.63),a=100*(1-s);
-  $('duel').style.clipPath=s===1?'none':'polygon('+a+'% 0,100% 0,100% 100%,'+(a-18)+'% 100%,'+(a-11)+'% 72%,'+(a-15)+'% 74%,'+(a-4)+'% 38%,'+(a-7)+'% 39%)';
-  $('title').style.opacity=clamp((t-entry-.19)/.58);
-  $('ink').style.opacity=Math.max(clamp(1-t/.36),minimal?0:clamp(1-Math.abs(t-entry)/.36),clamp(1-(duration-t)/.48));
-  if(minimal)return;
-  const c=$('dust').getContext('2d');c.clearRect(0,0,1440,810);
-  for(let n=0;n<85;n++){
-    const speed=1+(n%7)/6;
-    const x=i?(n*273.4+48*Math.sin(t*speed+n))%1440:1510-(n*207.1+t*speed*198)%1610;
-    const y=i?790-((n*127+t*speed*63)%780):n*133.68%800+Math.sin(t*speed+n)*23;
-    c.beginPath();c.ellipse(x,y,i?2:4*speed,i?3:1.3,i?t:.15*Math.sin(n+t),0,Math.PI*2);
-    c.fillStyle=i?'#ffc763b8':n%4?'#fffdeecd':'#aa683b91';c.fill();
-  }
+function skip(){
+  if(state!=='movie')return;
+  const preview=film.preview;film=null;
+  if(preview)home();else start();
 }
-function skip(){if(state==='movie'){if(film.preview)home();else start()}}
 function start(){
   deckCache=bossCache='';
   resetKeys();panel.innerHTML='';state='fight';audio.pause(false);
@@ -288,7 +264,7 @@ function loop(now){
   if(!document.hidden){
     elapsed+=dt;
     if(state==='manual')manualView.tick(dt);
-    else if(state==='movie')cinematic(dt);
+    else if(state==='movie'){if(film.advance(dt))skip()}
     else if(state==='fight'){
       bank+=dt;
       while(bank>=STEP&&g.status==='fighting'){g.step(readInput());bank-=STEP}

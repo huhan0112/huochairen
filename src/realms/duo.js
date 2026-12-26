@@ -2,6 +2,8 @@ import {STAGE_SCALE,followArena} from '../arena.js';
 import {SealTrial,example,RADIUS} from '../seal/trial.js';
 import {NEUTRAL} from '../game.js';
 import {Journey} from '../growth.js';
+import {CATALOGUE} from '../catalogue.js';
+import {owned} from '../seal/loot.js';
 import {STEP,dist,toward,clamp} from '../math.js';
 import {spawn} from '../spirits.js';
 import {books} from './scrolls.js';
@@ -46,10 +48,20 @@ export class Duo extends SealTrial{
   constructor(book=0,room=0,options={}){
     super(0,options);
     this.book=book;this.room=room;this.rule=books[book];this.quiet=true;
-    this.run=new Journey({history:example(1).history.slice(0,this.rule.level-1)});
-    this.base=this.run.stats;this.refreshGear();
+    if(!options.travel){
+      this.run=new Journey({history:example(1).history.slice(0,this.rule.level-1)});
+      this.base=this.run.stats;this.refreshGear();
+      this.gifts=options.gifts||[];
+    }else if(this.gear[5]<0){
+      // Recover the field's fourth shortcut without equipping it on entry.
+      const kit=options.travel.kit;
+      const blade=kit.blade||CATALOGUE.find(x=>x.i===5&&x.q===kit.book.best[5]&&owned(kit.book,x));
+      if(blade){
+        this.gear[5]=blade.q;this.series[5]=blade.series;
+        this.steel={...this.steel,name:blade.name};
+      }
+    }
     Object.assign(this.p,{x:0,y:171,hp:this.p.maxHP,a:-PI/2});
-    this.gifts=options.gifts||[];this.tailwind=this.windCD=this.ward=this.wardCD=0;
     this.phase=0;this.flag=false;this.armored=true;this.cracks=0;
     this.burn=[];this.coals=[];this.water=[0,0];this.slots=[];this.gales=[];this.echo=[];
     this.land.near=()=>this.coals;
@@ -67,7 +79,7 @@ export class Duo extends SealTrial{
           life=max(floor,value);
         }});
         this.boss=e;
-        if(role==='wind')enterDrill(this,e,options.drill);
+        if(role==='wind')enterDrill(this,e,options.travel?0:options.drill);
       }
       mountFighter(e);
     }
@@ -132,11 +144,7 @@ export class Duo extends SealTrial{
       this.note(this.armored?'炉甲有隙 · 再中一次':'炉甲已碎',1.5);
       this.sound(this.armored?'clink':'shatter');this.glint(e,91,'#a5fff6');
     }
-    const before=this.stats.counters;
     super.hit(e,a,pt,ac);
-    if(this.gifts[1]&&this.stats.counters>before&&this.wardCD<=t){
-      this.ward=t+5;this.wardCD=t+12;this.note('淬骨 · 护劲');this.glint(this.p,47,'#70ffff');
-    }
     if(e.boss&&!e.dead){
       e.kx=e.ky=0;
       if(this.phase===0&&e.hp<=e.maxHp*.7){
@@ -152,13 +160,9 @@ export class Duo extends SealTrial{
   }
   harm(e,name,magnitude,parry=false,ground=false,finisher=false){
     if(this.closing!==null||this.p.down)return;
-    const {hurt,parries,perfect}=this.stats,t=this.time;
-    const protectedHit=!ground&&this.ward>t;
-    super.wound({x:e.x,y:e.y,cause:parry?'sweep':'quake'},magnitude*(protectedHit?.7:1));
-    if(this.stats.hurt>hurt){this.lastBlow=name;if(protectedHit){this.ward=0;this.note('护劲卸力')}}
-    if(this.stats.perfect>perfect&&this.gifts[0]&&this.windCD<=t){
-      this.tailwind=t+1.2;this.windCD=t+4;this.note('踏风');
-    }
+    const {hurt,parries}=this.stats;
+    super.wound({x:e.x,y:e.y,cause:parry?'sweep':'quake',ground},magnitude);
+    if(this.stats.hurt>hurt)this.lastBlow=name;
     if(this.stats.parries>parries){
       if(e.role&&e.role!=='bow'){
         // A parry buys tempo, but only a final blow ends the whole sequence.
@@ -428,8 +432,9 @@ export class Duo extends SealTrial{
     if(this.status!=='fighting')return;
     const p=this.p;
     p.heal=0;
-    if(this.tailwind>this.time&&!p.action)input={...input,mx:input.mx*1.18,my:input.my*1.18};
+    if(input.sword===3&&this.gear[5]>=0)p.swap=this.steel;
     super.tick(STEP,this.closing===null?input:NEUTRAL);
+    if(!p.down&&this.equipped!==(p.weapon===this.steel))this.refreshGear();
     if(this.closing!==null){
       const wind=this.boss?.role==='wind';
       if(wind)animateFighter(this.boss,this.time);

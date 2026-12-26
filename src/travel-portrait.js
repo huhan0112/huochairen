@@ -231,24 +231,24 @@ export function dressFigure(c,p,q,t,span,reduced){
   }
   for(const [leg,side] of [[q.R,-1],[q.L,1]]){
     const [a,b,d]=leg.map(screen);
-    line(c,[a,b,d],'#131315',9.1);
+    line(c,[a,b,d],'#131315',8.4);
     if(o.feet)shoe(c,leg,side,style(3));
     else{
-      line(c,[d,[d[0],645],[d[0]+side*31,645]],'#141416',10);
-      oval(c,d[0]+side*9,643,15,6.8,'#141416');
+      line(c,[d,[d[0],645],[d[0]+side*31,645]],'#141416',8);
+      oval(c,d[0]+side*9,643,13,5.42,'#141416');
     }
   }
   line(c,[h,n,head],'#131315',13.2);
   function arm(chain,side,forearm=false){
     const a=chain.map(screen);
     const reaching=side===1&&q.free;
-    line(c,forearm?a.slice(1):reaching?a.slice(0,2):a,'#121215',8.8);
+    line(c,forearm?a.slice(1):reaching?a.slice(0,2):a,'#121215',7.1);
     if(!forearm&&o.body)sleeve(c,chain,s,side,m,q.twoHanded);
     if(reaching&&!forearm)return;
     if(o.arms)cuff(c,chain,style(2));
     if(side===1&&(!q.twoHanded&&!q.offBlade||q.free)){
       const open=mix(q.release,q.motion?.open??0,ease(q.free,0,.88));
-      c.save();c.translate(...a[2]);c.rotate(mix(-.45+m.flap-q.release*.56,q.motion?.turn??0,q.free));
+      c.save();c.translate(...a[2]);c.scale(.82,.82);c.rotate(mix(-.45+m.flap-q.release*.56,q.motion?.turn??0,q.free));
       oval(c,0,0,12.8-open*2,13.3,'#131215');
       oval(c,-8,-3+open*3,5,7,'#161517',-.2);
       for(const j of [-1,0,1])line(c,[[j*5,4],[j*(5+2*open),8+(13-Math.abs(j)*3)*open]],'#131215',6.8);

@@ -110,7 +110,7 @@ test('school benefits are isolated per stroke and leave original weapon damage u
     tick(g,8,{fire:true,aim:0});tick(g,5,{fire:true,aim:1});
     headings.push(g.p.a);
     const e=body(g);g.hit(e,0,[95,0,25],g.p.action);
-    meters.push(posture(e,g.time));near(e.hp,100-BY_ID.cut.damage);
+    meters.push(posture(e,g.time));near(e.hp,100-.90*BY_ID.cut.damage);
   }
   assert.ok(headings[1]>.3);assert.equal(headings[0]+headings[2]+headings[3],0);
   near(meters[3],meters[0]*1.3);near(meters[1],meters[0]);near(meters[2],meters[0]);

@@ -61,10 +61,55 @@ test('flanking groups trickle in on a cooldown, share the cap and pause after a 
   w.update(g,1,spawn);assert.equal(g.supportHint,g.time);
   assert.ok(g.foes.length>n&&g.foes.length<=g.difficulty.cap);
   const total=g.foes.length;w.update(g,STEP,spawn);assert.equal(g.foes.length,total);
-  g.foes=[];w.update(g,STEP,spawn);assert.ok(w.lull>=.28&&w.lull<=.6);
+  g.foes=[];w.update(g,STEP,spawn);near(w.lull,2.5+.15*(total+1-5));
+  assert.equal(g.supportHint,null);
   const start=w.lull;w.update(g,STEP,spawn);
   near(w.lull,start-STEP);assert.equal(g.foes.length,0);
   const a=restore(snapshot(g));near(a.waves.lull,w.lull);assert.equal(a.foes.length,0);
+  a.waves.campIn=0;a.flow=1;
+  while(a.waves.lull>STEP)a.waves.update(a,STEP,spawn);
+  assert.equal(a.seq,0);assert.equal(a.waves.visited.size,0);
+  a.waves.update(a,STEP,spawn);assert.ok(a.seq>0);
+});
+test('only successful arrivals lengthen the gap, including across the scheduled pause',()=>{
+  for(const [count,seconds] of [[3,2.5],[10,3.25],[20,4.75],[35,7]]){
+    const g=room(60),w=g.waves;
+    w.campIn=30;
+    w.group=(_g,_spawn,_r,_z,_type,requested)=>{
+      const n=Math.min(requested,count-w.arrivals);
+      for(let i=0;i<n;i++)g.foes.push({kind:0});
+      return n;
+    };
+    for(let i=0;i<6&&w.arrivals<count;i++){
+      g.foes.splice(3);g.spawnIn=0;w.update(g,STEP,spawn);
+    }
+    g.foes.splice(3);g.spawnIn=0;
+    w.update(g,STEP,spawn);assert.equal(w.arrivals,count);
+    g.foes=[];w.phase=3;w.left=.2;w.update(g,STEP,spawn);
+    near(w.lull,seconds);w.update(g,STEP,spawn);assert.equal(w.phase,4);
+    w.left=0;w.update(g,STEP,spawn);assert.equal(w.phase,0);
+    near(w.lull,seconds-2*STEP);
+  }
+});
+test('a pack cannot refill its last pair or keep calling reinforcements indefinitely',()=>{
+  const g=room(1),w=g.waves;
+  w.campIn=0;g.spawnIn=0;
+  w.update(g,STEP,spawn);
+  const count=w.arrivals;
+  g.foes.length=2;g.spawnIn=0;w.update(g,STEP,spawn);
+  assert.equal(w.arrivals,count);assert.equal(g.foes.length,2);
+  g.foes=[];w.update(g,STEP,spawn);assert.ok(w.lull>=2.5);
+  w.reset();w.phase=1;w.left=27;g.spawnIn=0;
+  for(let i=0;i<8;i++){
+    g.foes.splice(3);g.spawnIn=0;w.update(g,STEP,spawn);
+  }
+  assert.equal(w.arrivals,Math.ceil(g.difficulty.cap*2.25));
+  const seq=g.seq;w.left=0;w.update(g,STEP,spawn);
+  assert.equal(g.seq,seq);assert.equal(w.phase,2);
+  w.reset();w.phase=1;w.left=27;g.spawnIn=0;
+  w.engaged=true;w.arrivals=3;w.packAge=16;
+  w.update(g,STEP,spawn);assert.equal(g.seq,seq);assert.equal(w.breakOff,0);
+  w.packAge=22;w.update(g,STEP,spawn);assert.ok(w.breakOff>0);
 });
 test('level and role determine HP, XP and damage, independent of gear and temporary player buffs',()=>{
   const g=room(40);
@@ -109,6 +154,8 @@ test('attack slots reject double bows, overlapping heavy attacks and lanes with 
   const disc={kind:'quake',line:false,x:0,y:0,radius:231,wind:.72};
   assert.equal(reserve(g,shield,disc,contains),false);
   const lane={...m,kind:'shield',radius:35};
+  assert.equal(reserve(g,shield,lane,contains),false);
+  e.timer-=.32;
   assert.ok(reserve(g,shield,lane,contains));
   g.land.near=()=>[{solid:true,r:70,x:0,y:0}];
   assert.equal(reserve(g,shield,lane,contains),false);
@@ -119,7 +166,7 @@ test('attack slots reject double bows, overlapping heavy attacks and lanes with 
 test('a shield protects the front 110 degrees, exposes its flank and opens on a heavy edge hit',()=>{
   const g=room(),e=spawn(g,90,0,4,true);
   assert.ok(canBlock(e));assert.ok(covered(e,54*PI/180));assert.ok(!covered(e,56*PI/180));
-  const base=g.run.stats.power*BY_ID.cut.damage/100;
+  const base=g.run.stats.power*BY_ID.cut.damage*.9/100;
   near(strike(g,e),base*.30);near(strike(g,e,BY_ID.cut,PI/2),base);
   g.p.weapon=SWORDS[1];strike(g,e,BY_ID.break,.64);
   assert.ok(!canBlock(e)&&e.open>1&&e.state==='recover');
@@ -151,7 +198,7 @@ test('combat equivalence never doubles a grant, produces two drops, or heals twi
   const g=room(60),k=new FieldKit();k.attach(g);
   g.p.hp=1;g.run.stats.power=90000;
   const e=spawn(g,86,0,2,true);e.credit=900;
-  strike(g,e);assert.equal(g.p.hp,21);assert.equal(g.run.xp,e.xp);
+  strike(g,e);assert.equal(g.p.hp,13);assert.equal(g.run.xp,e.xp);
   assert.equal(k.kill(g,e,()=>0),undefined);
   const out=collection();
   assert.equal(fieldKill(out,4,1,()=>.022,1),null);
@@ -159,7 +206,7 @@ test('combat equivalence never doubles a grant, produces two drops, or heals twi
   assert.equal(out.fieldDrops,1);assert.equal(fieldKill(out,2,44,()=>0,500),null);
   assert.ok(fieldKill(out,2,136,()=>.99,500).pity);
   const x=spawn(g,89,0,0,true);x.withdraw=.1;const xp=g.run.xp;
-  strike(g,x);assert.equal(g.run.xp,xp);assert.equal(g.p.hp,21);
+  strike(g,x);assert.equal(g.run.xp,xp);assert.equal(g.p.hp,13);
 });
 test('sword swap reports only the equipment contribution on its actual commit tick',()=>{
   const gear=[0,0,0,0,0,1],g=new SealTrial(1,{gear});

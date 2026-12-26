@@ -85,7 +85,7 @@ export class TideTrial extends SealTrial{
     if(!Number.isInteger(index)||!GOODS[index])throw Error('关次无效');
     const kit=field.travel;
     super(0,{gear:kit.gear,series:kit.series,sword:kit.sword,sound,reduced:field.fx.reduced,
-      travel:{run:field.run.snapshot(),look:field.p.look,sword:kit.sword,kit}});
+      travel:{passage:field.passage,run:field.run.snapshot(),look:field.p.look,sword:kit.sword,kit}});
     this.origin=field;this.index=index;this.rule={level:10,boss:156,name:GOODS[index].phase};
     this.waves=new TideWaves(index);
     this.fx.shakeScale=field.fx.shakeScale;this.feedback.visible=field.feedback.visible;

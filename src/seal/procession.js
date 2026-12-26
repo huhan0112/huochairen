@@ -3,6 +3,7 @@ import {dressAppearance} from '../glamour.js';
 // skeleton and cloth. There is no encounter, damage or gameplay RNG here.
 import {fighter} from '../game.js';
 import {poseAt,cloth,changePose} from '../rig.js';
+import {strideSpan} from '../gait.js';
 import {drawHero,heroShadow,costumeSurfaces} from '../swordsman.js';
 import {advanceDrape,setLook} from '../drape.js';
 import {BY_ID,SWORDS} from '../weapons.js';
@@ -120,7 +121,8 @@ export class Procession{
       const nextX=pathX*u,nextY=pathY*u;
       const step=Math.hypot(nextX-p.x,nextY-p.y);
       p.a=p.moveA=mix(heading,-.493,ease(now,2.43,3.67));
-      p.run=ease(step/STEP,2,98);p.phase+=step/144;p.clock+=STEP;
+      p.run=ease(step/STEP,2,98);p.strideLength=strideSpan(step/STEP);
+      p.phase+=step/p.strideLength;p.clock+=STEP;
       p.vx=(nextX-p.x)/STEP;p.vy=(nextY-p.y)/STEP;p.travel=step;p.transition+=STEP;
       p.x=nextX;p.y=nextY;
       if(!this.drawn&&now>=4.06){

@@ -5,6 +5,7 @@ import {STAGE_SCALE} from './arena.js';
 import {DEPTH,TAU,clamp,ease} from './math.js';
 import {offscreen,oval,line,poly,glow} from './paint.js';
 import {TIDE_EYES,swellProgress} from './tide-trial.js';
+import {paperFoot,rhythm} from './locomotion.js';
 const {sin,cos,PI,min,max,hypot}=Math;
 const stroke=(c,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.stroke()};
 function arc(c,x,y,r,start,end,col,w){
@@ -177,18 +178,19 @@ function eye(c,g,e,art){
 }
 // A jointed guardian with an articulated two-handed maul. The head traces
 // the same sweep and release as the active hazard, including its handedness.
-function keeper(c,g,e){
+export function keeper(c,g,e){
   const t=g.time,rest=e.finish,spent=e.state==='recover'&&rest;
   const m=e.move||spent,wind=m&&e.state==='wind'?clamp(1-e.timer/m.wind):0;
   const hit=m&&e.state==='rush'?clamp(1-e.timer/m.active):spent?rest.progress:0;
   const tired=spent?1-ease(t-rest.at,.035,Math.max(.12,rest.span*.93)):0;
   const load=spent?tired:m&&e.state==='rush'?1:ease(wind,.03,.85);
   const slam=m?.kind==='quake',sweep=m?.kind==='sweep';
-  const walk=min(1,hypot(e.vx,e.vy)/110),phase=e.anim*.92;
+  const gait=e.travelPose,walking=gait&&!m&&!e.dead&&e.state==='chase';
+  const {swing,sink}=walking?rhythm(gait):{swing:0,sink:0};
   const down=e.dead?1-clamp(e.fall/(e.deathTime||.25)):0;
-  const facing=cos(m?m.a:e.a)>=0?1:-1,bob=walk*sin(phase*2)*3+sin(t*2)*1.8;
+  const facing=cos(m?m.a:e.a)>=0?1:-1,bob=122*sink+sin(t*2)*1.35;
   const strike=slam?load*(wind>0?ease(wind,.84,1):1):load*hit;
-  let angle=-1.04+.12*sin(t*2.4),size=86;
+  let angle=-1.04+.12*sin(t*2.4)+.075*swing,size=86;
   if(slam)angle+=-1.04*load+2.76*strike;
   if(sweep){
     // Project the actual locked attack arc. A far-side strike shortens the
@@ -204,13 +206,18 @@ function keeper(c,g,e){
   oval(c,0,2,52,11,'#192e3066');c.scale(facing,1);c.rotate(.97*down);
   c.globalAlpha=1-down;
   if(e.state==='born')c.globalAlpha=clamp(1-e.timer/.56);
-  const hip=[0,-46+bob+7*strike+4*tired],neck=[lean,-94+bob+3*tired+21*strike];
-  const hand=[neck[0]+24-10*load+9*strike,neck[1]+24-18*load+14*strike];
+  const rise=walking?6*gait.amount:0;
+  const hip=[0,-46+bob+7*strike+4*tired-rise],neck=[lean+2*swing,-94+bob+3*tired+21*strike-rise];
+  const hand=[neck[0]+24-10*load+9*strike+4*swing,neck[1]+24-18*load+14*strike-2*swing];
   const axis=[cos(angle),sin(angle)],off=s=>[hand[0]+axis[0]*s,hand[1]+axis[1]*s];
   for(const s of [-1,1]){
-    const toe=[s*(24+sin(phase)*15*walk),-max(0,s*cos(phase))*walk*10];
-    line(c,[hip,[toe[0]*.7+10,hip[1]*.49-1],toe,[toe[0]+10,toe[1]]],ink,s<0?10:12);
-    line(c,[[toe[0]+2,toe[1]-5],toe,[toe[0]+10,toe[1]]],'#896534',5);
+    const f=walking?paperFoot(gait,s,facing,e.r*3.5,24):{x:s*24,y:0,pitch:0};
+    const toe=[f.x,f.y],d=hypot(f.x,f.y-hip[1]);
+    const flex=Math.sqrt(max(1,56**2-d*d))*.47;
+    const knee=[f.x*.49+flex,(f.y+hip[1])*.5-flex*f.x/max(1,d)];
+    const tip=[f.x+10*cos(f.pitch),f.y-10*sin(f.pitch)];
+    line(c,[hip,knee,toe,tip],ink,s<0?10:12);
+    line(c,[[toe[0]+2,toe[1]-5],toe,tip],'#896534',5);
   }
   line(c,[hip,neck],ink,21);
   poly(c,[[neck[0]-19,neck[1]],[neck[0]+15,neck[1]+5],[19,hip[1]+17],[-20,hip[1]+13]],'#214842');

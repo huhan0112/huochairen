@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>画中行 · 行步对照</title>
+<style>
+@font-face{font-family:brush;src:url(data:font/woff2;base64,__BRUSH__) format('woff2')}
+:root{--ink:#243e38;--red:#a43c25;--faint:#63736a;--line:#bfb7a0}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;color:var(--ink);background:radial-gradient(ellipse at top,#faf6e9,#e8e4d6 75%);font:16px/1.4 KaiTi,STKaiti,"Microsoft YaHei",serif}
+main{width:min(95vw,170vh,1680px);min-width:880px;padding:12px 0 16px}
+header,nav,.controls,.row,.group,footer,.time{display:flex;align-items:center}
+header{justify-content:space-between;margin:0 0 14px}
+h1{margin:0;font:clamp(32px,3.25vw,53px)/1.08 brush,KaiTi,serif;letter-spacing:.09em}
+h1 small{font:17px KaiTi,serif;letter-spacing:.16em;color:var(--faint);vertical-align:middle}
+nav{gap:7px}
+button,select{font:inherit;color:var(--ink);background:none;border:0;line-height:1.4;cursor:pointer;white-space:nowrap}
+button{padding:6px 12px}
+button:hover,select:hover{color:var(--red);background:#a43c2510}
+button[aria-pressed=true]{background:#24433c;color:#faf6e6}
+nav button{font-size:clamp(17px,1.45vw,23px);padding:6px 16px;border-bottom:2px solid transparent}
+nav button[aria-pressed=true]{color:var(--red);background:none;border-color:var(--red)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+canvas{width:100%;height:auto;display:block;box-shadow:0 0 0 1px #91967f66,0 6px 14px #2a372a0e;cursor:pointer}
+.controls{padding:15px 0 12px;gap:10px;border-bottom:1px solid var(--line)}
+.controls button{font-family:"Microsoft YaHei",sans-serif;font-size:14px}
+#play{background:var(--red);color:#fff7df;width:74px}
+.time{flex:1;gap:16px}
+input{accent-color:var(--red);flex:1;min-width:100px;cursor:ew-resize}
+output{font:13px Consolas,monospace;font-variant-numeric:tabular-nums;color:#4e645c;min-width:105px}
+.row{gap:16px;justify-content:space-between;padding:13px 0 9px}
+.group{gap:5px}
+.group button,select{border:1px solid #a4ab9699;font-size:16px;padding:4px 10px}
+select{min-width:86px}
+.group span{color:var(--faint);padding-right:4px}
+footer{justify-content:space-between;font-size:14px;color:var(--faint);gap:2em;margin-top:5px}
+footer strong{font-weight:normal;color:var(--red)}
+@media(max-height:780px){main{padding:6px 0}header{margin-bottom:9px}.controls,.row{padding:8px 0}.row{gap:6px}.group button,select{font-size:14px;padding:4px 7px}footer{margin-top:1px;font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>行步对照 <small>画中行　/　主角动作稿</small></h1>
+<nav aria-label="动作"><button data-mode="still">静立</button><button data-mode="walk">慢行</button><button data-mode="run" aria-pressed="true">跑步</button><button data-mode="sequence">起步与收步</button></nav>
+</header>
+<canvas width="1440" height="560" aria-label="旧版和新版主角同速动作对照。点击暂停或继续。"></canvas>
+<div class="controls"><button id="play">暂停</button><button id="prev" title="上一帧（←）">◀ 上一帧</button><button id="next" title="下一帧（→）">下一帧 ▶</button>
+<label class="time"><input id="seek" aria-label="六秒动作时间轴" type="range" min="0" max="719" value="0"><output id="clock">0.00 / 6.00 s</output></label>
+<div class="group" aria-label="播放速度"><button data-rate=".25">¼ 倍</button><button data-rate=".5">半速</button><button data-rate="1" aria-pressed="true">原速</button></div></div>
+<div class="row">
+<div class="group"><span>视角</span><button data-angle="0" aria-pressed="true">向右</button><button data-angle="3.14159265">向左</button><button data-angle=".72">斜侧</button><button data-angle="1.57079633">正面</button><button data-angle="-1.57079633">背面</button></div>
+<div class="group"><span>持械</span><select id="sword" aria-label="兵器"><option>青溪 · 直剑</option><option>落日 · 重剑</option><option>寒月 · 双刀</option></select><button id="clothes" aria-pressed="false">行装</button></div>
+<div class="group"><button id="bones" aria-pressed="false">腿部骨架</button><button id="compare" aria-pressed="true">新旧同屏</button></div>
+</div>
+<footer><span id="guide"></span><span>空格 暂停　·　← → 逐帧　·　每秒 120 帧</span></footer>
+</main>
+<script>__BUNDLES__</script>
+<script>
+const $=s=>document.querySelector(s),canvas=$('canvas'),ctx=canvas.getContext('2d');
+const paper=document.createElement('canvas'),N=Study.hz*Study.duration;
+const opt={mode:'run',angle:0,weapon:0,bones:false,clothes:false,compare:!!Original};
+const guide={still:'看手腕、脚踝与站立时的膝盖。',walk:'看脚跟落地、支撑腿伸展，再看后脚提踵。',run:'两边移速相同。切到半速，观察蹬地、腾空和落地。',sequence:'从静立到慢行、跑步，再减速站稳。'};
+let reel,playing=true,rate=1,last=performance.now(),bank=0;
+function paint(){
+  reel.paint(ctx,paper);
+  const frame=reel.frame%N;
+  $('#seek').value=frame;$('#clock').value=(frame/Study.hz).toFixed(2)+' / 6.00 s';
+}
+function rebuild(frame=0){
+  reel=Study.reel(Original,Revised,opt);paper.width=reel.w;paper.height=Study.H;
+  Study.landscape(paper.getContext('2d'),reel.w);
+  reel.advance(frame);bank=0;paint();last=performance.now();
+  $('#guide').textContent=guide[opt.mode];
+}
+function pause(stop){
+  playing=!stop;$('#play').textContent=playing?'暂停':'播放';last=performance.now();
+}
+function go(n){
+  pause(true);const frame=(n%N+N)%N;
+  reel.seek(frame);paint();
+}
+for(const key of ['mode','angle','rate']){
+  const group=document.querySelectorAll('[data-'+key+']');
+  for(const b of group)b.onclick=()=>{
+    for(const e of group)e.setAttribute('aria-pressed',String(e===b));
+    if(key==='rate'){rate=+b.dataset.rate;return}
+    opt[key]=key==='mode'?b.dataset.mode:+b.dataset.angle;
+    rebuild(key==='mode'?0:reel.frame%N);
+  };
+}
+for(const id of ['compare','bones','clothes'])$('#'+id).onclick=()=>{
+  opt[id]=!opt[id];$('#'+id).setAttribute('aria-pressed',String(opt[id]));
+  if(id==='bones')paint();else rebuild(reel.frame%N);
+};
+$('#compare').hidden=!Original;
+$('#sword').onchange=e=>{opt.weapon=e.target.selectedIndex;rebuild(reel.frame%N)};
+$('#prev').onclick=()=>go(reel.frame-1);$('#next').onclick=()=>go(reel.frame+1);
+$('#play').onclick=canvas.onclick=()=>pause(playing);
+$('#seek').oninput=e=>go(+e.target.value);
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT'||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)pause(playing)}
+  if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();go(reel.frame+(e.code==='ArrowRight'?1:-1))}
+});
+document.addEventListener('visibilitychange',()=>{last=performance.now()});
+function loop(now){
+  const elapsed=Math.min(.10,Math.max(0,(now-last)/1000));last=now;
+  if(playing&&!document.hidden){
+    bank+=elapsed*rate*Study.hz;const steps=Math.floor(bank);
+    if(steps){bank-=steps;reel.advance(steps);paint()}
+  }
+  requestAnimationFrame(loop);
+}
+rebuild();document.fonts.ready.then(paint);requestAnimationFrame(loop);
+</script>
+</body></html>

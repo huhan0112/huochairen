@@ -2,6 +2,7 @@
 // seal never include its 55 source sheets. Keep only screen-sized plates in RAM.
 const frames=typeof INK_JIANGHU==='undefined'?{}:INK_JIANGHU.frames;
 const cache=new Map();
+const surfaceMarks=new Map();
 let pending;
 export const definition=id=>frames[id];
 export const catalogue=()=>Object.values(frames);
@@ -53,6 +54,27 @@ export function drawSprite(c,id,x,y,{width,height,scale,flip=false,pivot,alpha=1
   c.drawImage(img,x-u*s,y-v*s,w*s,h*s);
   if(alpha!==1||flip)c.restore();
   return true;
+}
+// Cache a small number of paint masks per illustration. Use the exact same
+// alpha, pivot and destination rect as the plate, including its blank margins.
+export function drawSurface(c,id,scale,mark,opacity,paint){
+  const f=frames[id],img=cache.get(id);
+  if(!img||opacity<=0)return;
+  const key=id+'/'+mark;
+  let mask=surfaceMarks.get(key);
+  if(!mask){
+    mask=document.createElement('canvas');
+    mask.width=img.width;mask.height=img.height;
+    const ctx=mask.getContext('2d');
+    paint(ctx,mask.width,mask.height,mark);
+    ctx.globalCompositeOperation='destination-in';
+    ctx.drawImage(img,0,0);
+    surfaceMarks.set(key,mask);
+  }
+  const [,,w,h]=f.rect,[u,v]=f.pivot;
+  c.save();c.globalAlpha*=opacity;
+  c.drawImage(mask,-u*scale,-v*scale,w*scale,h*scale);
+  c.restore();
 }
 export function paintSprite(c,id,x,y,width,height){
   const f=frames[id],img=cache.get(id);

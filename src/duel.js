@@ -1,5 +1,6 @@
 import {cos,sin,abs,hypot,atan2,min,max,clamp,wrap,PI,TAU,HERO_SCALE} from './math.js';
 import {encounterLevel,foeVisible} from './encounter.js';
+import {attackSlots,inField,resisting} from './field-balance.js';
 
 // Attack geometry stays in world coordinates for AI and collision only.
 // Aim is locked once committed. Solid cover is retested for travelling shafts.
@@ -24,11 +25,13 @@ export function pathOpen(g,e,p){
 export function openAttack(g,e,d){
   const p=g.p,t=g.time,k=e.kind,fox=k===1,arrow=k===3,bash=k===4;
   if(!foeVisible(g,e)||p.down||d<1||t<(e.restUntil||0)||t<g.waves.nextTell||e.withdraw||e.open>0)return null;
-  const lv=encounterLevel(g);
+  const lv=encounterLevel(g),wild=inField(g),short=wild&&fox&&lv<23;
+  const follow=wild&&fox&&e.returnUntil>t;
+  const counter=wild&&k===0&&e.answerUntil>t&&resisting(e,t);
   if(arrow&&(d>485||t<(g.waves.nextBow||0)))return null;
-  if(!arrow&&d>(bash?192:fox?250:116))return null;
+  if(!arrow&&d>(bash?192:fox?(short&&!follow?133:250):116))return null;
   const q=clamp((lv-10)/85);
-  const eta=arrow?.28:fox?.19:0;
+  const eta=arrow?.28:fox&&!short?.19:0;
   const dir=atan2(p.y-e.y,p.x-e.x);
   const track=atan2(p.y+p.vy*eta-e.y,p.x+p.vx*eta-e.x);
   const a=dir+clamp(wrap(track-dir),-.49,.49);
@@ -39,24 +42,45 @@ export function openAttack(g,e,d){
     radius:arrow?15:bash?43:fox?35:137,
     length:arrow?min(600,d+164):bash?min(273,d+73):fox?min(335,d+75):0,
     rest:arrow?.85:bash?1.1:fox?.78:.48,power:1,active:.16};
+  if(short){m.wind=.56;m.length=min(168,d+45);m.rest=.48}
+  if(follow){m.follow=true;m.wind=.61;m.power=.86;m.rest=.88}
+  if(counter){m.counter=true;m.wind=.44;m.rest=.67}
+  if(wild&&bash&&resisting(e,t)){m.counter=true;m.wind=.68;m.rest=1.18}
   if(m.line){
     m.length=laneLimit(g,m,arrow?4:e.r*.9);
     if(m.length<d-(arrow?0:m.radius*.6)||m.length<8)return null;
-    m.active=m.length/(arrow?796:bash?686:944);
+    m.active=m.length/(arrow?796:bash?686:short?792:944);
     if(arrow&& !pathOpen(g,e,p))return null;
   }else if(!pathOpen(g,e,p))return null;
   return m;
 }
 export function reserve(g,e,m,contains){
   if(!m||!foeVisible(g,e))return false;
-  const cap=g.rule?(g.tier===2?2:1):g.run.level<30?1:2;
+  const cap=attackSlots(g);
   const others=g.foes.filter(f=>f!==e&&!f.dead&&!f.withdraw&&(f.state==='wind'||f.state==='rush'));
   const busy=others.filter(f=>f.move);
   if(others.length>=cap)return false;
-  if(busy.length>=cap||busy.some(f=>e.elite&&f.elite))return false;
+  // Legacy short rushes do not have a frozen footprint. Never combine an
+  // unknown area with another attack, even when a slot is still available.
+  if(inField(g)&&busy.length!==others.length)return false;
+  if(busy.some(f=>e.elite&&f.elite))return false;
   if(!busy.length)return true;
   if(m.kind==='arrow'&&busy.some(f=>f.move.kind==='arrow'))return false;
+  if(inField(g)){
+    const arrival=impactAfter(g.p,m,m.wind);
+    for(const f of busy){
+      const b=f.move;
+      if(b.spent)continue;
+      const when=impactAfter(g.p,b,f.state==='wind'?f.timer:f.timer-b.active);
+      if(Math.abs(when-arrival)<.22)return false;
+    }
+  }
   return !!escapeRoute(g,m,busy,contains);
+}
+function impactAfter(p,m,wind){
+  if(!m.line||!m.length)return wind;
+  const along=(p.x-m.x)*m.cos+(p.y-m.y)*m.sin;
+  return wind+clamp(along-m.radius,0,m.length)*m.active/m.length;
 }
 export function escapeRoute(g,m,busy,contains){
   // For overlapping threats require an unobstructed footwork exit, including
@@ -68,13 +92,8 @@ export function escapeRoute(g,m,busy,contains){
   if(crossfire){
     // Leave time to turn after the first crossing. Compare arrival at the
     // player, not merely bow release vs the start of the shield rush.
-    const eta=(move,wind)=>{
-      const along=(p.x-move.x)*move.cos+(p.y-move.y)*move.sin;
-      const left=clamp(along-move.radius,0,move.length)*move.active/move.length;
-      return wind+left;
-    };
-    const f=crossfire,impact=eta(f.move,f.state==='wind'?f.timer:f.timer-f.move.active);
-    if(abs(impact-eta(m,m.wind))<.20)return null;
+    const f=crossfire,impact=impactAfter(p,f.move,f.state==='wind'?f.timer:f.timer-f.move.active);
+    if(abs(impact-impactAfter(p,m,m.wind))<.20)return null;
   }
   for(const length of [room,room*.66,room*.42])for(let k=0;k<24;k++){
     const a=k*TAU/24,x=p.x+cos(a)*length,y=p.y+sin(a)*length;
@@ -93,6 +112,13 @@ export function finishMove(g,e,m){
     e.recoverSpan=m.rest;
   }
   e.state='recover';e.timer=m.rest;e.restUntil=g.time+m.rest+(e.elite&&!e.boss?1.1:.1);
+  if(inField(g)&&e.kind===1&&m.kind==='pounce'&&!m.follow&&!m.struck&&
+    g.run.level>=5&&g.time>=(e.nextReturn||0)){
+    // A missed leap can lead to one more. The fox must withdraw first,
+    // reacquire sight, reserve a lane and tell the second leap from scratch.
+    e.timer=.32;e.restUntil=g.time+.49;e.returnUntil=g.time+1.34;
+    e.nextReturn=g.time+5.8;e.side*=-1;
+  }
   if(e.kind===3){e.retreatUntil=g.time+.28;e.nextRetreat=max(e.nextRetreat||0,g.time+1)}
   e.move=null;e.kx=e.ky=0;
 }
@@ -121,7 +147,10 @@ export function flight(g,e,m){
 export function prepareMask(g,e,m){
   const w=g.waves;
   e.state='wind';e.timer=m.wind;e.move=m;e.a=m.a;e.vx=e.vy=e.kx=e.ky=0;
-  w.nextTell=g.time+(g.rule?.38:.42);
+  const slots=attackSlots(g);
+  w.nextTell=g.time+(g.rule?.38:slots===4?.24:slots===3?.29:.42);
+  if(m.counter)e.answerUntil=0;
+  if(m.follow)e.returnUntil=0;
   if(m.kind==='arrow')w.nextBow=g.time+1.58;
   g.sound('warn',m.kind==='arrow'?1.27:e.kind===4?.72:1);
 }

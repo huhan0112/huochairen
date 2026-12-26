@@ -5,6 +5,10 @@ import {laneLimit,pathOpen,prepareMask,reserve} from '../duel.js';
 import {contains} from '../threats.js';
 import {clamp,CAMERA_LIFT,HERO_SCALE,STEP} from '../math.js';
 import {GUARDS,STORIES} from './routes.js';
+import {advanceTravel} from '../locomotion.js';
+
+const actorSize={wolf:98,ape:140,chief:116,scorpion:109,bamboo:99};
+export const guardHeight=e=>actorSize[e.actor]||79;
 
 const {atan2,cos,sin,hypot,abs,min,max,PI}=Math;
 const HERO_RADIUS=16*HERO_SCALE;
@@ -155,7 +159,7 @@ export class GuardTrial extends SealTrial{
     super(0,{gear:kit.gear,series:kit.series,sword:kit.sword,sound,reduced:field.fx.reduced,
       // Level-up cards belong to the field. A pending choice would otherwise
       // pause every combat tick in this detached encounter.
-      travel:{run:{...field.run.snapshot(),choices:null},look:field.p.look,sword:kit.sword,kit}});
+      travel:{passage:field.passage,run:{...field.run.snapshot(),choices:null},look:field.p.look,sword:kit.sword,kit}});
     this.origin=field;this.site={...site};
     const art=sites[site.zone],i=site.rank-1;
     this.rule=site.kind==='raid'?{level:1,boss:15,name:STORIES.raid[0]}:
@@ -201,6 +205,12 @@ export class GuardTrial extends SealTrial{
     const b=this.waves.boss,m=b.move,released=b.state==='rush';
     super.step(this.waves.returning?NEUTRAL:input);
     if(this.waves.returning)for(const e of this.foes)if(!e.dead)this.land.returnHome(e);
+    for(const e of this.foes)if(!e.dead){
+      // A recalled guard moves via returnHome while the combat timers
+      // are suspended. A leftover hit timer must not freeze its legs.
+      advanceTravel(e,guardHeight(e),this.waves.returning||
+        (e.state==='chase'&&!e.stun&&!e.hurt&&!e.move));
+    }
     if(b.boss&&m&&!b.move&&!b.dead&&b.state==='recover'&&(m.spent||released)){
       const at=m.line?b:m.target;
       b.landing={x:at.x,y:at.y,a:m.a,span:b.timer};
@@ -229,7 +239,7 @@ export function guardVisual(e){
       fx=fxId+'-hit';
       if(!m.line)point=m.target;
     }
-  }else if(e.hurt>0){
+  }else if(e.hurt>0&&!e.dummy){
     phase='hurt';pose=e.boss?'recover':'hurt';
   }else if(e.state==='recover'){
     phase='recover';

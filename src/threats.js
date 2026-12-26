@@ -1,5 +1,6 @@
 import {openAttack,reserve,prepareMask,cancelMove,finishMove,flight,returningSweep} from './duel.js';
 import {foeVisible} from './encounter.js';
+import {inField,resisting} from './field-balance.js';
 // Attack geometry belongs to simulation and dodge checks. The renderer
 // only needs the action and its timing, never the predicted footprint.
 import {PI,TAU,abs,atan2,clamp,cos,sin,ease,hypot,min,max,mix,rand,wrap} from './math.js';
@@ -12,11 +13,10 @@ export function contains(m,x,y){
   if(m.line)return (f-clamp(f,0,m.length))**2+s*s<=m.radius*m.radius;
   return dx*dx+dy*dy<=m.radius*m.radius&&(m.kind==='quake'||abs(atan2(s,f))<=m.half);
 }
-// Dim the passive recovery advantage as the number of kills per second grows.
-// The existing eight-second uninjured recovery, armor and vitality are intact.
+// Credit is also used for loot. Raise the healing threshold independently.
 export function healInterval(level,age){
   const old=8+Math.floor(level*.52)+min(6,Math.floor(age/600));
-  return old+Math.round(51*ease(level,30,85));
+  return max(4*Math.round(14+.04*(level-1)),old+Math.round(51*ease(level,30,85)));
 }
 function clearDistance(g,e,m){
   let distance=m.length;
@@ -66,12 +66,14 @@ function start(g,e,m){
 // stacking on a frame. Higher levels shorten the gaps, not the invulnerability.
 export function tryThreat(g,e,d){
   if(e.boss)return g.waves.direct(g,e,d);
-  if(!e.kind||e.kind>=3||e.kind===1&&(g.ring||g.run.level<23)){
-    // A field fox below 23 only has a short, non-predictive lunge. In a
-    // trial the tier owns the fox tell even if the hero is level twelve.
-    if(e.kind===1&&!g.ring&&g.run.level<23)return false;
+  if(inField(g)&&(e.stepUntil>g.time||e.retryThreat>g.time||
+    e.kind===3&&e.retreatUntil>g.time))return false;
+  if(!e.kind||e.kind>=3||e.kind===1&&(g.ring||g.run.level<23||e.returnUntil>g.time)){
     const m=openAttack(g,e,d);
-    if(!reserve(g,e,m,contains))return false;
+    if(!reserve(g,e,m,contains)){
+      if(m&&inField(g))e.retryThreat=g.time+.075;
+      return false;
+    }
     prepareMask(g,e,m);return true;
   }
   const l=g.run.level,fox=e.kind===1;
@@ -79,19 +81,18 @@ export function tryThreat(g,e,d){
   const w=g.waves,t=g.time,c=g.cam;
   if(t<w.nextTell||t<(fox?w.nextFox:w.nextHeavy)||t<(e.restUntil||0))return false;
   if(abs(e.x-c.x)>c.halfW-e.r-9||e.y-c.y < -c.halfH+e.r*2.45+10||e.y-c.y>c.halfH-e.r)return false;
-  const surge=w.phase===3,amount=l>=30?2:1;
-  let active=0,large=0;
-  for(const other of g.foes)if(committed(other)){
-    active++;if(other.elite)large++;
-  }
-  if(active>=amount||!fox&&large&&l<90&&!(surge&&l>=70))return false;
+  const surge=w.phase===3;
   const q=ease(l,16,100);
-  const kind=fox?'pounce':e.turnBack&&d<=228+27*q?'sweep':l>=27&&(w.moveIndex%3===1||w.moveIndex%8===6)&&d<338+24*q?'charge':
+  const brace=inField(g)&&!fox&&d<132&&resisting(e,t);
+  const kind=fox?'pounce':brace?'quake':e.turnBack&&d<=228+27*q?'sweep':l>=27&&(w.moveIndex%3===1||w.moveIndex%8===6)&&d<338+24*q?'charge':
     l>=21&&w.moveIndex%3===2?'sweep':'quake';
   if(kind==='quake'&&d>195+29*q||kind==='sweep'&&d>228+27*q||fox&&d>198+38*q)return false;
   const m=plan(g,e,kind);
   if(e.turnBack&&m?.kind==='sweep')returningSweep(m);
-  if(!reserve(g,e,m,contains))return false;
+  if(!reserve(g,e,m,contains)){
+    if(m&&inField(g))e.retryThreat=t+.075;
+    return false;
+  }
   start(g,e,m);
   const gap=surge?.83:w.phase===4?1.39:1;
   w.nextTell=t+(1.03-.47*q)*gap;

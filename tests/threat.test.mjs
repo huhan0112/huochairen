@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {UPPER_SCALE} from '../src/proportions.js';
+import {HERO_ARM} from '../src/proportions.js';
 import alea from 'alea';
 import {Game,NEUTRAL} from '../src/game.js';
 import {spawn} from '../src/spirits.js';
@@ -39,8 +39,8 @@ test('12 cuts unfold toward the strike with shoulder, wrist and elbow still conn
     for(let i=0;i<140&&p.action;i++){
       g.tick(STEP,NEUTRAL);
       const q=p.pose,[s,j,w]=q.edge===q.offBlade?q.left:q.right,[u,v]=q.edge.tipWind;
-      const l=distance(s,w)/UPPER_SCALE,t=ac.t/ac.dur;
-      assert.ok(Math.abs(distance(s,j)-21*UPPER_SCALE)<.002&&Math.abs(distance(w,j)-22*UPPER_SCALE)<.002);
+      const l=distance(s,w)/HERO_ARM,t=ac.t/ac.dur;
+      assert.ok(Math.abs(distance(s,j)-21*HERO_ARM)<.002&&Math.abs(distance(w,j)-22*HERO_ARM)<.002);
       assert.ok(l<43&&distance(w,q.edge.hand)<.001);
       if(t<.2)coil=Math.min(coil,l);
       if(t>.94)finish=Math.min(finish,l);
@@ -64,7 +64,7 @@ test('onset respects the early curve, camera margin, slot limit and shared start
   assert.ok(tryThreat(g,e,179));
   const f=spawn(g,-178,0,1,true);
   assert.ok(!tryThreat(g,f,178));
-  g.time+=.65;assert.ok(tryThreat(g,f,178));
+  g.time+=.65;e.timer-=.65;assert.ok(tryThreat(g,f,178));
   const c=spawn(g,0,177,2,true);g.time+=1.2;
   assert.ok(!tryThreat(g,c,177));assert.equal(g.foes.filter(committed).length,2);
 });
@@ -106,7 +106,7 @@ test('armored wind-up takes full damage, cannot drift, and is cancelled on death
   g.run.stats.crit=0;
   const a={cut:FORMS[0],rate:1,dir:0},old=e.hp;
   g.hit(e,0,[168,0,11],a);
-  assert.ok(Math.abs(old-e.hp-p.weapon.power*a.cut.damage)<.00001);
+  assert.ok(Math.abs(old-e.hp-p.weapon.power*a.cut.damage*.9)<.00001);
   assert.equal(e.kx+e.ky+e.stun,0);
   const time=e.timer;tick(g,11);assert.ok(e.timer<time);assert.equal(e.x,168);
   e.hp=.01;g.hit(e,0,[168,0,11],a);assert.equal(e.move,null);
@@ -141,8 +141,9 @@ test('pits and hills stop a line before it is announced; foxes cannot break tree
 test('nonlethal defensive investment, regeneration and late kill-heal cadence remain meaningful',()=>{
   const g=field();g.run.stats.armor=100;
   g.wound({x:10,y:0,strength:2},1.7);assert.equal(g.p.hp,66);
-  assert.equal(healInterval(10,480),13);assert.ok(healInterval(90,54000)>90);
-  tick(g,961);assert.equal(g.p.hp,86);
+  assert.equal(healInterval(10,480),56);assert.ok(healInterval(90,54000)>90);
+  tick(g,1199);assert.equal(g.p.hp,66);
+  tick(g,2);assert.equal(g.p.hp,78);
 });
 
 test('millisecond clocks survive repeated IV and V round trips without delaying restoration',()=>{

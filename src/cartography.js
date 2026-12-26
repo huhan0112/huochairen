@@ -3,6 +3,7 @@ import {createNoise2D} from 'simplex-noise';
 import {GRID,landmarkKey,titleOf,rankOf,cellKey} from './passage.js';
 import {clamp} from './math.js';
 import {offscreen} from './paint.js';
+import {gateMark} from './realms/landmark.js';
 const {floor,ceil,abs,max,min,round}=Math;
 const font='STXingkai,KaiTi,serif';
 // Original circular marker from the signed-off map. The small cinnabar
@@ -232,7 +233,8 @@ export class Chart{
       if(x< -520||x>w+520||y< -480||y>h+480)continue;
       near.push({key,s,x,y});
       const size=clamp(z*(s.kind==='bell'?1520:1650),70,685);
-      landscape(c,parts[s.kind][s.kind==='bell'?1:0],x,y-size*.126,size);
+      if(s.kind==='wind'||s.kind==='forge')gateMark(c,s.kind,x,y,clamp(size/320,.27,1.24));
+      else landscape(c,parts[s.kind][s.kind==='bell'?1:0],x,y-size*.126,size);
     }
     const radius=clamp(span*.57+2,3,46);
     // All unmapped cells remain fully opaque. The feather is clipped back
@@ -247,7 +249,7 @@ export class Chart{
     const markup=[];
     const fits=(x,y,rx,ry)=>x>rx&&x<w-rx&&y>ry&&y<h-ry&&labels.every(b=>abs(b.x-x)>b.rx+rx||abs(b.y-y)>b.ry+ry);
     const place=(x,y,rx,ry)=>labels.push({x,y,rx,ry});
-    place(px,py,38,43);place(152,41,152,37);place(w-55,65,46,58);
+    place(px,py,38,43);place(152,92,152,92);place(w-55,65,46,58);
     place(w-50,h-132,46,132);place(123,h-38,120,39);
     const at=(x,y)=>'left:'+100*x/w+'%;top:'+100*y/h+'%;';
     if(px>-44&&px<w+44&&py>-44&&py<h+44){

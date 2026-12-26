@@ -2,13 +2,15 @@ import {PI, TAU, RAD, HERO_SCALE, add, sub, mul, unit, offset, blend, local, lif
 
 import {swingFrame,resistance} from './inertia.js';
 import {actingControls} from './motion.js';
+import {gaitFrame,gaitFoot,carryStride,armSwing} from './gait.js';
 import {mountSword} from './outfit.js';
 import {leftCut} from './technique.js';
 import {UPPER,FORE,ARM,release} from './release.js';
-import {LEG,UPPER_SCALE,HEAD,THIGH,SHIN} from './proportions.js';
+import {HERO_LEG as LEG,HERO_THIGH as THIGH,HERO_SHIN as SHIN,HERO_ARM,UPPER_SCALE,HEAD} from './proportions.js';
 
 const upper=v=>mul(v,UPPER_SCALE);
-const armIK=(a,b,pole)=>twoBone(a,b,pole,UPPER*UPPER_SCALE,FORE*UPPER_SCALE);
+const armOffset=v=>mul(v,HERO_ARM);
+const armIK=(a,b,pole)=>twoBone(a,b,pole,UPPER*HERO_ARM,FORE*HERO_ARM);
 // Coordinates in this file are relative to the player's ground position.
 // All positions used for rendering and damage come from this same rig.
 // Solve the core as a chain. Interpolating each absolute yaw via its own
@@ -46,7 +48,7 @@ function blendControls(p,b,u) {
   }
   return out;
 }
-function controls(p) {
+function controls(p,gait) {
   const ac=p.action, f=p.a, r=p.run, cycle=p.phase*TAU;
   const breath=sin(p.clock*3.35), stride=sin(cycle);
   const running=cos(cycle-.17);
@@ -57,7 +59,7 @@ function controls(p) {
     arm:f+mix(.45,2.78-.23*running,r), reach:mix(22,29+4*running,r),
     handZ:-18+breath*1.15+r*(5.3-running*3.8),
     sword:f+mix(.21,3.04-.09*stride,r), pitch:mix(.346+breath*.037,-.105+stride*.073,r),
-    off:mix(-19,10+22*running,r),shiftX:0,shiftY:0,stance:0, crouch:0, dash:0,roll:0,runArm:ac?0:p.run,guard:0,back:0,side:0,grip:0,open:0,balance:0,offLift:0
+    off:mix(-19,10+22*running,r),shiftX:0,shiftY:0,stance:0, crouch:0, dash:0,roll:0,runArm:ac?0:p.run,natural:0,fast:gait.fast,beat:gait.swing,guard:0,back:0,side:0,grip:0,open:0,balance:0,offLift:0
   };
   if(ac) {
     const t=clamp(ac.t/ac.dur), a=ac.dir;
@@ -118,9 +120,11 @@ function controls(p) {
   }else{
     // Keep a short, sword-ready guard between taps, then lower the blade.
     const ready=ease(p.wait,0,.23);
-    c.guard=ready;
+    carryStride(p,c,gait);
+    c.guard=ready;c.natural=1-ready;
     c.feet=f;
     if(ready>0){
+      c.drop=mix(c.drop,1.6+2.5*r,ready);
       c.chest=angleMix(c.chest,f-.33,ready);
       c.arm=angleMix(c.arm,f+.75,ready);
       c.sword=angleMix(c.sword,f+.49,ready);
@@ -148,7 +152,7 @@ function controls(p) {
       c.sword=a+(ac?1.41:.53+.48*r+.24*c.guard);
       c.pitch=ac?.kind==='roll'?.035:ac?.kind==='dash'?.6:
         -.26+breath*.023+.69*r+.15*c.guard+.04*r*stride;
-      c.drop+=2.6;c.stance+=.25;
+      c.drop+=ac?2.6:mix(2.6,.62,c.natural);c.stance+=.25;
     }else if(p.weapon.dual&&!ac){
       c.sword+=.43*(1-r);c.pitch-=.21*(1-r);
     }
@@ -183,10 +187,11 @@ function controls(p) {
 }
 // The planted portion of each stride moves at minus the measured body speed.
 // During recovery, lift the heel early and arc it under the hip into toe-off.
-function foot(p,c,sign,visibleStep=false) {
+function foot(p,c,sign,gait,visibleStep=false) {
   const t=frac(p.phase+(sign<0?.5:0)), r=p.run;
   const brace=p.action?.kind==='attack'&&p.weapon.art==='flow'&&abs(c.side)>.57;
-  const contact=brace?.38:.32,step=144*contact;
+  const combatContact=brace?.38:.32,step=144*combatContact;
+  const weight=c.natural,contact=mix(combatContact,gait.contact,weight);
   const f=norm(t,contact,1);
   const [along,height]=t<contact?[step*(.5-t/contact),0]:
     keyframe([[0,-step/2,0],[.17,-33,13],[.37,-24,25],[.63,5,18],[.85,27,10],[1,step/2,0]],f);
@@ -206,6 +211,11 @@ function foot(p,c,sign,visibleStep=false) {
   let pos=local(a,offsetF,sign*widen,3.2+lift);
   pos[0]+=cos(p.moveA)*swing+c.shiftX*.49;
   pos[1]+=sin(p.moveA)*swing+c.shiftY*.49;
+  if(weight>0){
+    const sample=gaitFoot(p,c,gait,sign);
+    pos=blend(pos,sample.point,weight);
+    if(!visibleStep)c[sign<0?'toeL':'toeR']=sample.pitch*weight;
+  }
   // When not running, release the front foot on the approach and
   // let the rear foot catch up during recovery. Spins pivot on alternate feet.
   const ac=p.action;
@@ -263,23 +273,29 @@ function foot(p,c,sign,visibleStep=false) {
   if(c.crouch>0)return blend(pos,local(a,(-8+sign*4)*LEG,sign*10*LEG,(13+sign*4)*LEG),c.crouch);
   // Hold the support ankle in world space while the root and chest rotate.
   const id=sign<0?'plantL':'plantR',foot=p[id];
-  if(t<contact && r>.58){
+  const moving=p.motion?.brake?0:mix(ease(r,.58,.87),gait.amount,weight);
+  if(t<contact && moving>0){
     if(!foot||foot.t>t)p[id]={x:p.x+pos[0]*HERO_SCALE,y:p.y+pos[1]*HERO_SCALE,t,a:p.moveA};
-    const lock=p[id],k=ease(r,.58,.87)*ease(abs(wrap(p.moveA-lock.a)),1,.28);
-    pos=blend(pos,[(lock.x-p.x)/HERO_SCALE,(lock.y-p.y)/HERO_SCALE,3.2],k);
+    const lock=p[id],k=moving*ease(abs(wrap(p.moveA-lock.a)),1,.28);
+    pos=blend(pos,[(lock.x-p.x)/HERO_SCALE,(lock.y-p.y)/HERO_SCALE,pos[2]],k);
     lock.t=t;
-  }else if(foot&&f<.14&&t>=contact&&r>.58){
-    pos=blend(pos,[(foot.x-p.x)/HERO_SCALE,(foot.y-p.y)/HERO_SCALE,pos[2]],(1-ease(f,0,.14))*ease(abs(wrap(p.moveA-foot.a)),1,.28));
+  }else if(foot&&f<.14&&t>=contact&&moving>0){
+    pos=blend(pos,[(foot.x-p.x)/HERO_SCALE,(foot.y-p.y)/HERO_SCALE,pos[2]],moving*(1-ease(f,0,.14))*ease(abs(wrap(p.moveA-foot.a)),1,.28));
   }else p[id]=null;
   return pos;
 }
 function leg(p,c,hip,sign,target) {
   const joint=add(hip,local(c.hip,0,sign*4*LEG));
   const kneeA=c.feet+sin(c.hip-c.feet)*(.61-.44*p.run)+sign*(.09*c.back+.12*abs(c.side));
-  const pole=local(kneeA,1,sign*.36,-.15);
+  const pole=local(kneeA,1,sign*mix(.36,.108,c.natural),-.15);
   const leg=twoBone(joint,target,pole,THIGH,SHIN);
   const flat=clamp(1-leg[2][2]*.044);
-  leg.push(add(leg[2],local(kneeA+sign*.12,(6.5+flat*2)*UPPER_SCALE,sign*1.6*UPPER_SCALE,-2-flat*.3)));
+  const pitch=(sign<0?c.toeL:c.toeR)||0;
+  const length=mix((6.5+flat*2)*UPPER_SCALE,9.75,c.natural);
+  const toe=add(leg[2],local(kneeA+sign*.085,length*cos(pitch),
+    sign*mix(1.6*UPPER_SCALE,.54,c.natural),-2-flat*.3+length*sin(pitch)));
+  if(c.natural)toe[2]=Math.max(.85,toe[2]);
+  leg.push(toe);
   return leg;
 }
 function arm(c,neck,sign,braced) {
@@ -323,7 +339,15 @@ function arm(c,neck,sign,braced) {
       pole=blend(pole,local(c.chest,1,-14,-17),tuck);
     }
   }
-  target=add(shoulder,upper(sub(target,shoulder)));
+  // A free arm also settles at rest. Blend out before a two-handed grip,
+  // a costume gesture or the authored contact part of a sword action.
+  const swing=braced?0:c.natural*(sign>0?c.runArm:1)*(1-Math.max(c.collar||0,c.clutch||0));
+  if(swing>0){
+    const {wrist,elbow}=armSwing(c,sign>0,UPPER,FORE);
+    target=blend(target,add(shoulder,wrist),swing);
+    pole=blend(unit(pole),unit(elbow),swing);
+  }
+  target=add(shoulder,armOffset(sub(target,shoulder)));
   // Give the pommel floor clearance in final rig units before solving IK.
   if(c.grip>0)target[2]=Math.max(target[2],5.2*c.grip);
   return armIK(shoulder,target,pole);
@@ -355,17 +379,22 @@ function pairPose(p,pose){
   const shoulder=add(pose.left[0],upper(local(c.arm,3.4*c.open*lead,0,1.05*c.open*lead)));
   const hold=local(lateral,13-21*run+3.5*run*gait-9*chamber+10*bind+7*carry,-14-5*run-7*fan,-21+4*run*gait+6*c.crouch+10*chamber+8*bind+13*fan-7*carry);
   const strike=local(c.arm,c.reach,0,c.handZ);
-  const target=add(shoulder,upper(blend(hold,strike,lead)));
+  const target=add(shoulder,armOffset(blend(hold,strike,lead)));
   const pole=local(lateral,-1,-1.34,-1.26);
-  pose.left=armIK(shoulder,target,pole);
+  const travelling=c.natural*run;
+  // Out of combat the second blade travels outside the far leg, with the
+  // same counter-swing as the empty hand. Keep the guard and attack tracks.
+  pose.left=armIK(shoulder,blend(target,pose.left[2],travelling),
+    blend(pole,unit(sub(pose.left[1],shoulder)),travelling));
   if(cover>0){
     const right=pose.right;
-    const guard=add(right[0],upper(local(c.chest,12,16,-16+3*cover)));
+    const guard=add(right[0],armOffset(local(c.chest,12,16,-16+3*cover)));
     pose.right=armIK(right[0],blend(right[2],guard,cover),local(c.chest,-1,1.2,-1.35));
   }
   return {
     left:leftCut(cut,t),
-    yaw:mix(guardYaw,c.sword,lead),pitch:mix(guardPitch,c.pitch,lead),
+    yaw:mix(mix(guardYaw,c.face-2.58+.08*c.beat,travelling),c.sword,lead),
+    pitch:mix(mix(guardPitch,-.29-.04*c.beat,travelling),c.pitch,lead),
     rightYaw:mix(c.sword,c.chest+1.37,cover),cover
   };
 }
@@ -391,8 +420,8 @@ function roll(pose,a,phi,q){
 }
 export function poseAt(p) {
   if(!p.silk&&p.motion)p.motion=null; // Fresh rig after rebirth.
-  const c=controls(p);
-  const feet=[foot(p,c,-1),foot(p,c,1)];
+  const gait=gaitFrame(p),c=controls(p,gait);
+  const feet=[foot(p,c,-1,gait),foot(p,c,1,gait)];
   if(p.feet)for(let i=0;i<2;i++){
     const d=sub(feet[i],p.feet[i]),l=hypot(...d);
     const planted=i?p.plantR:p.plantL;
@@ -400,7 +429,7 @@ export function poseAt(p) {
     if(l>limit){
       feet[i]=offset(p.feet[i],d,limit/l);
       // Plant where the ankle could actually land after the turn.
-      if(planted&&p.run>.87){
+      if(planted&&(p.run>.87||c.natural>.5)){
         planted.x=p.x+feet[i][0]*HERO_SCALE;planted.y=p.y+feet[i][1]*HERO_SCALE;
       }
     }
@@ -410,7 +439,7 @@ export function poseAt(p) {
   if(p.action?.cut?.slot&&p.run<.58){
     const u=p.action.t/p.action.dur;
     const mixStep=ease(p.run,.58,.14)*ease(u,0,.12)*ease(u,1,.84);
-    if(mixStep>0)ankles=feet.map((v,i)=>blend(v,foot(p,c,i?1:-1,true),mixStep));
+    if(mixStep>0)ankles=feet.map((v,i)=>blend(v,foot(p,c,i?1:-1,gait,true),mixStep));
   }
   const pose=solve(p,c,feet,ankles),acting=actingControls(p,c);
   // Keep a single set of world-space foot locks. A cosmetic lean or wrist
@@ -423,7 +452,10 @@ function solve(p,c,feet,ankles){
   for(let i=0;i<2;i++){
     const base=add(hip,local(c.hip,0,(i===0?-4:4)*LEG)),goal=feet[i];
     const d=hypot(goal[0]-base[0],goal[1]-base[1]);
-    const cap=goal[2]+Math.sqrt(Math.max(1,(50.88*LEG)**2-d*d));
+    // Leave a little flex at contact. The knee may extend almost fully at
+    // passing without snapping through its pole or shortening either bone.
+    const reach=mix(50.88*LEG,THIGH+SHIN-.56,c.natural);
+    const cap=goal[2]+Math.sqrt(Math.max(1,reach*reach-d*d));
     hip[2]=Math.min(hip[2],cap);
   }
   const leanLen=Math.min(31,hypot(c.leanX,c.leanY)),spine=33-6*c.crouch;
@@ -457,7 +489,7 @@ function solve(p,c,feet,ankles){
       // Lifting the edge off the floor changes the second grip's target.
       // Reproject until both reach spheres and the ground limit agree.
       for(let i=0;i<6;i++){
-        const delta=sub(lower,left[0]),excess=hypot(...delta)-(ARM*UPPER_SCALE-.06);
+        const delta=sub(lower,left[0]),excess=hypot(...delta)-(ARM*HERO_ARM-.06);
         if(excess<=.0001)break;
         const target=offset(hand,unit(delta),-excess*ease(c.grip,.8,1));
         target[2]=Math.max(target[2],5.2*c.grip);
@@ -523,15 +555,18 @@ export function cloth(p,dt){
   const rush=cut?.slot==='q'?ease(u,.09,.31)*ease(u,.81,.53):0;
   const spin=cut?.slot&&cut.turn?ease(u,.09,.26)*ease(u,.95,.73):0;
   const fast=clamp(hypot(p.vx,p.vy)/330+rush*.74);
+  // Damp vertical recoil at speed so the scarf streams behind the neck
+  // instead of folding over itself on each landing.
+  const running=action?0:q.c.natural*ease(fast,.64,1);
   for(let i=1;i<pts.length;i++){
     const cur=pts[i],old=p.oldSilk[i],f=i/12;
     const damp=p.action?.kind==='dash'?.74:.893;
-    const vx=(cur[0]-old[0])*damp,vy=(cur[1]-old[1])*damp,vz=(cur[2]-old[2])*damp;
+    const vx=(cur[0]-old[0])*damp,vy=(cur[1]-old[1])*damp,vz=(cur[2]-old[2])*(damp-.16*running);
     p.oldSilk[i]=cur;
     const flutter=sin(p.clock*(6+fast*8)-i*.49);
     const lift=-265+fast*328+570*flutter+(pin[2]-cur[2])*35+spin*f*639;
     const flow=-420+210*flutter,drag=1090*(1-f*.47)*(1-fast);
-    const chase=action?.kind==='dash'?4770:rush*2390;
+    const chase=action?.kind==='dash'?4770:rush*2390+running*1250;
     // The free end lags behind a turn; the sewn knot stays on the neck.
     const curl=spin*f*2470;
     const yaw=a+.54+f*.7;

@@ -44,7 +44,9 @@ export class Effects {
     const leaf=e.mat==='leaf',enemy=e.mat==='shade',stone=e.mat==='rock'||e.mat==='earth';
     const colors=PALETTES[e.kind]||PALETTES[e.mat];
     const blades=who.weapon, mult=this.reduced?.42:1;
-    const amount=(leaf?7:kill?22:strong?18:11)*mult;
+    const heavyStone=stone&&blades.art==='weight';
+    const chipped=stone&&e.hp<e.maxHp*.33;
+    const amount=(leaf?7:kill?22:strong?18:11)*mult*(heavyStone?1.4:1)*(chipped&&!kill?1.25:1);
     for(let i=0;i<amount;i++){
       const ang=a+rand(-1.55,1.55)+(Math.random()<.23?PI:0);
       const v=rand(47,kill?330:230);
@@ -64,7 +66,7 @@ export class Effects {
     if(!leaf){
       this.flash(x,y,z,kill||strong?68:44,a+rand(-.4,.4),stone?'#ffbe48':blades.edge);
       if(kill||strong)this.ring(x,y,z,kill?58:43,'#ffffec',.165,.6);
-      for(let i=0;i<(stone?12:8)*mult;i++){
+      for(let i=0;i<(heavyStone?18:stone?12:8)*mult;i++){
         const ang=a+rand(-1.85,1.85)+(i%3===0?PI:0), s=rand(126,622);
         this.particle('spark',x,y,z,cos(ang)*s,sin(ang)*s,rand(-95,215),325,
           i%2?'#fffde2':stone?'#ffbf44':blades.edge,rand(.9,2.5),rand(.085,.268));

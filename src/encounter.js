@@ -1,3 +1,4 @@
+import {inField} from './field-balance.js';
 // Fixed curves by area level, never by the current build or equipment.
 // The trial supplies its own, fixed threat level. Damage later goes through
 // real armour, the existing invulnerability window and the single-hit cap.
@@ -23,8 +24,9 @@ export function lifeScale(level){
 export function enemyProfile(g,kind){
   const level=encounterLevel(g),n=level-1;
   const base=(100+n*3.7)*(100+n*1.52)/2000;
-  const hp=ROLE_HP[kind]*lifeScale(level);
-  return {spawnLevel:level,hp,strength:base*[.163,.225,.23,.185,.197][kind],
+  const wild=inField(g);
+  const hp=ROLE_HP[kind]*lifeScale(level)*(wild?1.15:1);
+  return {spawnLevel:level,hp,strength:base*[.163,.225,.23,.185,.197][kind]*(wild?1.1:1),
     resolve:Math.min(1,.12+.88*n/99),xp:killXP(level,kind),
     credit:Math.max(1,Math.round((14+.04*n)*WEIGHTS[kind]))};
 }

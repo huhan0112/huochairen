@@ -17,7 +17,7 @@ function tapered(c,a,b,widthA,widthB,color){
 export function limb(c,points,thick,near,ghost,leg,boot=false){
   const pts=points.map(proj);
   const col=ghost||(near?'#10171e':'#25343b');
-  if(!ghost)line(c,pts,'#fff4d89e',thick+2.35);
+  if(!ghost)line(c,pts,'#fff4d887',thick+1.42);
   tapered(c,pts[0],pts[1],thick*.57,thick*.42,col);
   tapered(c,pts[1],pts[2],thick*.47,thick*.35,col);
   if(leg){
@@ -31,7 +31,7 @@ export function limb(c,points,thick,near,ghost,leg,boot=false){
   }else if(!ghost) {
     const one=proj(blend(points[1],points[2],.69)),two=proj(blend(points[1],points[2],.83));
     line(c,[one,two],'#aa7135',thick*.83);
-    oval(c,...pts[2],4.48,4.22,col);
+    oval(c,...pts[2],3.02,2.87,col);
   }
 }
 function scarf(c,p,q){
@@ -242,9 +242,9 @@ export function heroShadow(c,p){
   glow(c,0,2,39,'#1e403b',.74,.36);
   c.globalAlpha=.115;
   const col='#092f36';
-  for(const list of [q.L,q.R,q.left,q.right])line(c,list.map(cast),col,p.outfit?.body?.travel?10.6:8);
-  line(c,[cast(q.hip),cast(q.head)],col,12);
-  oval(c,...cast(q.head),p.outfit?.head?.travel?21:14,8,col,.23);
+  for(const list of [q.L,q.R,q.left,q.right])line(c,list.map(cast),col,p.outfit?.body?.travel?8.8:4.65);
+  line(c,[cast(q.hip),cast(q.head)],col,8.6);
+  oval(c,...cast(q.head),p.outfit?.head?.travel?21:HEAD,6.8,col,.23);
   line(c,[cast(q.blade.guard),cast(q.blade.tip)],col,p.weapon.twoHanded?8:4);
   if(q.offBlade)line(c,[cast(q.offBlade.guard),cast(q.offBlade.tip)],col,4);
   c.globalAlpha=.54;
@@ -335,20 +335,20 @@ export function drawHero(c,p,ghost=null,cache=null){
     const legs=[q.L,q.R].sort((u,v)=>u[2][1]-v[2][1]);
     const rightNear=q.right[0][1]>q.left[0][1];
     const armNear=rightNear?q.right:q.left,armFar=rightNear?q.left:q.right;
-    limb(c,armFar,7,false,ghost,false);
-    limb(c,legs[0],8.5,false,ghost,true);
-    limb(c,legs[1],8.8,true,ghost,true);
-    line(c,[hip,neck,head],ghost||INK,9);
-    tapered(c,hip,neck,5.4,7,ghost||'#101920');
+    limb(c,armFar,4.18,false,ghost,false);
+    limb(c,legs[0],4.82,false,ghost,true);
+    limb(c,legs[1],5.08,true,ghost,true);
+    line(c,[hip,neck,head],ghost||INK,6.5);
+    tapered(c,hip,neck,3.6,4.62,ghost||'#101920');
     if(!ghost){
       const belt=proj(blend(q.hip,q.neck,.16));
       c.save();c.translate(...belt);
       c.rotate(atan2(neck[1]-hip[1],neck[0]-hip[0])+PI/2);
-      poly(c,[[-6.5,-2],[6.5,-1.62],[6.2,2.4],[-6.5,1.8]],'#782b22');
-      line(c,[[-5.6,-1.75],[5.9,-1.3]],'#e84a21',1.82);
+      poly(c,[[-4.6,-1.7],[4.6,-1.4],[4.4,2],[-4.6,1.6]],'#782b22');
+      line(c,[[-4.35,-1.5],[4.45,-1.16]],'#e84a21',1.82);
       c.restore();
     }
-    limb(c,armNear,7.4,true,ghost,false);
+    limb(c,armNear,4.42,true,ghost,false);
     if(!ghost)collar(c,neck);
     face(c,q,ghost,p);
     if(!ghost)drawOutfit(c,p,q,proj,p.clock);
@@ -356,22 +356,22 @@ export function drawHero(c,p,ghost=null,cache=null){
   if(!ghost&&(q.c.collar||q.c.clutch)&&!p.weapon.dual&&!p.weapon.twoHanded){
     const hand=proj(q.left[2]);
     if(q.c.collar>.69)line(c,[neck,hand],'#b32e19',5.7);
-    oval(c,...hand,4.3,4.15,INK);
+    oval(c,...hand,3.04,2.96,INK);
   }
   if(q.offBlade&&!offBack)sword(q.offBlade);
   if(!bladeBack)sword(q.blade);
   if(!ghost){
     const hand=proj(q.right[2]);
-    if(!p.look||!bladeBack)oval(c,...hand,4.3,4.48,INK);
+    if(!p.look||!bladeBack)oval(c,...hand,3.05,3.14,INK);
     const frontLeft=q.offBlade?!offBack:q.c.grip>.8&&!bladeBack;
-    if(frontLeft)oval(c,...proj(q.left[2]),4.3,4.48,INK);
+    if(frontLeft)oval(c,...proj(q.left[2]),3.05,3.14,INK);
     if(flash){
       c.globalAlpha=.76;
       if(p.look&&cache){
-        if(!bladeBack)oval(c,...hand,4.3,4.48,CREAM);
-        if(frontLeft)oval(c,...proj(q.left[2]),4.3,4.48,CREAM);
+        if(!bladeBack)oval(c,...hand,3.05,3.14,CREAM);
+        if(frontLeft)oval(c,...proj(q.left[2]),3.05,3.14,CREAM);
       }else{
-        for(const group of [q.L,q.R,q.left,q.right,[q.hip,q.neck]])line(c,group.map(proj),CREAM,6.8);
+        for(const group of [q.L,q.R,q.left,q.right,[q.hip,q.neck]])line(c,group.map(proj),CREAM,4.1);
         oval(c,...head,HEAD,HEAD,CREAM);
       }
     }else if(p.immune>.1&&!p.action){

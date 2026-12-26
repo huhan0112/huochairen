@@ -36,8 +36,9 @@ test('四向逐步回放时臂长、腿长、双手握距和枪锤长度恒定�
       const p=e.rig.pose;active||=e.rig.clip===clip;
       for(let j=0;j<2;j++){
         const [a,b,c]=p.arms[j], [x,y,z]=p.legs[j],foot=old.legs[j][2];
-        near(distance(a,b),(yan?UPPER*UPPER_SCALE:18)*s);near(distance(b,c),(yan?FORE*UPPER_SCALE:18)*s);
-        near(distance(x,y),25*(yan?LEG:1)*s);near(distance(y,z),(yan?26*LEG:25)*s);
+        const fit=yan?1:role==='forge'?.8:0;
+        near(distance(a,b),(fit?UPPER*UPPER_SCALE*fit:18)*s);near(distance(b,c),(fit?FORE*UPPER_SCALE*fit:18)*s);
+        near(distance(x,y),25*(fit?LEG*fit:1)*s);near(distance(y,z),(fit?26*LEG*fit:25)*s);
         if(z[2]<1e-5&&foot[2]<1e-5)near(distance(z,foot),0);
         if(yan){
           const {gap,tail}=e.rig.actor;

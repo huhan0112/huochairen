@@ -1,5 +1,6 @@
 import {enemyProfile,foeVisible} from './encounter.js';
 import {pathOpen} from './duel.js';
+import {inField,resisting} from './field-balance.js';
 import {PI,TAU,HERO_SCALE,cos,sin,clamp,dist,angleMix,atan2,hypot,rand,exp,min,max,mix,ease,decay} from './math.js';
 
 import {advanceThreat,committed,tryThreat} from './threats.js';
@@ -42,6 +43,9 @@ export function swarm(g,dt){
   const p=g.p,land=g.land,foes=g.foes;
   g.flow=mix(g.flow||0,(p.action?.kind==='dash'||p.action?.kind==='roll')?1:p.run,decay(4,dt));
   g.waves.update(g,dt,spawn);
+  const retreatTime=Math.max(g.waves.phase===4?g.waves.resting:0,g.waves.breakOff||0);
+  const resting=g.waves.phase===4||retreatTime>0;
+  const wild=inField(g);
   for(let j=foes.length-1;j>=0;j--){
     const e=foes[j];
     const dx=p.x-e.x,dy=p.y-e.y,d=hypot(dx,dy);
@@ -78,7 +82,7 @@ export function swarm(g,dt){
     }
     let speed=0,obstacles=null;
     if(e.dead){e.vx=e.vy=0}
-    else if((e.withdraw||g.waves.phase===4&&g.waves.resting>(d<245?2.3:.65)+.13*e.phase)
+    else if((e.withdraw||retreatTime>(d<245?2.3:.65)+.13*e.phase)
         &&e.state!=='wind'&&e.state!=='rush'){
       // A departing shade remains strikeable until the ink fades. No kill,
       // XP or on-kill healing is awarded for simply waiting it out.
@@ -90,8 +94,8 @@ export function swarm(g,dt){
     else if(e.state==='born'){if(e.timer<0)e.state='chase'}
     else if(e.state==='chase'){
       const direct=atan2(dy,dx);
-      if(g.waves.phase!==4&&tryThreat(g,e,d))continue;
-      if(!g.ring&&(e.kind===1&&g.run.level<23||e.elite&&g.run.level<16)&&g.waves.phase!==4&&d<e.reach&&
+      if(!resting&&tryThreat(g,e,d))continue;
+      if(!g.ring&&e.elite&&g.run.level<16&&!resting&&d<e.reach&&
          !p.down&&d>1&&e.hurt<=0&&foeVisible(g,e)&&g.time>=g.waves.nextTell&&
          !foes.some(b=>!b.dead&&b!==e&&(b.state==='wind'||b.state==='rush'))&&pathOpen(g,e,p)){
         g.waves.nextTell=g.time+.6;
@@ -104,35 +108,39 @@ export function swarm(g,dt){
         const lead=g.flow*ease(d,140,510)*((e.elite?.67:.39)+.33*ease(d,310,845));
         const path=lead>.015?atan2(dy+p.vy*lead,dx+p.vx*lead):direct;
         // Split only on approach. Within sword reach commit to either flank.
-        const flank=e.kind===1?e.side*ease(g.run.level,16,58)*ease(d,158,327)*.64:0;
+        const flank=e.kind===1?e.side*(wild?.33+.31*ease(g.run.level,5,58):ease(g.run.level,16,58)*.64)*ease(d,115,300):0;
         // One broad phase covers steering and the small movement of this
         // tick. Do not retain scenery references across streaming or regrowth.
         obstacles=land.near(e.x,e.y,e.r+51);
         let steering=path+flank+sin(g.time*2+e.phase)*.12;
         let backstep=false;
+        const stepping=wild&&!resting&&e.stepUntil>g.time&&resisting(e,g.time);
+        if(stepping)steering=direct+e.side*(e.kind===1?2.44:1.42);
         if(e.kind===3&&d<438){
           if(g.time>=(e.senseAt||0)){
             e.senseAt=g.time+.12;e.lineOfSight=pathOpen(g,e,p);
           }
-          if(d<163&&g.time>=(e.nextRetreat||0)){
-            e.nextRetreat=g.time+4;e.retreatUntil=g.time+.43;
+          if(d<(wild?203:163)&&g.time>=(e.nextRetreat||0)){
+            e.nextRetreat=g.time+(wild?2.8:4);e.retreatUntil=g.time+.43;
           }
           backstep=(e.retreatUntil||0)>g.time;
-          steering=direct+(backstep?PI:e.lineOfSight?1.54*e.side:.96*e.side);
+          steering=direct+(backstep?PI+(wild?.32*e.side:0):e.lineOfSight?1.54*e.side:.96*e.side);
         }
         if(e.kind===4&&d<218)steering=direct;
         const angle=steer(e,steering,obstacles);
-        e.a=angleMix(e.a,e.kind===3&&d<438?direct:angle,decay(e.kind===4?2.9:11,dt));
-        speed=e.speed*(1+e.resolve*.28+e.resolve*(e.elite?.48:.13))*(e.hurt>0?.15:1);
+        e.a=angleMix(e.a,stepping||e.kind===3&&d<438?direct:angle,decay(e.kind===4?2.9:11,dt));
+        speed=e.speed*(1+e.resolve*.28+e.resolve*(e.elite?.48:.13))*(e.hurt>0?(wild?.55:.15):1);
         speed*=1.05+(.46+(e.elite?.91:.26)*g.flow)*ease(d,270,650);
         // Crossing the new, wider outskirts should not consume the whole
         // skirmish. Decelerate to the old run speed before reaching the player.
         speed*=1+.53*ease(d,315,770);
-        if(e.kind===3&&d<438){
+        if(stepping){
+          e.walkA=angle;speed=e.speed*(e.kind===1?1.52:1.33);
+        }else if(e.kind===3&&d<438){
           speed*=backstep?1.65:e.lineOfSight?.33:.91;
           e.walkA=angle;
         }else e.walkA=null;
-        if(e.kind===4&&d<100)speed*=.35;
+        if(e.kind===4&&d<100)speed*=wild&&d>59?.68:.35;
         if(e.boss&&d<112)speed*=.25;
         if(!g.ring&&d>270)speed=max(speed,(g.flow>.45?390:260)*ease(d,260,485));
         // If terrain blocks our line for a full second, deliberately take
@@ -142,7 +150,7 @@ export function swarm(g,dt){
         }else if(g.time-e.sampleAt>1.05){
           e.detourUntil=g.time+.52;e.sampleAt=g.time;e.side*=-1;
         }
-        if(g.time<e.detourUntil)e.walkA=direct+e.side*1.42;
+        if(!stepping&&g.time<e.detourUntil)e.walkA=direct+e.side*1.42;
       }
     }else if(e.state==='wind'){
       if(e.timer>.22)e.a=angleMix(e.a,atan2(dy,dx),decay(7,dt));
@@ -157,7 +165,7 @@ export function swarm(g,dt){
       }
       if(e.timer<0){e.state='recover';e.timer=e.elite?.68:.48}
     }else if(e.state==='recover'){
-      speed=-23;
+      speed=wild&&e.kind===1&&e.returnUntil>g.time?-124:-23;
       if(e.timer<0)e.state='chase';
     }
     const rate=decay(e.state==='rush'?61:17,dt);
@@ -181,7 +189,7 @@ export function swarm(g,dt){
       if(committed(b)){e.x+=rx*h*2;e.y+=ry*h*2}
       else {e.x+=rx*h;e.y+=ry*h;b.x-=rx*h;b.y-=ry*h}
     }
-    if(d<e.r+14*HERO_SCALE&&!p.down&&d>0&&!(p.action?.kind==='dash'||p.action?.kind==='roll')){
+    if(d<e.r+14*HERO_SCALE&&!p.down&&d>0&&(e.boss||e.elite||!(g.tailwind>g.time))&&!(p.action?.kind==='dash'||p.action?.kind==='roll')){
       const push=(e.r+14*HERO_SCALE-d)*.4;
       e.x-=push*dx/d;e.y-=push*dy/d;
     }

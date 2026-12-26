@@ -139,7 +139,7 @@ function arm(c,p,chain,close,ghost,limb){
   const outfit=p.outfit;
   if(outfit.body&&!p.style)sleeve(c,chain,close,p.fabric.cuffs[chain===p.pose.right?1:0],!!outfit.arms,ghost,0);
   else{
-    limb(c,chain,close?5.4:5,close,ghost,false);
+    limb(c,chain,close?4.42:4.18,close,ghost,false);
     if(outfit.body&&(p.style<=4||p.style===6||p.style===7||p.style===11||p.style===8)){
       const [a,b]=chain.map(proj),d=dyes[p.style];
       const end=shift(between(a,b,.61),proj(p.fabric.cuffs[chain===p.pose.right?1:0]),.35);
@@ -153,12 +153,12 @@ function arm(c,p,chain,close,ghost,limb){
   }
 
   if(outfit.arms)cuff(c,chain,close,!!outfit.body,ghost,p.parts?.[2]??p.style);
-  if(!ghost)oval(c,...proj(chain[2]),3.92,4.1,ink);
+  if(!ghost)oval(c,...proj(chain[2]),3.05,3.14,ink);
 }
 function leg(c,p,chain,close,ghost,limb){
   const outfit=p.outfit;
   if(outfit.body&&!p.style)pants(c,chain,close,!!outfit.feet,ghost);
-  else limb(c,chain,close?6.1:5.9,close,ghost,true,!!outfit.feet);
+  else limb(c,chain,close?5.08:4.82,close,ghost,true,!!outfit.feet);
   if(outfit.feet)boots(c,chain,close,ghost,p.parts?.[3]??p.style);
 }
 // A flared envelope around the hips and knees. At any yaw the forward half
@@ -311,7 +311,7 @@ export function travelBody(c,p,ghost,limb){
     jacket(c,q,ghost,p.style);
     line(c,[proj(q.neck),proj(q.head)],ghost||ink,8.6);
   }else{
-    line(c,[proj(q.hip),proj(q.neck),proj(q.head)],ghost||ink,10.35);
+    line(c,[proj(q.hip),proj(q.neck),proj(q.head)],ghost||ink,7.75);
     if(!ghost)band(c,proj(q.hip),proj(q.neck),.16,5.64,red,2.9);
   }
   if(o.body||o.charm)sash(c,q,p.fabric,o,ghost,p.parts?.[4]??p.style,p.clock);

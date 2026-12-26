@@ -170,9 +170,10 @@ test('joint lengths, exposed blade and foot plant do not drift at 120 Hz',()=>{
     advance(g,1,i<600?{mx:1}:{mx:cos(a),my:sin(a),aim:Math.floor(i/31)*PI,fire:true,
       evade:i%223===8?'roll':i%223===97?'dash':null});
     const q=p.pose;
-    for(const [chain,l1,l2] of [[q.R,25*1.37,26*1.37],[q.L,25*1.37,26*1.37],[q.left,21*1.13,22*1.13],[q.right,21*1.13,22*1.13]]){
+    for(const [chain,l1,l2] of [[q.R,25*1.25,26*1.25],[q.L,25*1.25,26*1.25],[q.left,21*1.03,22*1.03],[q.right,21*1.03,22*1.03]]){
       close(hypot(...sub(chain[0],chain[1])),l1);close(hypot(...sub(chain[1],chain[2])),l2);
     }
+    if(i<600)close(hypot(...sub(q.neck,q.hip)),33*1.13);
     close(hypot(...sub(q.blade.guard,q.blade.tip)),p.weapon.length);
     close(hypot(...sub(q.right[2],q.blade.hand)),0);
     if(i<590&&frac(p.phase)<.32&&p.run>.95){

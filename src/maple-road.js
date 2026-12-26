@@ -1,4 +1,5 @@
-import {fmtTime,distance,compassAngle} from './passage.js';
+import {fmtTime,distance,compassAngle,titleOf,landmarkKey} from './passage.js';
+import {volumeFor,opened,secondsLeft} from './realms/journey.js';
 import {DEPTH,dist} from './math.js';
 import {baseOf,REACH} from './field-kit.js';
 import {nearbyShrines} from './maple-shrine.js';
@@ -31,7 +32,7 @@ export function mapleRoad(sound,save,leave){
       }
       el.hidden=false;
       const kit=g.travel;
-      api.enter({kit,showcase:!!g.showcase,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
+      api.enter({kit,passage:g.passage,showcase:!!g.showcase,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
         hp:g.p.hp,useHerb(){
           const healed=kit.useHerb(g);this.hp=g.p.hp;if(healed)save();return healed;
         },sword:kit.sword,id:type?null:nearest(g).id,where,numbers,guest,reduced:g.fx.reduced,shakeScale:g.fx.shakeScale},type);
@@ -62,19 +63,21 @@ export function mapleRoad(sound,save,leave){
 export function waymark(c,g,tracking,touch=false){
   const p=g.p;if(p.down)return;
   const pass=g.passage,tree=nearbyShrines(g.land,p.x,p.y)[0];
-  const gate=pass?.gate,here=gate&&distance(p,gate)<525?gate:dist(p,tree)<525?tree:null;
+  const gate=pass?.gate,here=pass?.nearbyRealm(g,525)||(gate&&distance(p,gate)<525?gate:dist(p,tree)<525?tree:null);
   const manual=tracking&&pass?.focusSite();
   const hintSite=pass?.guide(g);
-  const interact=here&&distance(p,here)<=(here.kind==='bell'?150:REACH);
+  const interact=here&&distance(p,here)<=(here.kind==='bell'||volumeFor(here.kind)?150:REACH);
   const aim=interact?here:manual||hintSite||(!pass?.hidden&&here);
   if(!aim)return;
-  const bell=aim.kind==='bell',near=dist(p,aim)<=(bell?150:REACH);
-  const rest=bell?0:g.travel.remaining(aim.id);
-  const found=pass?.known.has((bell?'bell:':'maple:')+aim.id);
+  const bell=aim.kind==='bell',book=volumeFor(aim.kind),near=dist(p,aim)<=(bell||book?150:REACH);
+  const x=book&&pass.volumes[book.id];
+  const rest=bell||book?0:g.travel.remaining(aim.id);
+  const found=pass?.known.has(aim.kind?landmarkKey(aim):'maple:'+aim.id);
   const heading=found?Math.atan2(aim.y-p.y,aim.x-p.x):compassAngle(pass.bearing(p,aim));
   const angle=Math.atan2(Math.sin(heading)*DEPTH,Math.cos(heading));
   const steps=found?Math.ceil(dist(aim,p)/10):0;
-  const hint=near?(bell?(pass.done?'已开脉':g.run.level<10?'十级开启':pass.stage===3?'查看材料':pass.open?'入渡 '+fmtTime(pass.remaining):'开渡 '+fmtTime(pass.remaining)):
+  const hint=near&&book?(x.advanced?'已悟'+book.gift:g.run.level<book.level?book.level+' 级开启':x.seals===7?'查看材料':
+    (opened(x)?'入关 ':'开门 ')+fmtTime(secondsLeft(x))):near?(bell?(pass.done?'已开脉':g.run.level<10?'十级开启':pass.stage===3?'查看材料':pass.open?'入渡 '+fmtTime(pass.remaining):'开渡 '+fmtTime(pass.remaining)):
     rest?'歇印 '+Math.ceil(rest)+' 秒':g.run.level<5?'五级开启':'触印'):pass.direction(p,aim)+(found?' · '+steps+' 步':' · 未探明');
   const key=near?'F':'G',w=c.canvas.width,h=c.canvas.height;
   const s=Math.min(w/348,Math.max(w/1750,Math.min(h/765,1.7),.84));
@@ -91,7 +94,7 @@ export function waymark(c,g,tracking,touch=false){
   if(!near){c.rotate(angle);c.beginPath();c.moveTo(12,0);c.lineTo(-8,-7);c.lineTo(-4,0);c.lineTo(-8,7);c.fill()}
   else {c.rotate(Math.PI/4);c.strokeStyle='#efbe7d';c.strokeRect(-6,-6,12,12);c.fillRect(-3.5,-3.5,7,7)}
   c.restore();
-  c.textAlign='left';c.fillStyle='#ffe5ae';c.font='20px "Maple Ink",KaiTi,serif';c.fillText(bell?'沉钟渡':near?'古枫印':'丹枫谷',-hw+42,1);
+  c.textAlign='left';c.fillStyle='#ffe5ae';c.font='20px "Maple Ink",KaiTi,serif';c.fillText(book?.name||(bell?'沉钟渡':near?'古枫印':'丹枫谷'),-hw+42,1);
   if(!touch){
     c.strokeStyle='#d7caaaab';c.strokeRect(-hw+117,-9.7,19,19);c.textAlign='center';
     c.font='bold 14px Georgia,serif';c.fillStyle='#fff9e6';c.fillText(key,-hw+126.5,.8);
@@ -99,10 +102,11 @@ export function waymark(c,g,tracking,touch=false){
   c.textAlign='left';c.font='16px KaiTi,SimSun,serif';c.fillText(hint,-hw+(touch?112:145),1);
   // Keep an explicit map pin intact when level ten is reached. Let the
   // player see the material bearing even while following that earlier pin.
-  if(hintSite?.kind==='bell'&&(!bell||manual&&aim.id!==hintSite.id)){
+  if(hintSite&&(hintSite.kind==='bell'||volumeFor(hintSite.kind))&&landmarkKey(hintSite)!==landmarkKey(aim)){
     c.textAlign='center';c.fillStyle='#112e2ce8';c.fillRect(-102,23,204,26);
-    const next=pass.stage<3?['断桥','潮眼','守钟人'][pass.stage]:'';
-    c.fillStyle='#ffdf9f';c.fillText((bell?'附近渡口':'沉钟渡')+' · '+pass.direction(p,hintSite)+' · '+next,0,36,192);
+    const guide=volumeFor(hintSite.kind);
+    const next=guide?guide.realm:pass.stage<3?['断桥','潮眼','守钟人'][pass.stage]:'';
+    c.fillStyle='#ffdf9f';c.fillText(titleOf(hintSite)+' · '+pass.direction(p,hintSite)+' · '+next,0,36,192);
   }
   c.restore();
 }

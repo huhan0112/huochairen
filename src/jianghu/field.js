@@ -3,9 +3,10 @@ import {bearing} from '../passage.js';
 import {dist} from '../math.js';
 import {STORIES,REGIONS,SMALL,GUARDS,arrival,routes,firstMeeting,isGuard,isTreasure,title,symbol,rankName,canSee,regionName} from './routes.js';
 import {receipt} from './receipts.js';
+import {patrolPose} from '../locomotion.js';
+import {buriedTier} from '../field-density.js';
 
 const clocks={small:[120,60],large:[1200,600],rare:[1800,1800]};
-const scenery=new Set(['rock','rocks','peak','ridge','pit']);
 const zoneOf=(g,x,y)=>{
   const type=g.land.atlas.sample(x,y).zone.type;
   return REGIONS.includes(type)?type:'forest';
@@ -26,11 +27,10 @@ function active(grid,p){
   return list;
 }
 export function secret(land,e){
-  if(!scenery.has(e.kind)||!e.id||!e.dead)return null;
-  const roll=alea(land.seed,'buried-v1',e.id);
-  if(roll()>=(e.kind==='pit'?.035:.012))return null;
+  const tier=e.dead?buriedTier(land.seed,e):0;
+  if(!tier)return null;
   const kind=e.kind==='pit'?'cave':'cache';
-  return {id:kind+':'+e.id,kind,x:e.x,y:e.y,zone:zoneOf({land},e.x,e.y),tier:3+Math.floor(roll()*2)};
+  return {id:kind+':'+e.id,kind,x:e.x,y:e.y,zone:zoneOf({land},e.x,e.y),tier};
 }
 function snapshotPoint(s){return [s.id,s.x,s.y,s.zone,s.tier]}
 function restorePoint([id,x,y,zone,tier]){return {id,kind:id.split(':')[0],x,y,zone,tier}}
@@ -45,8 +45,18 @@ function landmark(s,meta,dx=0,dy=0){
   const [part,name,icon]=meta;
   return {id:s.id,part,name,icon,site:s,x:s.x+dx,y:s.y+dy};
 }
-function npc(s,actor,x,y,a,moving=false,extra={}){
-  return {s,actor,x,y,a,moving,...extra};
+function npc(s,actor,x,y,a,role,route){
+  const n={s,actor,x,y,a,role,route};
+  return samplePatrol(n,route?.at||0);
+}
+// Use the same route for the witness snapshot and the painted feet.
+// The visual sample can be newer than the last proximity scan.
+export function samplePatrol(n,time){
+  if(!n.route)return {...n,moving:false};
+  const {origin,frequency,offset,radius,vertical}=n.route;
+  const angle=time*frequency+offset,position=origin+Math.cos(angle)*radius;
+  const travelPose=patrolPose(angle,radius,vertical);
+  return {...n,[vertical?'y':'x']:position,moving:true,travelPose};
 }
 export class Wanderings{
   constructor(g,v=null,{demo=false}={}){
@@ -136,6 +146,7 @@ export class Wanderings{
       const r=dist(p,g.p),reach=p.part==='remember'?79:isGuard(p.site)?148:113;
       if(r<=reach&&r<d){best=p;d=r}
     }
+    if(best&&best.id!==this.focus?.id)this.attentionAt=this.clock+this.watchTime;
     this.focus=best;
     this.nextRefresh=g.time+.065;
     this.people=this.npcs();
@@ -148,17 +159,20 @@ export class Wanderings{
       const finished=this.done(s);
       if(s.kind==='raid'&&((finished&&this.activity?.id!==s.id)||this.clears.has(s.id)))continue;
       const interaction=this.dialog?.id===s.id||this.activity?.id===s.id;
-      const pace=interaction||s.kind==='injured'||s.kind==='rare'?0:Math.cos(t*.72+s.x)*17;
+      const still=interaction||s.kind==='injured'||s.kind==='rare';
+      const pace=still?0:Math.cos(t*.72+s.x)*17;
+      const route=(origin,vertical=false)=>still?null:{origin,frequency:.72,offset:s.x,radius:17,vertical,at:t};
       const dir=pace>.5?Math.PI:0;
       if(s.kind==='road'){
         // The owner is searching the other side of the cart. A passer-by
         // alternates between studying the road and glancing back at the bag.
         const x=s.x-103,y=s.y-2,a=Math.PI;
-        out.push(npc(s,'merchant',x,y+pace,a,Math.abs(pace)>9,{role:'owner'}));
+        out.push(npc(s,'merchant',x,y,a,'owner',route(y,true)));
         const off=s.id==='road:home'?822:320,angle=Math.floor(t/6)%2===0?Math.PI:0;
-        out.push(npc(s,'villager',s.x+off,s.y+10+Math.cos(t*.55)*21,angle,true,{role:'passer'}));
+        out.push(npc(s,'villager',s.x+off,s.y+10,angle,'passer',
+          {origin:s.y+10,frequency:.55,offset:0,radius:21,vertical:true,at:t}));
       }else{
-        out.push(npc(s,detail[1],s.x-63+pace,s.y-18,dir,Math.abs(pace)>8,{role:'speaker'}));
+        out.push(npc(s,detail[1],s.x-63,s.y-18,dir,'speaker',route(s.x-63)));
       }
     }
     return out;
@@ -266,7 +280,7 @@ export class Wanderings{
     });
     if(!ok)return false;
     if(this.tracked?.id===s.id)this.tracked=null;
-    this.activity={id:s.id,at:g.time,code};
+    this.activity={id:s.id,at:g.time,code,watchAt:this.clock+this.watchTime};
     if(isTreasure(s)&&code!=='passage')this.bloom={id:s.id,at:g.time,bonus:code.startsWith('bonus')};
     return true;
   }

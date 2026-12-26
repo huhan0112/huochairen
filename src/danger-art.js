@@ -44,21 +44,21 @@ export function combatSigns(c,g,ratio){
     }
     let dy=17;
     const x=e.x/s,y=(e.y*DEPTH+e.r*.7)/s;
-    const width=broken?44:m?.kind==='quake'?43:m?.reverse?27:21;
+    const width=broken?44:(m?.counter||m?.follow)?46:m?.kind==='quake'?43:m?.reverse?27:21;
     for(let i=0;i<notes.length;i++){
       const clash=notes.find(([nx,ny,w])=>Math.abs(nx-x)<w+width&&Math.abs(ny-y-dy)<21);
       if(!clash)break;
       dy=clash[1]-y-22;
     }
     c.translate(0,dy);
-    if(broken||open||recent||wind&&(e.timer<=warnAt(m)||e.elite||m.kind==='arrow'))notes.push([x,y+dy,width]);
+    if(broken||open||recent||wind&&(e.timer<=warnAt(m)||e.elite||m.kind==='arrow'||m.counter||m.follow))notes.push([x,y+dy,width]);
     if(broken)mark('破势 · 出剑',gold,(e.brokenUntil-t)/1.15);
     else if(leaf)mark('万枫落 · 移步',gold,(t-g.mark.at)/(g.mark.hit-g.mark.at));
     else if(crack)mark('裂地 · 闪避',gold,(t-g.crack.at)/(g.crack.hit-g.crack.at));
     else if(open)mark('追击',jade,e.timer/(e.recoverSpan||1));
-    else if(recent)mark(e.guardNote,e.guardNote==='绕侧'?jade:gold);
+    else if(recent&&!wind)mark(e.guardNote,e.guardNote==='绕侧'?jade:gold);
     else if(wind){
-      const label=m.reverse?'回身扫':m.kind==='arrow'?'锁箭':
+      const label=m.counter?'反击 · 可弹':m.follow?'再扑 · 可弹':m.reverse?'回身扫':m.kind==='arrow'?'锁箭':
         m.kind==='quake'?(e.timer<=warnAt(m)?'震地 · 闪避':'震地'):m.kind==='charge'?'横闪':m.kind==='sweep'?'横扫':'';
       const soon=e.timer<=warnAt(m);
       if(label||soon){

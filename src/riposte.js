@@ -30,6 +30,10 @@ export function slip(g,e){
   if(ac.t>.117||ac.inherited||ac.parried||(!kindOf(e)&&e.mat!=='shade'))return;
   g.stats.perfect++;
   ready(g,'极闪',p.school===1?1.25:.85);
+  if((g.passage?.volumes?.wind.advanced||g.gifts?.[0])&&g.windCD<=g.time){
+    g.tailwind=g.time+1.2;g.windCD=g.time+4;
+    if(g.note)g.note('踏风');else signal(g,'踏风',1.2);
+  }
 }
 // Return the damage fraction. The blade catches a single incoming attack.
 // A slightly early input cushions it, but does not grant a riposte.
@@ -49,6 +53,7 @@ export function deflect(g,e){
   // An arrow is spent in flight. Its shooter does not stagger at a distance.
   if(kindOf(e)!=='arrow'&&e.mat==='shade'){
     if(e.move)e.move.spent=true;
+    e.standUntil=e.stepUntil=e.answerUntil=e.returnUntil=e.pressureHits=0;
     cancelMove(e,e.boss?.77:.61);
     e.kx=e.ky=0;
     if(e.kind===4)e.open=.85;
@@ -64,12 +69,18 @@ export function specialHit(g,e,ac,blocked){
   const execute=e.brokenUntil>g.time&&e.breakForm!==g.p.formIndex;
   const counter=ac.counter;
   if(!execute&&!counter)return 0;
-  if(counter){ac.counter=false;ac.answered=e;g.stats.counters++}
+  if(counter){
+    ac.counter=false;ac.answered=e;g.stats.counters++;
+    if((g.passage?.volumes?.forge.advanced||g.gifts?.[1])&&g.wardCD<=g.time){
+      g.ward=g.time+5;g.wardCD=g.time+12;
+      g.note?.('淬骨 · 护劲');g.fx.ring(g.p.x,g.p.y,3,47,'#70ffff',.32);
+    }
+  }
   if(execute){
     e.brokenUntil=0;e.bracedUntil=g.time+(e.elite?2.8:1.45);
     g.stats.executions++;
   }
-  signal(g,execute?'处决':g.p.counterName+'反击');
+  signal(g,(execute?'处决':g.p.counterName+'反击')+(g.ward>g.time?' · 护劲':''));
   const a=ac.dir;
   g.fx.flash(e.x,e.y,e.r+8,execute?72:46,a,execute?'#ffd175':'#8bfff4',.16);
   g.sound('ring',execute?.86:1.2);
@@ -86,6 +97,7 @@ export function press(g,e,ac,blocked){
   e.postureAt=g.time;
   if(e.posture<100||e.move||blocked||e.state==='wind'||e.state==='rush')return;
   e.posture=0;e.breakForm=g.p.formIndex;e.brokenUntil=g.time+1.15;
+  e.standUntil=e.stepUntil=e.answerUntil=e.returnUntil=e.pressureHits=0;
   cancelMove(e,Math.max(e.state==='recover'?e.timer:0,1.15));
   if(e.kind===4)e.open=Math.max(e.open||0,1.15);
   g.stats.breaks++;

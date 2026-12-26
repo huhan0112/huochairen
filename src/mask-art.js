@@ -2,6 +2,7 @@ import {cos,sin,clamp,ease,DEPTH,PI,max} from './math.js';
 import {glow,oval,line,spear,gleam} from './paint.js';
 import {compression} from './feedback.js';
 import {canBlock} from './encounter.js';
+import {resisting} from './field-balance.js';
 
 // Each frame has a mask anchor rather than a uniform centre. A loose bow or
 // club can move more than a body width while the mask stays on the same pin.
@@ -23,21 +24,23 @@ export function maskSpirit(c,e,g,art){
   const k=e.kind;
   const t=g.time,wind=e.state==='wind',rush=e.state==='rush',u=wind?clamp(1-e.timer/(e.move?.wind||e.windup)):0;
   const acc=g.fx.reduced?0:1,guard=canBlock(e),arrow=k===3;
-  const alt=k===4?!guard:arrow?!wind:wind;
+  const braced=resisting(e,t)&&e.state==='chase',answer=wind&&e.move?.counter;
+  const alt=k===4?!guard:arrow?!wind:wind||braced;
   const [x,y,w,h,cx,cy]=frame[+alt][k],s=e.r*size[+alt][k]/max(w,h);
   const facing=cos(e.a)>0?-1:1,hit=compression(e,t,g.fx.reduced),dead=e.dead;
   const life=dead?clamp(e.fall/e.deathTime):1,spawn=e.state==='born'?ease(e.timer,.32,.035):1;
   const energy=sin(e.anim*1.23+e.phase);
   const yAnchor=-e.r*(k===4?1.82:arrow?1.97:1.28)-4;
   const lift=sin(PI*u)*9*(k===1?-1:1)+energy*2.3;
-  const ready=wind?u:0,drive=rush?1:0,lean=(.14*drive-.135*ready)*acc;
+  const ready=wind?u:braced?.36:0,drive=rush?1:0,lean=(.14*drive-.135*ready)*acc;
   c.save();c.translate(e.x,e.y*DEPTH);
   c.globalAlpha=spawn*life*(e.withdraw?ease(e.withdraw,1.22,.21):1);
   glow(c,0,-1,e.r*1.75,'#1c2626',.64,.33);
   oval(c,1,-2,e.r*.91,e.r*.27,'#1825254c');
   if(!dead&&e.hp<e.maxHp&&!e.withdraw)bar(c,e,yAnchor-(cy-y)*s-8,guard);
-  c.translate(cos(e.a)*(-4*ready+drive*5)+cos(e.hitA)*hit*e.r*.51,
-              yAnchor-lift*acc+(1-life)*21-9*(1-spawn));
+  const load=braced?1:answer?1-ease(u,.48,1):0;
+  c.translate(cos(e.a)*(-4*ready+drive*5-4*load)+cos(e.hitA)*hit*e.r*.51,
+              yAnchor-lift*acc+(1-life)*21-9*(1-spawn)+load*4);
   if(wind)glow(c,0,-4,e.r*2.3,'#ad2921',.15+.53*u);
   c.save();c.scale(facing,1);
   c.rotate(-lean+energy*.025*acc+(1-life)*e.side*.84);
@@ -52,7 +55,7 @@ export function maskSpirit(c,e,g,art){
   }
   if(guard)gleam(c,-facing*e.r*.46,-3,5,.6,'#ffcf6e');
   if(e.flash>.02){glow(c,0,0,32,'#fff7bc',e.flash*5);gleam(c,0,-2,15,.41,'#ffebc5')}
-  if(k===4&&t-e.blockAt<.24){
+  if((k===4||k===0)&&t-e.blockAt<.24){
     const x=cos(e.a)*e.r,y=sin(e.a)*e.r*DEPTH;
     glow(c,x,y,42,'#ffec91',.7);gleam(c,x,y,20,.68,'#fff9d2');
   }

@@ -5,6 +5,8 @@ import {Paper} from './ground.js';
 import {nearbyShrines,drawShrine} from './maple-shrine.js';
 import {floaters,inkPortrait,inkEdge} from './ink-impact.js';
 import {motes} from './attune.js';
+import {gateMark} from './realms/landmark.js';
+import {opened} from './realms/journey.js';
 import {drawHero,heroShadow,costumeSurfaces} from './swordsman.js';
 import {culled,propShadow,prop,spirit,animal,contactMasks} from './entities.js';
 import {combatSigns} from './danger-art.js';
@@ -110,6 +112,10 @@ export class Renderer{
     }
     if(g.jianghu)queueField(c,g,queue);
     if(g.passage)art.drawFerry?.(c,g,art,g.passage.gate);
+    if(g.passage?.gates)for(const site of Object.values(g.passage.gates)){
+      if(abs(site.x-cam.x)<cam.halfW+220&&abs(site.y-cam.y)<cam.halfH+320)
+        queue.push({realm:site,y:site.y-46});
+    }
     groundFx(c,g,art);skillFloor(c,g);
     for(const e of g.land.animals)if(!culled(e)&&abs(e.x-cam.x)<cam.halfW+86&&abs(e.y-cam.y)<cam.halfH+118)queue.push(e);
     for(const e of g.foes){
@@ -121,7 +127,10 @@ export class Renderer{
     if(g.travel)for(const shrine of nearbyShrines(g.land,p.x,p.y))queue.push({shrine,y:shrine.y});
     queue.sort((a,b)=>a.y-b.y);
     for(const e of queue){
-      if(e.shrine)drawShrine(c,g,art,e.shrine,g.travel.remaining(e.shrine.id));
+      if(e.realm){
+        const s=e.realm;
+        gateMark(c,s.kind,s.x,s.y*DEPTH,1,opened(g.passage.volumes[s.kind]),g.fx.reduced?0:g.time);
+      }else if(e.shrine)drawShrine(c,g,art,e.shrine,g.travel.remaining(e.shrine.id));
       else if(e.encounter)vignette(c,g,e.encounter);
       else if(e.person)person(c,g,e.person);
       else if(e.animal)animal(c,e,g,art);

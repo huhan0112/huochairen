@@ -2,6 +2,7 @@ import {STEP,PI,RAD,clamp,ease,mix,blend,add,sub,local,wrap,angleMix,keyframe} f
 import {solvePose,toeTracks,stream,LEG} from './pose.js';
 import {body,weapon,defaultRate,duration} from './score.js';
 import {size,phraseClock} from './encounter.js';
+import {advanceTravel,rhythm,travelContact} from '../../locomotion.js';
 
 const {cos,sin,hypot,min,max,abs}=Math;
 const score=t=>[...keyframe(body,t).slice(2),...keyframe(weapon,t)];
@@ -87,9 +88,9 @@ function posture(e,r,t,clip,u){
   if(clip==='phrase')v=score(u);
   else if(clip==='idle'){
     v=ready.slice();
-    const drive=clamp(r.speed/170),w=sin(r.stride);
-    v[0]+=sin(t*3.7)*.76-drive*(4+2*w*w);
-    v[2]+=drive*6;v[4]+=w*13*drive;v[9]+=2*drive*w;v[11]+=sin(t*3.7-.6)*1.5+4*drive*w;
+    const drive=e.travelPose.amount,{swing,sink}=rhythm(e.travelPose);
+    v[0]+=sin(t*3.7)*.56+drive*1.9-88*sink;
+    v[2]+=drive*6;v[4]+=swing*13;v[9]+=2*swing;v[11]+=sin(t*3.7-.6)*1.5+4*swing;
   }else v=curves(clip,u);
   if(clip!==r.clip){
     r.blendStart=t;r.from=r.controls;r.clip=clip;
@@ -138,6 +139,21 @@ function stepFeet(e,r,t,clip,u){
   const goals=[target(0),target(1)];
   const distance=(p,q)=>hypot(p[0]-q[0],p[1]-q[1]);
   if(!r.feet.length)r.feet=goals.map((p,j)=>({p,yaw:a+(j?.68:.05)}));
+  if(clip==='idle'&&e.travelPose.amount>.05){
+    return r.feet.map((f,j)=>{
+      const sign=j?1:-1,angle=sign*.103;
+      const goal=travelContact(e,sign,f,size*LEG,124*size,a);
+      goal[2]+=4.04*size;
+      const toe=local(angle,11.5,sign*1.3,-3.12);
+      const target=add(goal,rotate(toe,a).map(x=>x*size));
+      const d=distance(f.p,target);
+      if(d>6)target[2]+=min(9,d*.27);
+      f.p=blend(f.p,target,min(1,6/max(.01,d)));
+      f.step=null;f.yaw=angle+a;
+      return {pos:sub(unmap(e,a,f.p),toe),toe,sign,angle,roll:0};
+    });
+  }
+  for(const f of r.feet)f.anchor=null;
   if(!flight&&!r.feet.some(f=>f.step)){
     const errors=r.feet.map((f,j)=>distance(f.p,goals[j]));
     const i=errors[0]>=errors[1]?0:1,f=r.feet[i];
@@ -184,6 +200,7 @@ export function animateYan(e,t){
   r.x=e.x;r.y=e.y;r.speed=hypot(r.vx,r.vy);
   r.travel+=d;r.stride+=min(3.5,d)*PI/46;
   const [clip,u]=track(e,t,r);
+  advanceTravel(e,124*size,clip==='idle');
   r.u=u;r.open=e.open>t?1:0;
   const m=e.plan;
   if(e.phrase?.base)r.a=e.phrase.a;
