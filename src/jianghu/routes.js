@@ -5,7 +5,7 @@ import alea from 'alea';
 import {TILE} from '../world-scale.js';
 import {ZONES} from '../ecology.js';
 import {dist,segmentT} from '../math.js';
-import {localFerry} from '../passage.js';
+import {localFerry,localRealms} from '../passage.js';
 import {site as shrine} from '../maple-shrine.js';
 
 export const REGIONS=['field','hills','forest','bowl','bamboo'];
@@ -57,7 +57,19 @@ function gateposts(land,cell){
 }
 // Choose the best dry crossings inside the actual painted region. Spread
 // them apart so a vignette can never be mistaken for a guard entrance.
+const routeCache=new WeakMap();
 export function routes(land,cell){
+  let cache=routeCache.get(land);
+  if(!cache)routeCache.set(land,cache=new Map());
+  const key=land.layout+'/'+cell.key;
+  if(!cache.has(key)){
+    if(cache.size>=48)cache.delete(cache.keys().next().value);
+    cache.set(key,placeRoutes(land,cell));
+  }
+  // Rank, reveal animation and completion belong to the live journal.
+  return cache.get(key).map(s=>({...s}));
+}
+function placeRoutes(land,cell){
   const zone=cell.type;
   if(!REGIONS.includes(zone))return [];
   const seed=alea(land.seed,'roads-v1',cell.key),span=land.atlas.span;
@@ -67,6 +79,7 @@ export function routes(land,cell){
     const x=crossing(cell.x)+i*TILE,y=crossing(cell.y)+j*TILE,p={x,y};
     const d=dist(p,cell);
     if(d>span*.62||!safe(p,land,null,gate)||trees.some(t=>dist(t,p)<580))continue;
+    if(land.layout===2&&Object.values(localRealms(land,x,y)).some(s=>dist(s,p)<550))continue;
     const spot=land.atlas.sample(x,y);
     if(spot.zone.key!==cell.key)continue;
     const dry=Math.max(0,land.river(x,y)+92);
@@ -104,14 +117,44 @@ export function arrival(g,near,id){
     let x=Math.round(p.x+Math.cos(a)*r),y=Math.round(p.y+Math.sin(a)*r);
     if(k>=24){x=crossing(x);y=crossing(y)}
     const pos={x,y},d=dist(p,pos);
-    if(d<193||d>810||dist(pos,gate)<435||trees.some(t=>dist(t,pos)<475))continue;
+    if(d<193||d>810||dist(pos,gate)<435||trees.some(t=>dist(t,pos)<475)||
+      Object.values(localRealms(land,x,y)).some(s=>dist(s,pos)<435))continue;
     if(near.some(s=>dist(pos,s)<208))continue;
     const wet=Math.max(0,land.river(x,y)+46);
-    if(land.near(x,y,85).some(e=>e.solid&&dist(e,pos)<e.r+52))continue;
+    if(!canApproach(land,pos,52))continue;
     const score=wet*12+Math.abs(348-d)+k*3;
     if(score<cost){best=pos;cost=score}
   }
   return best;
+}
+
+// Check a turning space plus at least one approach with a full-width
+// footprint. Include sleepers since they may return during the conversation.
+export function canApproach(land,pos,clear=26){
+  const obstacles=land.near(pos.x,pos.y,245).filter(e=>e.solid&&(!e.dead||!pos.id?.endsWith(':'+e.id)));
+  for(const e of land.sleepers?.values()??[]){
+    if(!e.loaded&&e.solid&&!pos.id?.endsWith(':'+e.id)&&dist(e,pos)<=245+e.r)obstacles.push(e);
+  }
+  if(obstacles.some(e=>dist(e,pos)<e.r+clear))return false;
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,dx=Math.cos(a)*152,dy=Math.sin(a)*152;
+    if(!obstacles.some(e=>{
+      const t=segmentT(e.x,e.y,pos.x,pos.y,pos.x+dx,pos.y+dy);
+      return Math.hypot(e.x-pos.x-t*dx,e.y-pos.y-t*dy)<e.r+clear;
+    }))return true;
+  }
+  return false;
+}
+// Protected hosts and old edits are immutable. Move only the foot prompt,
+// not the original treasure, its origin, receipt, or the NPC's identity.
+export function interactionPoint(land,p){
+  if(canApproach(land,p))return p;
+  for(const r of [35,66,99,134,173,216])for(let i=0;i<12;i++){
+    const a=(i+3)*Math.PI/6;
+    const q={...p,x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r};
+    if(canApproach(land,q))return {...q,shifted:true};
+  }
+  return p;
 }
 // Sight is independent of the camera, the viewport and the renderer. The
 // actor has to face the deed and have a clear line to the player's hands.

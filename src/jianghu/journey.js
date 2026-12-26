@@ -44,7 +44,7 @@ export class JourneyUI{
     const model=g.jianghu.ledger(g);
     if(g.jianghu.demo)model.demo=tours;
     this.ledger.show(model);
-    if(demoPage&&model.demo)this.ledger.open(2);
+    if(demoPage&&model.demo)this.ledger.open(3);
   }
   close(){
     if(this.panel.active)this.panel.hide();
@@ -71,6 +71,7 @@ export class JourneyUI{
     if(s.kind==='cave'||s.kind==='cache')s.revealedAt=g.time;
     j.visit=s;j.tracked=null;j.bloom=j.activity=j.lamps=null;
     j.notes.delete(s.id);j.clears.delete(s.id);j.progress.delete(s.id);
+    j.chests.delete(s.id);j.social.delete(s.id);j.pendingWishes.delete(s.id);
     if(s.kind==='field'&&j.hasLetter()){j.letter=false;j.notes.delete('story_field')}
     if(s.kind==='forest'&&j.notes.has('letter:reply'))j.notes.delete('letter:reply');
     j.watchTime=0;j.dirty=true;
@@ -96,6 +97,10 @@ export class JourneyUI{
   choose(id){
     if(!this.current)return;
     const value=this.current.choose(id);
+    if(this.current.retry&&this.save.hold){
+      this.save.hold('江湖见闻 · '+value.event,()=>this.choose('retry'),()=>this.close());
+      return;
+    }
     if(value?.battle){this.close();this.battle(value.battle);return}
     if(value?.closed){this.close();return}
     this.panel.show(value);this.draw();
@@ -103,7 +108,13 @@ export class JourneyUI{
   update(dt){
     if(!this.current||!this.panel.active)return;
     const j=this.current.j;
-    if(this.current.phase==='result')return;
+    if(this.current.phase==='result'){
+      if(j.bloom){
+        j.bloom.elapsed=(j.bloom.elapsed||0)+dt;
+        if(j.bloom.elapsed>=1.52)j.bloom=null;
+      }
+      return;
+    }
     j.watchTime+=dt;this.scan=(this.scan||0)+dt;
     if(this.scan<.08)return;
     this.scan=0;j.people=j.npcs();

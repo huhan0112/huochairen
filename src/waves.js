@@ -6,7 +6,7 @@ export const phases=[
 ];
 const cell=(x,y)=>Math.floor(x/760)+','+Math.floor(y/760);
 const REINFORCE_UNTIL=16, BREAK_OFF_AT=22;
-const breath=count=>clamp(2.5+.15*(count-5),2.5,7);
+export const breath=count=>clamp(2.5+.15*(count-5),2.5,7);
 export class Waves{
   constructor(seed){
     this.seed=seed;this.rest=new Map();this.visited=new Map();this.sequence=0;
@@ -19,10 +19,10 @@ export class Waves{
     this.rest.clear();this.visited.clear();this.sequence=0;
   }
   resetPack(){
-    this.engaged=false;this.arrivals=0;this.packAge=0;
+    this.engaged=false;this.arrivals=0;this.packAge=0;this.recalling=false;
   }
   get breakOff(){
-    return max(0,this.packAge-BREAK_OFF_AT);
+    return this.recalling?max(.001,this.packAge-BREAK_OFF_AT):max(0,this.packAge-BREAK_OFF_AT);
   }
   update(g,dt,spawn){
     const p=g.p,c=g.cam,level=g.run.level,age=g.age,d=g.difficulty;
@@ -55,7 +55,9 @@ export class Waves{
       this.turn+=(clamp(Math.atan2(sin(change),cos(change))/dt,-1.2,1.2)-this.turn)*dt*3;
     }else this.turn=0;
     this.facing=p.moveA;
-    const current=g.foes.filter(e=>!e.dead&&!e.withdraw);
+    // A wounded elite walking out can still be hit, but has surrendered
+    // its attack slot. Its two seconds overlap the earned respite.
+    const current=g.foes.filter(e=>!e.dead&&!e.withdraw&&!e.lastChance);
     this.limit=d.cap;
     // A pack spans director phases. Count the opening swordsman as well as
     // successful placements, never a requested slot blocked by terrain.
@@ -63,6 +65,9 @@ export class Waves{
       this.engaged=true;this.arrivals=current.length;
     }
     if(this.engaged)this.packAge+=dt;
+    if(this.engaged&&(this.phase===4||this.packAge>=BREAK_OFF_AT))this.recalling=true;
+    const airborne=g.arrows?.some(e=>e.move&&!e.move.spent);
+    if(airborne&&!current.length)return;
     if(!current.length&&this.engaged){
       this.lull=breath(this.arrivals);
       g.spawnIn=max(g.spawnIn,this.lull);g.supportHint=null;
@@ -74,7 +79,11 @@ export class Waves{
       this.resting+=dt;this.campIn=max(this.campIn,1);
       return;
     }
-    if(this.lull>0||p.down)return;
+    if(this.lull>0||p.down||this.recalling)return;
+    // Do not bank a missed reinforcement for an instant post-elite spawn.
+    if(current.some(e=>e.elite)){
+      g.spawnIn=max(g.spawnIn,moving?1.57:2.15);return;
+    }
     const remaining=Math.ceil(this.limit*2.25)-this.arrivals;
     if(remaining<=0||this.packAge>=REINFORCE_UNTIL||
       (this.arrivals>=d.floor&&current.length<=2))return;

@@ -44,18 +44,18 @@ export class Effects {
     const leaf=e.mat==='leaf',enemy=e.mat==='shade',stone=e.mat==='rock'||e.mat==='earth';
     const colors=PALETTES[e.kind]||PALETTES[e.mat];
     const blades=who.weapon, mult=this.reduced?.42:1;
-    const heavyStone=stone&&blades.art==='weight';
-    const chipped=stone&&e.hp<e.maxHp*.33;
-    const amount=(leaf?7:kill?22:strong?18:11)*mult*(heavyStone?1.4:1)*(chipped&&!kill?1.25:1);
+    const heavyStone=stone&&(blades.art==='weight'||strong);
+    const amount=stone?Math.ceil((heavyStone?5+Math.floor(Math.random()*4):2+Math.floor(Math.random()*3))*mult):
+      Math.ceil((leaf?7:kill?12:strong?7:2)*mult);
     for(let i=0;i<amount;i++){
-      const ang=a+rand(-1.55,1.55)+(Math.random()<.23?PI:0);
+      const ang=stone?a+rand(-1.00,1.00):a+rand(-1.55,1.55)+(Math.random()<.23?PI:0);
       const v=rand(47,kill?330:230);
       const type=enemy?'ink':leaf||e.mat==='tree'&&i%2?'leaf':stone?'grit':'shard';
       this.particle(type,x+rand(-7,7),y+rand(-7,7),z+rand(-4,5),cos(ang)*v,sin(ang)*v,
         rand(22,kill?276:186),type==='leaf'?498:889,pick(colors),rand(1.25,enemy?6:4.6),rand(.19,.57));
     }
     if(e.mat==='tree'){
-      const n=(kill?26:11)*mult;
+      const n=(kill?16:strong?5:1)*mult;
       for(let i=0;i<n;i++){
         const dx=rand(-.34,.34)*e.w,dy=rand(-.24,.24)*e.w;
         const h=rand(.53,.87)*e.h;
@@ -64,18 +64,26 @@ export class Effects {
       }
     }
     if(!leaf){
-      this.flash(x,y,z,kill||strong?68:44,a+rand(-.4,.4),stone?'#ffbe48':blades.edge);
-      if(kill||strong)this.ring(x,y,z,kill?58:43,'#ffffec',.165,.6);
-      for(let i=0;i<(heavyStone?18:stone?12:8)*mult;i++){
+      if(!this.reduced||!stone)this.flash(x,y,z,this.reduced?23:stone?29:kill||strong?68:36,a+rand(-.4,.4),stone?'#ffbe48':blades.edge);
+      if((kill||strong)&&!stone&&!this.reduced)this.ring(x,y,z,kill?58:43,'#ffffec',.165,.6);
+      for(let i=0;i<(stone?0:kill||strong?5:e.mat==='tree'?1:2)*mult;i++){
         const ang=a+rand(-1.85,1.85)+(i%3===0?PI:0), s=rand(126,622);
         this.particle('spark',x,y,z,cos(ang)*s,sin(ang)*s,rand(-95,215),325,
           i%2?'#fffde2':stone?'#ffbf44':blades.edge,rand(.9,2.5),rand(.085,.268));
       }
       this.shakeAt(a,(kill&&strong?5.6:strong?3.8:stone?2.2:1.7)*(blades.art==='weight'?1.23:blades.art==='speed'?.69:1));
-      this.light=max(this.light,kill||strong?.9:.55);
+      if(!this.reduced&&!stone)this.light=max(this.light,kill||strong?.9:.55);
     }else if(Math.random()<.6)this.flash(x,y,z,16,a,blades.edge,.078);
     if(kill){
       if(enemy){
+        if(e.elite&&!this.reduced&&!(this.inkRest>0)){
+          this.inkRest=.5;
+          for(let i=0;i<16;i++){
+            const d=i*2.4,v=rand(56,154);
+            this.particle('ink',e.x,e.y,e.r+13,cos(d)*v,sin(d)*v,rand(10,135),328,
+              pick(colors),rand(2,6),rand(.26,.48));
+          }
+        }
         this.stain(e.x,e.y,e.r*1.6,'#0d252a',4.2);
         for(let i=0;i<8*mult;i++)this.stain(e.x+rand(-37,37),e.y+rand(-32,32),rand(2,8),'#11252a',rand(1.9,3.9));
         for(let i=0;i<4*mult;i++)this.particle('shard',x,y,z,rand(-192,192),rand(-145,145),rand(91,260),781,'#fff1d4',rand(2.5,5),.38);
@@ -117,6 +125,7 @@ export class Effects {
     }
   }
   update(dt) {
+    if(this.inkRest>0)this.inkRest-=dt;
     this.shake*=exp(-22*dt);this.light*=exp(-15*dt);
     if(this.reduced)this.shake=0;
     for(const arr of [this.flashes,this.ghosts,this.particles,this.rings,this.stains]){

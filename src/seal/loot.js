@@ -40,7 +40,7 @@ export function quality(odds,random){
 }
 // The original six rows remain the in-memory store for the travel series.
 // Only stable IDs cross the save boundary. Never count supplies as equipment.
-export const HERB={id:'maple-herb',name:'枫露草',heal:15,description:'入谷守印获胜或山野拾到装备时，随附一株。在行囊中服用可恢复 15 点山野生命。'};
+export const HERB={id:'maple-herb',name:'枫露草',heal:15,description:'战中按 R 服用，入口前受伤会被打断。脱战后也可在行囊服用，共用 18 秒冷却。首领战限一株，重试不返还。'};
 export const owned=(book,x)=>x.series===0?book.piles[x.i][x.q]:book.variants[x.id]??0;
 export function addPiece(book,x,n=1,reward=true){
   if(x.series===0)book.piles[x.i][x.q]+=n;
@@ -74,7 +74,7 @@ export function bestOutfit(book,gear,series,only=-1){
 const all=[0,1,2,3,4,5];
 // Reuse the fractional slot draw. A wish changes neither quality nor the
 // number of RNG calls, including on a first-clear gift or a forced drop.
-function rollSeries(wish,r){
+export function rollSeries(wish,r){
   if(!(wish>=0))return Math.floor(r*SERIES.length);
   if(r<WISH_RATE)return wish;
   const other=Math.floor((r-WISH_RATE)/(1-WISH_RATE)*(SERIES.length-1));

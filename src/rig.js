@@ -1,6 +1,6 @@
 import {PI, TAU, RAD, HERO_SCALE, add, sub, mul, unit, offset, blend, local, lift, v3, aim3, mix, clamp, norm, smooth, ease, sin, cos, abs, keyframe, twoBone, frac, angleMix, decay, hypot, wrap} from './math.js';
 
-import {swingFrame,resistance} from './inertia.js';
+import {swingFrame,resistance,formPhase} from './inertia.js';
 import {actingControls} from './motion.js';
 import {gaitFrame,gaitFoot,carryStride,armSwing} from './gait.js';
 import {mountSword} from './outfit.js';
@@ -59,7 +59,7 @@ function controls(p,gait) {
     arm:f+mix(.45,2.78-.23*running,r), reach:mix(22,29+4*running,r),
     handZ:-18+breath*1.15+r*(5.3-running*3.8),
     sword:f+mix(.21,3.04-.09*stride,r), pitch:mix(.346+breath*.037,-.105+stride*.073,r),
-    off:mix(-19,10+22*running,r),shiftX:0,shiftY:0,stance:0, crouch:0, dash:0,roll:0,runArm:ac?0:p.run,natural:0,fast:gait.fast,beat:gait.swing,guard:0,back:0,side:0,grip:0,open:0,balance:0,offLift:0
+    off:mix(-19,10+22*running,r),shiftX:0,shiftY:0,stance:0, crouch:0, dash:0,roll:0,runArm:ac?0:p.run,natural:0,fast:gait.fast,beat:gait.swing,guard:0,back:0,side:0,grip:0,open:0,balance:0,offLift:0,nod:0
   };
   if(ac) {
     const t=clamp(ac.t/ac.dur), a=ac.dir;
@@ -87,8 +87,20 @@ function controls(p,gait) {
       c.grip=k[11]||0;
       c.feet=a+spin+(ac.cut.turn?0:k[0]*RAD*.29);
       c.stance=1-r*.75;
-      release(c,ac.cut,t,a);
+      release(c,ac.cut,formPhase(ac.cut,t),a);
       if(ac.contact)resistance(c,ac,p);
+    } else if(ac.kind==='charge'){
+      const load=ease(ac.t,.02,.8),hold=sin(p.clock*4)*.35;
+      c.face=c.feet=a;c.hip=a+.24;c.chest=a+.29;
+      c.leanX=-cos(a)*(2+4*load);c.leanY=-sin(a)*(2+4*load);
+      c.guard=1;c.stance=.84;c.drop=7+5*load;
+      c.arm=a+.21-.33*load;c.reach=20-5*load;c.handZ=5+25*load+hold;
+      c.sword=a+.56-.32*load;c.pitch=.9+.78*load;c.grip=1;
+    } else if(ac.kind==='herb'){
+      const sip=ease(ac.t,.22,.62)*ease(ac.t,.95,.72);
+      c.chest=a-.32;c.sword=a+1.08;c.pitch=-.32;c.arm=a+.88;
+      c.handZ=-22;c.reach=19;c.nod=.28*sip;c.drop=3+2*sip;
+      c.guard=.6;c.stance=.3;c.off=3;
     } else if(ac.kind==='guard'){
       // Fold the off elbow behind the guard. On a successful bind lead
       // with the shoulder and release the point across the incoming edge.
@@ -142,7 +154,7 @@ function controls(p,gait) {
   // The grip stays at the same fraction of the arm through idle, gait
   // and evades. Attacks already use the angles from their release curve.
   if(ac?.kind!=='attack'){
-    if(p.weapon.twoHanded&&ac?.kind!=='guard'){
+    if(p.weapon.twoHanded&&!['guard','charge','herb'].includes(ac?.kind)){
       // Carry the weight in front of the hips. During an evade keep the
       // hilt in reach and the long edge close to the axis of the roll.
       const a=ac?.dir??f;
@@ -181,7 +193,7 @@ function controls(p,gait) {
   const q=blendControls(p,c,u);
   if(ac?.kind==='roll'){q.roll=c.roll;q.grip=0}
   else q.roll=0;
-  if(p.weapon.twoHanded)q.grip=1;
+  if(p.weapon.twoHanded)q.grip=ac?.kind==='herb'?0:1;
   if(p.weapon.dual)q.grip=0;
   return q;
 }
@@ -464,7 +476,14 @@ function solve(p,c,feet,ankles){
   const head=add(neck,local(c.face,2.75+10*c.crouch+4*nod,0,14.5-12.5*c.crouch-3.8*nod));
   const pose={hip,neck,head,c,L:leg(p,c,hip,-1,ankles[0]),R:leg(p,c,hip,1,ankles[1]),
     left:arm(c,neck,-1,p.weapon.twoHanded),right:arm(c,neck,1,p.weapon.twoHanded)};
-  const pair=p.weapon.dual?pairPose(p,pose):null;
+  const drink=p.action?.kind==='herb';
+  const pair=p.weapon.dual&&!drink?pairPose(p,pose):null;
+  if(drink){
+    const t=p.action.t,left=pose.left;
+    const pull=ease(t,0,.2)*ease(t,.95,.78),sip=ease(t,.22,.62)*ease(t,.93,.73);
+    const wrist=blend(add(hip,local(c.chest,7,-10,4)),add(neck,local(c.face,9,-3,7)),sip);
+    pose.left=armIK(left[0],blend(left[2],wrist,pull),local(c.chest,3,-15,-17));
+  }
   if(c.crouch>0)roll(pose,c.face,c.roll,c.crouch);
   let hand=pose.right[2];const w=p.weapon;
   // The lowest point of a descending sword must skim, not burrow into the
@@ -473,7 +492,8 @@ function solve(p,c,feet,ankles){
   // Finish a committed slam at the actual ground plane. A short blade or
   // a retreat raises the wrist, so a fixed world pitch would stop in air.
   if(p.action?.cut?.brace&&!p.action.shield){
-    const t=p.action.t/p.action.dur;
+    const action=p.action,at=action.t/action.dur;
+    const t=formPhase(action.cut,at);
     c.pitch=mix(c.pitch,limit,ease(t,.544,.614)*ease(t,.789,.678));
   }
   c.pitch=Math.max(limit,c.pitch);

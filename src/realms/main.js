@@ -5,7 +5,7 @@ import {paint} from './paint.js';
 import {aimAt,frame,mountScene,panScene,captionRow} from './camera.js';
 import {AIM_LIFT,DEPTH,STEP} from '../math.js';
 import {SWORDS} from '../weapons.js';
-import {skillFor,collectSkill} from '../skills.js';
+import {skillFor,collectSkill,clearCombatInput} from '../skills.js';
 import {AudioBus} from '../sound.js';
 import {openManual} from './manual.js';
 import {drills,breakdown} from './yan/encounter.js';
@@ -29,7 +29,7 @@ const sound=(s,pitch)=>audio.play(s,pitch);
 const btn=(action,text,cls='')=>`<button class="${cls}" data-action="${action}">${text}</button>`;
 const relic=n=>`<span class="relic" style="background-position:${n*50}% ${i*100}%"></span>`;
 const art=key=>artbook[book().id+key];
-const resetKeys=()=>{keys.clear();held=false;edge={};bank=0};
+const resetKeys=()=>{keys.clear();held=false;edge={};bank=0;if(g)clearCombatInput(g.p)};
 const booklet=()=>progress().advanced?book().gift+' · 已悟':nextRoom(progress())===3?'材料齐备':'凭证 '+nextRoom(progress())+' / 3';
 function yanHome(){
   const b=book();
@@ -77,7 +77,7 @@ function home(){
 function modal(inner){
   resetKeys();panel.innerHTML=`<div class="veil"><div class="dialog">${inner}</div></div>`;
 }
-const keysHelp=()=>`<div class="keys"><b>WASD</b> 移动　<b>左键</b> 持续出剑　<b>右键</b> 弹反　<b>Shift</b> 闪避<br><b>Q / E</b> 招式　<b>1 / 2 / 3</b> 换剑　<b>Esc</b> 暂停　<b>鼠标</b> 瞄准<br>青色「弹」可弹反，朱色「避」靠走位或闪避。看对手转身和兵器起落，等收招再追击。</div>`;
+const keysHelp=()=>`<div class="keys"><b>WASD</b> 移动　<b>左键 / J</b> 持续出剑　<b>右键</b> 弹反　<b>Shift</b> 闪避<br><b>Q / E</b> 招式　<b>1 / 2 / 3</b> 换剑　<b>Esc</b> 暂停　<b>鼠标</b> 瞄准<br><b>空格</b> 落日蓄势　<b>R</b> 试服枫露草，首领战限一株。<br>青色「弹」可弹反，朱色「避」靠走位或闪避。</div>`;
 function weapons(){
   modal(`<div class="over">行囊　/　择剑</div><h2>随行兵器</h2>
   <div class="row">${SWORDS.map((s,j)=>btn('sword'+j,types[j]+' · '+s.name,'choice '+(j===sword?'active':''))).join('')}</div>
@@ -237,6 +237,8 @@ addEventListener('keydown',e=>{
   }
   if(state!=='fight')return;
   keys.add(k);
+  if(k==='KeyR')edge.drink=true;
+  if(k==='KeyJ')edge.click=true;
   if(k==='ShiftLeft'||k==='ShiftRight')edge.evade='dash';
   if(k==='KeyQ'||k==='KeyE')edge.skill=collectSkill(edge.skill,k.slice(-1).toLowerCase());
   if(/^Digit[123]$/.test(k))edge.sword=+k.slice(-1)-1;
@@ -257,7 +259,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 function readInput(){
   const x=keys.has('KeyD')-keys.has('KeyA'),y=keys.has('KeyS')-keys.has('KeyW'),d=Math.hypot(x,y)||1;
   const a=aimAt(g,pointer);
-  const result={mx:x/d,my:y/d,aim:a,fire:held,auto:false,...edge};edge={};return result;
+  const result={mx:x/d,my:y/d,aim:a,fire:held||keys.has('KeyJ'),charge:keys.has('Space'),auto:false,...edge};edge={};return result;
 }
 function loop(now){
   const dt=Math.min(.1,(now-last)*.001);last=now;

@@ -132,7 +132,14 @@ function torso(c,g,e,hip,chest){
     if(armored){
       dot(c,0,0,9.2,ink);dot(c,0,0,8.4,gold);dot(c,0,0,7.5,shade);
       dot(c,0,0,6.3,fire);glow(c,0,0,exposed?15:11,exposed?'#fffcdc':'#ff9422',.9);
-      dot(c,0,0,exposed?6.3:4.95,exposed?'#fffdf3':'#ffdf65');
+      dot(c,0,0,exposed?6.3:4.95,exposed?(e.cold?'#dbfffa':'#ffeaad'):'#ffdf65');
+      if(exposed&&!e.cold){
+        for(const side of [-1,1]){
+          c.save();c.scale(side,1);
+          p('M 1.55 -6.7 Q 11 0 1.55 6.7 L 1.55 -6.7 Z',iron,bronze,.82);
+          edge(c,[1.7,-5],[1.7,5],light,.84);c.restore();
+        }
+      }
       if(!exposed){
         c.rotate(-.36);
         for(const x of [-4,0,4]){
@@ -197,26 +204,28 @@ export function drawForge(c,g,e,P){
   for(const h of [-1,1]){
     const x=chest[0]-twist*15+h*(12-6*abs(twist)),y=chest[1]-4+q.ring+h*3*twist;
     edge(c,[x+twist*4,y+9],chest,ink,4.3);
-    ring(c,x,y,-.32*twist,r.u>(h<0?.12:.5)&&r.weight>.5);
+    ring(c,x,y,-.32*twist,g.armored!==false&&r.u>(h<0?.12:.5)&&r.weight>.5);
   }
   edge(c,head,chest,ink,4.2);edge(c,hip,chest,ink,8);
   for(const [j,l] of legs.entries())limb(c,l.map(P),!!j,true);
   skirt(c,hip,q,t);
   const shaft=()=>hammer(c,P(p.butt),P(p.tip),e.plan?.kind==='hammer'&&t>=e.plan.lock);
-  const behind=p.grip[1]<p.chest[1]-6;
+  const behind=p.grip[1]<p.chest[1]-6||e.core>t;
   limb(c,arms[0].map(P),false,false);shoulder(c,P(arms[0][0]),side,false);
   if(behind)shaft();
   torso(c,g,e,hip,chest);
   visor(c,head,r,e.flash);
   limb(c,arms[1].map(P),true,false);
   const near=P(arms[1][0]);
-  shoulder(c,[near[0]-twist*7.1,near[1]-3.6],-side,true);
+  const slump=g.armored===false?clamp((t-(e.shatteredAt??0))*5):0;
+  c.save();c.translate(near[0]-twist*7.1,near[1]-3.6+slump*7);c.rotate(-side*slump*.72);
+  shoulder(c,[0,0],-side,true);c.restore();
   if(!behind)shaft();
   if(g.armored&&e.core>t){
     // Light spilling through the hands must stay legible during recovery.
     const x=mix(hip[0],chest[0],19/28)+5.5*cos(r.a);
     const y=mix(hip[1],chest[1],19/28);
-    glow(c,x,y,g.fx.reduced?11:13+1.5*sin(t*9),'#fffad4',.83);
+    glow(c,x,y,g.fx.reduced?10:12+1.5*sin(t*9),e.cold?'#cdfffa':'#fffad4',e.cold?.78:.36);
   }
   for(const arm of arms){
     if(behind&&arm[2][1]<p.chest[1]&&abs(P(arm[2])[0]-chest[0])<10)continue;

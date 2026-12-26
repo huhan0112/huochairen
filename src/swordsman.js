@@ -360,6 +360,17 @@ export function drawHero(c,p,ghost=null,cache=null){
   }
   if(q.offBlade&&!offBack)sword(q.offBlade);
   if(!bladeBack)sword(q.blade);
+  if(!ghost&&p.action?.kind==='charge'&&p.action.full){
+    const [x,y]=proj(q.blade.guard);
+    glow(c,x,y,16,'#ffba38',.58);gleam(c,x,y,8,.52,'#fff0b1');
+  }
+  if(!ghost&&p.action?.kind==='herb'&&p.action.t>.11&&p.action.t<.86){
+    const [x,y]=proj(q.left[2]);
+    c.save();c.translate(x,y);c.rotate(-.55+(p.action.t>.47?1.25:0));
+    oval(c,0,0,4.4,5.6,'#123e36');oval(c,0,0,3.5,4.6,'#69b08a');
+    line(c,[[-2,-5],[2,-5]],'#f5ce7d',2.6);
+    line(c,[[-2,0],[2,0]],'#fff3c9',1.4);c.restore();
+  }
   if(!ghost){
     const hand=proj(q.right[2]);
     if(!p.look||!bladeBack)oval(c,...hand,3.05,3.14,INK);

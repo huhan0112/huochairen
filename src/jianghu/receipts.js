@@ -44,7 +44,9 @@ const byKind={
   villager:['home'],challenge:['copy'],rare:['insight'],raid:['passage'],
   field:['herb','letter','release'],hills:['rub'],forest:['fire'],bowl:['lamps'],bamboo:['verse']
 };
-function rows(list,n,limit=20000){
+export const validOutcome=(kind,code)=>kind==='forest'&&code==='reply'||
+  Object.prototype.hasOwnProperty.call(byKind,kind)&&byKind[kind].includes(code);
+function rows(list,n,limit=50000){
   check(Array.isArray(list)&&list.length<=limit);
   const keys=new Set();
   for(const row of list){
@@ -54,7 +56,12 @@ function rows(list,n,limit=20000){
   return keys;
 }
 export function checkJournal(v){
-  check(v&&v.version===1&&finite(v.clock)&&v.clock>=0);
+  check(v&&[1,2].includes(v.version)&&finite(v.clock)&&v.clock>=0);
+  if(v.version===1)check([v.chests,v.social,v.clues,v.legacyCount].every(value=>value===undefined));
+  else{
+    rows(v.chests,2);rows(v.social,2);
+    check(Array.isArray(v.clues)&&v.clues.length<=REGIONS.length);
+  }
   for(const [k,limit] of Object.entries(timings)){
     const row=v.schedule?.[k];
     check(Array.isArray(row)&&row.length===2&&count(row[1],999999999)&&finite(row[0])&&row[0]>=v.clock-1&&row[0]<=v.clock+limit+1);
@@ -75,6 +82,7 @@ export function checkJournal(v){
       type==='large'?kind==='raid':kind==='rare');
   }
   rows(v.notes,3);
+  if(v.version===2)check(count(v.legacyCount,v.notes.length));
   let herbs=0,letters=0,replies=0;
   for(const [key,kind,code] of v.notes){
     const row=receipt(code),type=key.split(':')[0];
@@ -84,7 +92,7 @@ export function checkJournal(v){
       check((type==='wild'&&kind==='wild')||(hidden.has(key)&&kind===type)||
         (cleared.has(key)&&kind===(type==='large'?'raid':'guard')));
     }else{
-      check(Object.prototype.hasOwnProperty.call(byKind,kind)&&byKind[kind].includes(code));
+      check(code!=='reply'&&validOutcome(kind,code));
       check(type==='story'?REGIONS.includes(kind):type==='road'?kind==='road':
         type==='large'?kind==='raid':type==='rare'?kind==='rare':type==='small'&&!REGIONS.includes(kind)&&!['raid','rare'].includes(kind));
     }

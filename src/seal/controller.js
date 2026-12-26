@@ -1,6 +1,6 @@
 import {skillKey,collectSkill,skillHelp,clearCombatInput} from '../skills.js';
 import {SWORDS} from '../weapons.js';
-import {warnAt,contains} from '../threats.js';
+import {warnAt} from '../threats.js';
 import {CATALOGUE} from '../catalogue.js';
 import {loadArt} from '../paint.js';
 import {AudioBus} from '../sound.js';
@@ -87,7 +87,7 @@ function setScene(s){
   scene=s;$('page').dataset.scene=s;$('page').classList.toggle('quiet',reduced);
   $('crossing').hidden=s!=='intro';
   $('gate').hidden=s!=='home';$('returnArt').hidden=s!=='art';
-  $('arena').hidden=!['fight','paused','won','lost','settling'].includes(s);
+  $('arena').hidden=!['fight','paused','won','lost','settling','unwritten'].includes(s);
   $('pages').hidden=s!=='bag'&&s!=='loot';
   $('veil').hidden=!['paused','won','lost'].includes(s);
   $('toast').hidden=true;
@@ -109,7 +109,7 @@ function refresh(){
   $('start').disabled=$('stone').disabled=!ready||!allowed(d);
   $('start').querySelector('span').textContent=!ready?'展卷中':rest?'歇印 '+Math.ceil(rest)+' 秒':allowed(d)?'入谷守印':'五级开启';
   if(t){
-    $('gate').querySelector('.hint').textContent=t.level+' 级 · '+(t.guest?'临时游玩':'随画卷保存');
+    $('gate').querySelector('.hint').textContent=t.guest?'试药限一株 · 不写入画卷':'本场限一株 · 服下即消耗，重试不返还';
     if(rest)$('tierNote').textContent='回到山野游历，枫印才会复苏。';
     else if(t.level<trials[0].level)$('tierNote').textContent='初印五级开启，可先赏景、翻看掉落簿。';
   }
@@ -146,7 +146,7 @@ function hud(){
   $('waveText').textContent=k===1?hints[g.tier]:k===2?'山魈将至，留一次闪避':k===5?'古枫归静':
     g.mark?'万枫落　·　离开原处':g.crack?(g.crack.spent?'余震已散　·　趁隙追击':'分叉地裂　·　侧闪避震'):
     m?.reverse?'回身扫　·　绕后或弹剑':
-    m?({sweep:'折枝横扫　·　绕至背后',charge:'奔山撞　·　横向闪避',quake:!contains(m,p.x,p.y)?'已出震圈　·　留意余招':boss.state==='wind'&&boss.timer<=warnAt(m)?'金环将合　·　Shift 闪避':'震地不可弹　·　撤出圆圈'})[m.kind]:
+    m?({sweep:'折枝横扫　·　绕至背后',charge:'奔山撞　·　横向闪避',quake:boss.state==='wind'&&boss.timer<=warnAt(m)?'锤势将落　·　Shift 闪避':'震地不可弹　·　留意抬臂'})[m.kind]:
     boss?.state==='recover'?'山魈力竭　·　趁隙追击':'观察山魈起势';
   $('clock').textContent=k===1?String(w.guards):k===2?'破':k===5?'成':Math.ceil(100*boss.hp/boss.maxHp)+'%';
   $('clockLine').textContent=k===1?'守卫余数':k===2?'古印':k===5?'枫印':'山魈气血';
@@ -195,9 +195,10 @@ function reveal(elapsed){
 function finish(){
   finished=true;
   if(g.status!=='won')return renderSummary(false);
-  g.collect(state.book);
-  // Save before the very first pickup frame, including the tree's cooldown.
-  if(host)host.won(state.travel);
+  // The host publishes the inventory only after read-back of the same slot.
+  if(host){
+    if(!host.won(state.travel,g,finish,exit)){setScene('unwritten');return}
+  }else g.collect(state.book);
   if(reduced||manual&&!gameArgs.has('reveal'))return renderSummary(true);
   preloadDrops(g.reward);
   setScene('settling');unsealTime=performance.now();
@@ -233,11 +234,12 @@ function input(){
     const ay=(((mouse[1]-innerHeight*.5)/view.scale+f.dy)/f.zoom+AIM_LIFT)/DEPTH+g.cam.y-g.p.y;
     if(Math.hypot(ax,ay)>10)aim=Math.atan2(ay,ax);
   }
-  const o={mx:x/len,my:y/len,aim,fire:left||keys.has('KeyJ'),skill,click,evade,sword,guard:parry};
+  const o={mx:x/len,my:y/len,aim,fire:left||keys.has('KeyJ'),skill,click,evade,sword,guard:parry,
+    charge:keys.has('Space'),drink:keys.delete('dose')};
   parry=click=false;skill=evade=sword=null;return o;
 }
 function run(count,controls){
-  for(let i=0;i<count&&g.status==='fighting';i++)g.step(controls?{...controls,skill:i?null:controls.skill,evade:i?null:controls.evade,guard:!i&&controls.guard,click:i?false:controls.click}:input());
+  for(let i=0;i<count&&g.status==='fighting'&&!host?.blocked&&!g.dosePending;i++)g.step(controls?{...controls,skill:i?null:controls.skill,evade:i?null:controls.evade,guard:!i&&controls.guard,click:i?false:controls.click}:input());
   draw();
   if(g.status!=='fighting')finish();
 }
@@ -286,11 +288,11 @@ function beginEncounter(){
   if(!allowed(state.d))return home();
   cancelAnimationFrame(passageRaf);passageRaf=0;
   resetInput();stage=-1;
-  if(host)host.remember(state.d);
+  if(host){host.remember(state.d);host.start()}
   g=new SealTrial(state.d,{gear:state.gear,series:state.series,sword:state.sword,travel:state.travel,glamour:state.book.glamour,sound:(...args)=>sound.play(...args),reduced});
   if(host){g.feedback.visible=state.travel.numbers;g.fx.shakeScale=state.travel.shakeScale}
   view=new SealView(context(),art,g,scenery);
-  $('guide').textContent='WASD 移动　左键 挥剑　右键 弹反　Shift 闪避　1–3 换刃'+(g.gear[5]>=0?'　4 '+g.steel.name:'');
+  $('guide').textContent='左键 挥剑　右键 弹反　Shift 闪避　落日 空格蓄势　R 服药　1–3 换刃'+(g.gear[5]>=0?'　4 '+g.steel.name:'');
   if(coarse)$('guide').textContent='';
   setScene('fight');draw();schedule();
 }
@@ -330,8 +332,9 @@ function bind(){
     }
     if(scene==='fight'){
       if(['Space','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k))e.preventDefault();
-      keys.add(k);
       if(e.repeat)return;
+      keys.add(k);
+      if(k==='KeyR')keys.add('dose');
       if(k==='Escape'||k==='KeyP'||k==='Tab')pause();
       else if(k==='KeyM')toggleSound();
       else if(skillKey(k))skill=collectSkill(skill,skillKey(k));

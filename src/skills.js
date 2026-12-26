@@ -95,7 +95,8 @@ export const SKILLS={
   }
 };
 export const skillFor=(w,slot)=>SKILLS[w.art]?.[slot];
-export const skillHelp=w=>['q','e'].map(k=>{
+const arts={flow:'弹反或极闪蓄剑意，下一剑增加破势。',weight:'按住空格蓄势，剑锷一响松开破盾。',speed:'绕背续连锋，满六锋背击或出招破势。'};
+export const skillHelp=w=>arts[w.art]+'<br>'+['q','e'].map(k=>{
   const s=skillFor(w,k);
   return k.toUpperCase()+' '+s.name+'　'+s.hint+'（'+s.cool+' 秒）';
 }).join('<br>');
@@ -156,6 +157,10 @@ export function skillPhase(ac){
 // equipment changes and both cooldowns exactly where they were.
 export function clearCombatInput(p){
   p.pendingSkill=p.evade=null;
+  if(p.action?.kind==='charge'){
+    p.action=null;p.chargeRest=.35;p.transition=0;p.from=p.pose?.c;p.unwrap={};p.blendTime=.12;
+  }
+  p.chargeHeld=p.drinkHeld=false;p.swap=p.wearSwap??null;
   if(p.skillNotice)p.skillNotice.q=p.skillNotice.e=null;
   p.guardBuffer=p.dodgeBuffer=p.queued=0;
 }

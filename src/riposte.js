@@ -1,4 +1,6 @@
 import {cancelMove} from './duel.js';
+import {clearResponse} from './field-balance.js';
+import {artPressure,earnIntent} from './weapon-art.js';
 import {changePose} from './rig.js';
 import {HERO_SCALE,cos,sin} from './math.js';
 
@@ -29,6 +31,7 @@ export function slip(g,e){
   const p=g.p,ac=p.action;
   if(ac.t>.117||ac.inherited||ac.parried||(!kindOf(e)&&e.mat!=='shade'))return;
   g.stats.perfect++;
+  earnIntent(g);
   ready(g,'极闪',p.school===1?1.25:.85);
   if((g.passage?.volumes?.wind.advanced||g.gifts?.[0])&&g.windCD<=g.time){
     g.tailwind=g.time+1.2;g.windCD=g.time+4;
@@ -47,13 +50,14 @@ export function deflect(g,e){
     perfect?54:27,ac.dir,perfect?'#b8fff4':'#ffd480',.13);
   if(!perfect){signal(g,'格挡');return .4}
   ac.deflected=ac.t;
+  p.freeze=Math.max(p.freeze,.045);earnIntent(g);
   g.stats.parries++;g.stats.blocked++;
   g.lastCombat=g.time;
   ready(g,'弹剑',.85);
   // An arrow is spent in flight. Its shooter does not stagger at a distance.
   if(kindOf(e)!=='arrow'&&e.mat==='shade'){
     if(e.move)e.move.spent=true;
-    e.standUntil=e.stepUntil=e.answerUntil=e.returnUntil=e.pressureHits=0;
+    clearResponse(e);
     cancelMove(e,e.boss?.77:.61);
     e.kx=e.ky=0;
     if(e.kind===4)e.open=.85;
@@ -77,6 +81,7 @@ export function specialHit(g,e,ac,blocked){
     }
   }
   if(execute){
+    ac.executed=e;
     e.brokenUntil=0;e.bracedUntil=g.time+(e.elite?2.8:1.45);
     g.stats.executions++;
   }
@@ -89,15 +94,19 @@ export function specialHit(g,e,ac,blocked){
   return execute?3.25:.95;
 }
 export function press(g,e,ac,blocked){
-  if(e.dead||e.withdraw||e.brokenUntil>g.time||e.bracedUntil>g.time)return;
+  if(e.dead||e.withdraw||e.brokenUntil>g.time||e.bracedUntil>g.time){
+    if(g.p.weapon.dual&&!e.dummy&&e.dead)artPressure(g,e,ac,blocked);
+    return;
+  }
   const w=g.p.weapon,c=ac.cut;
   const gain=(c.twin?12:c.strong?26:18)*(w.twoHanded?1.45:w.dual?.92:1);
-  const debt=(gain*(blocked?.55:1)+(ac.answered===e?38:0))*(ac.school===2?1.3:1);
+  const art=artPressure(g,e,ac,blocked);
+  const debt=(gain*(blocked?.55:1)*(art?.scale??1)+(ac.answered===e?38:0))*(ac.school===2?1.3:1)+(art?.extra??0);
   e.posture=Math.min(100,posture(e,g.time)+debt*(e.boss?.56:e.elite?.77:1));
   e.postureAt=g.time;
-  if(e.posture<100||e.move||blocked||e.state==='wind'||e.state==='rush')return;
+  if(e.posture<100||e.move||e.plan||e.casting||blocked||e.state==='wind'||e.state==='rush')return;
   e.posture=0;e.breakForm=g.p.formIndex;e.brokenUntil=g.time+1.15;
-  e.standUntil=e.stepUntil=e.answerUntil=e.returnUntil=e.pressureHits=0;
+  clearResponse(e);
   cancelMove(e,Math.max(e.state==='recover'?e.timer:0,1.15));
   if(e.kind===4)e.open=Math.max(e.open||0,1.15);
   g.stats.breaks++;

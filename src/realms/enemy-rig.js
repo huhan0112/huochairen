@@ -85,10 +85,11 @@ function controls(e,t,r){
     v=blend(v,sampleClip(key,u),k);
     if(m?.distance!=null){v[1]+=2;v[2]+=2*cos(r.stride*2)}
   }
-  const bend=e.open>t?ease(e.open-t,0,.22):0;
+  const exposed=e.core>t;
+  const bend=e.open>t?ease(e.open-t,0,.22)*(exposed?ease(dt,.08,.29):1):0;
   r.open=mix(r.open,bend,decay(26,STEP));
   if(r.open>.001){
-    const stun=e.core>t?[0,-9,15,22,11,-19,49,-13,24,0]:[0,19,16,-36,8,-12,36,-20,24,0];
+    const stun=exposed?[0,-7,10,32,12,-23,62,-22,24,0]:[0,19,16,-36,8,-12,36,-20,24,0];
     v=blend(v,stun,r.open);weight=max(weight,r.open);
   }
   // A stopped attack must fold from its actual pose, not snap to idle.
@@ -194,7 +195,8 @@ function solve(e,r,f,side){
   const local=(p,x,y,h)=>[p[0]+s*(x*f[0]+y*side[0]),p[1]+s*(x*f[1]+y*side[1]),p[2]+s*h];
   const body=r.body,leg=body.thigh+body.shin,arm=body.arm+body.fore;
   const rise=(36-drop)*leg/50+jump;
-  const pelvis=local(root,lean*.14,clamp((r.vy*f[0]-r.vx*f[1])*.017,-3,3),rise);
+  const load=r.clip==='suspend'?(ease(r.u,.20,.54)-ease(r.u,.78,.95)):0;
+  const pelvis=local(root,lean*.14-5*load,clamp((r.vy*f[0]-r.vx*f[1])*.017,-3,3)-2*load,rise);
   if(!r.air&&r.weight<1){
     for(const [j,foot] of r.feet.entries()){
       const h=add(pelvis,side,(j?4.5:-4.5)*s);
@@ -220,15 +222,17 @@ function solve(e,r,f,side){
   const b=r.a+(yaw-cant*spread**2)*RAD;
   const axis=[cos(b)*cos(pitch*RAD),sin(b)*cos(pitch*RAD),sin(pitch*RAD)];
   const both=dualGrip.has(e.role);
+  const feed=forge&&r.clip==='suspend'?6*(ease(r.u,.26,.6)-ease(r.u,.84,1)):0;
   let grip=local(chest,reachX,both?-6*spread:-5-7*spread,gripZ);
+  if(forge)grip=add(grip,side,-s*(r.open*11+load*3));
   const half=both?(e.role==='forge'?9:11)*s:0;
   // Intersect the two reachable hand spheres with the rigid shaft. Both
   // grips are derived from that one shaft, including on turns and recoil.
   for(let pass=0;pass<3;pass++){
-    grip=reach(add(shoulders[0],axis,-half),grip,(arm-1)*s);
+    grip=reach(add(shoulders[0],axis,-half-feed*s),grip,(arm-1)*s);
     if(both)grip=reach(add(shoulders[1],axis,half),grip,(arm-1)*s);
   }
-  const hands=[add(grip,axis,half),add(grip,axis,-half)];
+  const hands=[add(grip,axis,half+feed*s),add(grip,axis,-half)];
   const cast=clamp(r.weight*(r.u<.86?ease(r.u,.08,.77):1-ease(r.u,.86,.97)));
   if(!both){
     const brace=e.role==='guard'||e.role==='shield';
@@ -267,5 +271,5 @@ function solve(e,r,f,side){
   const butt=add(grip,axis,(e.role==='forge'?-22:both?-38:-6)*s);
   const slash=local(hands[1],-17+sin(r.u*PI)*34,23,18-39*r.weight);
   const offTip=e.role==='saber'?lerp(local(hands[1],-32,4,-16),slash,r.weight):slash;
-  r.pose={root,pelvis,chest,head,legs,arms,grip,tip,butt,offTip,axis,cast};
+  r.pose={root,pelvis,chest,head,legs,arms,grip,tip,butt,offTip,axis,cast,feed};
 }

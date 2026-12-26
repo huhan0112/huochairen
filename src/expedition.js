@@ -9,6 +9,8 @@ import {challenge,completeRoom,TideTrial} from './tide-trial.js';
 import {FerryView} from './tide-stage.js';
 import {skillKey,collectSkill,skillHelp,clearCombatInput} from './skills.js';
 import {need} from './growth.js';
+import {commitTideBreak} from './settlement.js';
+import {resetArt} from './weapon-art.js';
 import {materialGuide} from './passage-guide.js';
 import {DEPTH,AIM_LIFT} from './math.js';
 import {area} from './ecology.js';
@@ -76,7 +78,7 @@ export class Expedition{
     this.chart?.destroy();this.chart=null;this.clear();
     this.host.hidden=true;this.scene='away';this.el.replaceChildren();
     if(this.entered)this.field.p.immune=Math.max(this.field.p.immune,1.25);
-    this.view=this.game=this.canvas=this.timer=this.gauge=null;this.save();
+    this.view=this.game=this.canvas=this.timer=this.gauge=null;if(!ascended)this.save();
     this.leave({ascended,fromBag:this.options.fromBag,entered:this.entered});
     this.field=null;
   }
@@ -186,7 +188,7 @@ export class Expedition{
     const p=this.pass,g=this.field,gate=this.nearestGate(),near=gate&&distance(gate,g.p)<=150;
     const open=near&&p.canEnter(g),tier=g.run.level>=10;
     const label=p.stage>=3?'查看材料':!tier?'十级开启':!near?'追踪渡口':!p.open?'渡口已封':p.stage?'继续第'+(p.stage+1)+'关':'踏入渡口　→';
-    const tip=p.stage>=3?(p.done?'开脉已成。':'材料已经收入行囊，十级经验满后可突破。'):!near?p.direction(g.p,gate)+'，距此 '+nSteps(g.p,gate)+'。到江岸铜钟旁按 F 入渡。':'关门只拦后来人。境内不限时，战败可重试当前关。';
+    const tip=p.stage>=3?(p.done?'开脉已成。':'材料已经收入行囊，十级经验满后可突破。'):!near?p.direction(g.p,gate)+'，距此 '+nSteps(g.p,gate)+'。到江岸铜钟旁按 F 入渡。':p.stage===2?'守钟人一战限服一株枫露草，服下即消耗，重试不返还。':'关门只拦后来人。境内不限时，战败可重试当前关。';
     main.innerHTML='<div class="hero"><div class="painting"><img alt="江潮退去，石阶直入钟腹"></div><aside><div class="eyebrow">十级秘境　·　入场有时</div><h2>沉钟渡</h2><div class="verse">江潮一退，石阶直入钟腹。</div><div class="section"><h3>'+this.tideStatus()+'</h3><div class="gauge"><i style="left:'+maxZero(p.tide/CYCLE*100)+'%"></i></div><div class="row"><small>开渡 5 分钟</small><small>封渡 10 分钟</small></div></div><p>'+tip+'</p><div class="tail"><div class="actions">'+btn('rules','开渡规则')+btn(p.stage>=3?'goods':!near?'findBell':'enter',label,true,p.stage<3&&near&&!open||!tier&&p.stage<3)+'</div></div></aside></div>'+
       '<div class="sub"><h2>渡中三关</h2><span class="jade">每关固定给材料，离开也保留已结算的进度。</span></div><div class="stages">'+GOODS.map((m,i)=>'<div class="stage">'+art(i)+'<div><h3>'+['壹','贰','叁'][i]+'　'+m.phase+'</h3><p>'+m.note+'</p>'+cmd('goods',m.name+' × '+m.n+(p.stage>i?'　已取':'　↗'),'jade')+'</div></div>').join('')+'</div>';
     this.q('.painting img').src=tidePainting;
@@ -217,6 +219,10 @@ export class Expedition{
   }
   act(id){
     const p=this.pass,g=this.field;
+    if(g.p.action?.kind==='herb'&&['admit','enter','ascend','breakRealm'].includes(id)){
+      this.dialog('正在收药','<p>先回山野完成服药动作，再进入秘境或突破。</p>',btn('field','回到山野',true),'画卷　／　枫露草');
+      return;
+    }
     if(this.guardSite){
       if(id==='retry'&&this.scene==='lost'){this.start(false);return}
       if(id==='record'&&this.scene==='unwritten'){this.finishGuard();return}
@@ -265,7 +271,10 @@ export class Expedition{
     }else if(id==='dismiss')this.q('.shade')?.remove();
     else if(id==='ascend'&&p.ready(g.run)){
       this.dialog('鸣钟开脉','<div class="summary">'+GOODS.map((m,i)=>'<div>'+art(i)+m.name+' × '+m.n+'</div>').join('')+'</div><p>消耗这三种材料，升至十一级。突破必成，额外 '+(g.run.xp-need(10))+' 点经验将继续保留。</p>',btn('dismiss','暂缓')+btn('confirm','确认突破',true),'十级圆满　／　开脉');
-    }else if(id==='confirm'&&p.ascend(g)){this.exit(true)}
+    }else if(id==='confirm'&&p.ready(g.run)){
+      if(commitTideBreak(g,this.save))this.exit(true);
+      else this.save.hold('鸣钟开脉 · 经验、信物与成长选择尚未写入',()=>this.act('confirm'),()=>this.act('dismiss'));
+    }
     else if(id==='enter'&&p.canEnter(g)){this.start(false)}
     else if(id==='retry'&&this.scene==='lost'||id==='nextRoom'&&this.scene==='won'&&p.stage<3){this.start(true)}
     else if(id==='pause')this.pause();
@@ -289,8 +298,7 @@ export class Expedition{
         btn('dismiss','暂缓')+btn('confirmRealm','确认突破',true),heading);
     }else if(id==='confirmRealm'&&canBreak(g,b)){
       if(breakthrough(g,b,this.save))this.exit(true);
-      else this.dialog('画卷未能写入','<p>经验和信物已保留。请检查存储空间或其他窗口，再重试。</p>',
-        btn('dismiss','返回')+btn('confirmRealm','重试写入',true),heading);
+      else this.save.hold(b.name+' · 经验、信物与成长选择尚未写入',()=>this.act('confirmRealm'),()=>this.act('dismiss'));
     }else return false;
     return true;
   }
@@ -310,12 +318,13 @@ export class Expedition{
         btn('leave','返回山野')+btn('retry','重试本关　F',true),heading);
     }else if(!this.visit.finish(g,this.save)){
       this.scene='unwritten';
+      this.save.hold(b.name+' · '+room+'　'+name+' × '+n,()=>this.finishRealm(),()=>this.exit());
       this.dialog('信物尚未入卷','<p>本关胜利尚未保存。请检查存储空间或其他窗口。直接离开将放弃本关进度。</p>',
         btn('leave','放弃本关')+btn('record','重试写入　F',true),heading);
     }else{
       this.scene='won';
       const next=b.rooms[this.visit.room];
-      this.dialog(name+' × '+n,relic(b,g.room)+'<p>'+story+'</p><p>'+(next?'下一关 · '+next[0]+'。'+next[4]:
+      this.dialog(name+' × '+n,relic(b,g.room)+'<p>'+story+'</p><p>'+(next?'下一关 · '+next[0]+'。'+next[4]+(this.visit.room===2?' 首领战限服一株枫露草，服下即消耗，重试不返还。':''):
         '三物已齐。'+b.level+' 级经验满后，可从行囊确认突破'+b.realm+'。')+'</p>',
         btn('leave','返回山野')+(next?btn('nextRoom','继续闯关　F',true):btn('ledger','查看突破　F',true)),heading);
     }
@@ -325,6 +334,7 @@ export class Expedition{
     const site=this.guardSite;
     const game=this.visit?this.visit.start():site?new GuardTrial(g,site,sound):continuing?new TideTrial(this.pass.stage,g,sound):challenge(g,sound);
     if(!game)return;
+    resetArt(g.p);
     this.film=null;
     this.chart?.destroy();this.chart=null;
     this.entered=true;this.options.fromBag=false;this.options.paused=false;this.game=game;this.scene='battle';this.clear();this.sound.unlock();this.sound.pause(false);
@@ -377,6 +387,7 @@ export class Expedition{
       this.keys.add(k);
       if(skillKey(k))this.skill=collectSkill(this.skill,skillKey(k));
       if(k==='KeyJ')this.click=true;
+      if(k==='KeyR')this.keys.add('dose');
       if(k==='ShiftLeft'||k==='ShiftRight')this.evade='dash';
       if(/^Digit[1234]$/.test(k))this.sword=Number(k[5])-1;
       return;
@@ -438,7 +449,8 @@ export class Expedition{
       const ay=(((this.mouse[1]-innerHeight*.5)/this.view.scale+focus.dy)/focus.zoom+AIM_LIFT)/DEPTH+g.cam.y-g.p.y;
       if(Math.hypot(ax,ay)>10)aim=Math.atan2(ay,ax);
     }
-    const input={mx:x/len,my:y/len,aim,fire:this.left||this.keys.has('KeyJ'),skill:this.skill,click:this.click,guard:this.guard,sword:this.sword,evade:this.evade};
+    const input={mx:x/len,my:y/len,aim,fire:this.left||this.keys.has('KeyJ'),skill:this.skill,click:this.click,guard:this.guard,sword:this.sword,evade:this.evade,
+      charge:this.keys.has('Space'),drink:this.keys.delete('dose')};
     this.guard=this.click=false;this.skill=this.sword=this.evade=null;
     return input;
   }
@@ -446,9 +458,10 @@ export class Expedition{
     const game=this.game,s=this.guardSite,j=this.field.jianghu;
     if(game.status!=='won'){
       this.scene='lost';
-      this.dialog('暂退山野','<p>守卫已经回防。看准守卫起手，沿着石柱侧绕，再回身出剑。</p><p>本次失手不扣除画卷中的生命与物品。</p>',btn('leave','返回山野')+btn('retry','再战一次',true),game.rule.name);
+      this.dialog('暂退山野','<p>守卫已经回防。看准守卫起手，沿着石柱侧绕，再回身出剑。</p><p>山野生命不变。'+(game.supply?'已服用的枫露草不返还，冷却随身保留。':'试服不消耗行囊里的药。')+'</p>',btn('leave','返回山野')+btn('retry','再战一次',true),game.rule.name);
     }else if(!j.clear(this.field,s,this.save)){
       this.scene='unwritten';
+      this.save.hold(game.rule.name+' · 清场记录与宝箱尚未写入',()=>this.finishGuard(),()=>this.exit());
       this.dialog('胜负暂未记下','<p>本地存储写入失败。重试写入后才会解锁宝箱，若直接离开需再次挑战。</p>',btn('leave','放弃本次胜利')+btn('record','重试写入',true),game.rule.name);
     }else{
       this.scene='won';
@@ -496,10 +509,18 @@ export class Expedition{
     this.paint();this.clear();this.sound.pause(true);
     if(this.visit){this.finishRealm();return}
     if(this.guardSite){this.finishGuard();return}
-    const m=GOODS[game.index];
-    if(game.status==='won'&&completeRoom(this.field,game)){
-      this.scene='won';const saved=this.save();
-      this.dialog(m.name+' × '+m.n,art(game.index)+'<p>'+(!saved?'存档暂未写入，材料保留在本次游戏。请在退出游戏前重试保存。':this.pass.stage===3?'三物已齐。在行囊中完成开脉，或先回到山野积攒经验。':'材料已收入行囊。江潮不影响下一关，可稍作歇息再出发。')+'</p>',
+    this.finishTide();
+  }
+  finishTide(){
+    const game=this.game,m=GOODS[game.index];
+    if(game.status==='won'){
+      if(!completeRoom(this.field,game,this.save)){
+        this.scene='unwritten';
+        this.save.hold('沉钟渡 · '+m.phase+'　'+m.name+' × '+m.n,()=>this.finishTide(),()=>this.exit());
+        return;
+      }
+      this.scene='won';
+      this.dialog(m.name+' × '+m.n,art(game.index)+'<p>'+(this.pass.stage===3?'三物已齐。在行囊中完成开脉，或先回到山野积攒经验。':this.pass.stage===2?'下一关迎战守钟人。限服一株枫露草，服下即消耗，重试不返还。':'材料已收入行囊。江潮不影响下一关，可稍作歇息再出发。')+'</p>',
         btn('leave','返回山野')+(this.pass.stage<3?btn('nextRoom','继续闯关　→',true):btn('goods','查看开脉　→',true)),m.phase+'　·　已过关');
     }else{
       this.scene='lost';this.save();

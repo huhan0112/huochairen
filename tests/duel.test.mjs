@@ -206,7 +206,9 @@ test('combat equivalence never doubles a grant, produces two drops, or heals twi
   assert.equal(out.fieldDrops,1);assert.equal(fieldKill(out,2,44,()=>0,500),null);
   assert.ok(fieldKill(out,2,136,()=>.99,500).pity);
   const x=spawn(g,89,0,0,true);x.withdraw=.1;const xp=g.run.xp;
-  strike(g,x);assert.equal(g.run.xp,xp);assert.equal(g.p.hp,13);
+  g.waves.lull=3.5;
+  strike(g,x);assert.equal(g.run.xp,xp+x.xp);assert.equal(g.p.hp,13);
+  assert.equal(g.waves.lull,3.5);assert.equal(x.looted,true);
 });
 test('sword swap reports only the equipment contribution on its actual commit tick',()=>{
   const gear=[0,0,0,0,0,1],g=new SealTrial(1,{gear});

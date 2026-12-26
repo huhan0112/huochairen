@@ -1,6 +1,7 @@
 import {TAU,PI,DEPTH,cos,sin,ease,clamp,hypot} from './math.js';
 import {spear,line,poly} from './paint.js';
 import {skillFor,skillState,skillPhase} from './skills.js';
+import {herbCount} from './medicine.js';
 
 // Directional strokes live on the ground. The actual weapon ribbons are
 // drawn separately, from the same sub-step samples as contact.
@@ -97,12 +98,63 @@ function sigil(c,art,key,accent){
 const labels={ready:'可用',queued:'待出招',casting:'出招中',cooling:'冷却',blocked:'冷却中',expired:'未接续',cancelled:'已取消'};
 const frame=[[-61,-21],[-53,-25],[53,-24],[61,-18],[59,22],[37,24],[-60,23]];
 const slots=[['q',-191],['e',-62]];
+// Above Q/E. Empty strokes, paired rivets and the closing sword guard are
+// legible without colour. Do not put targeting indicators on the ground.
+export function resourceStrip(c,g){
+  const p=g.p;
+  if(p.down||g.run.choices||g.status&&g.status!=='fighting')return;
+  const w=c.canvas.width,h=c.canvas.height;
+  const u=Math.min(w/1040,h/680,2,Math.max(.92,h/865));
+  const bottom=g.practice?Math.max(145*u,h*.192):g.ring?h*.13:h*.071;
+  const a=p.action,art=p.weapon.art,flow=art==='flow',dual=art==='speed';
+  const color=flow?'#a6f6e7':dual?'#c6e1ff':'#ffcc75';
+  c.save();c.resetTransform();c.translate(w-22*u,h-bottom-46*u);c.scale(u,u);
+  c.textBaseline='middle';c.textAlign='left';
+  poly(c,[[-252,-13],[-244,-16],[-3,-15],[-1,13],[-252,14]],'#142b2bed');
+  c.strokeStyle='#b49c70';c.lineWidth=1;c.stroke();
+  c.font='bold 14px KaiTi,serif';c.fillStyle=color;
+  c.fillText(flow?'剑意':dual?'连锋':a?.kind==='charge'?(a.full?'满蓄':'蓄势'):'空格',-242,0);
+  if(flow||dual){
+    const n=flow?p.intent:p.links;
+    if(flow&&n===3)spear(c,-143,-1,-207,2,3,color);
+    else for(let i=0;i<(flow?3:6);i++){
+      const x=flow?-206+i*21:-205+i*10+(i>=3?6:0),ink=i<n?color:'#637874';
+      if(flow)spear(c,x+16,-3,x,3,2.5,ink);
+      else{c.beginPath();c.arc(x,0,i<n?3.4:2.4,0,TAU);c.fillStyle=ink;c.fill()}
+    }
+  }else{
+    const f=a?.kind==='charge'?clamp(a.t/.8):0;
+    line(c,[[-202,0],[-144,0]],'#5b6254',2);
+    for(const side of [-1,1]){
+      const x=-173+side*(28-24*f);
+      line(c,[[x+side*4,-6],[x,0],[x+side*4,6]],color,2.2);
+    }
+    if(f===1)line(c,[[-173,-8],[-173,8]],'#fff4c5',2);
+  }
+  line(c,[[-129,-9],[-129,9]],'#887a59',1);
+  const used=g.doseLimit&&g.doseUsed,cd=g.medicine>0,count=herbCount(g);
+  const taking=a?.kind==='herb'&&!a.swallowed;
+  c.fillStyle=used||cd||!count?'#d0bda0':'#c3efba';c.font='bold 13px "Microsoft YaHei",sans-serif';
+  const title=taking?'取药中':used?'本场已用':cd?Math.ceil(g.medicine)+' 秒':(g.supply||g.scroll?'草药 ':'试药 ')+count;
+  c.fillText((g.practice?'试服':'R')+' · '+title,-119,0,used?112:88);
+  if(g.doseLimit&&!used){c.font='11px Georgia,serif';c.fillText('1/1',-28,0)}
+  if(taking)c.fillRect(-121,10,111*clamp(a.t/.7),2);
+  if(p.doseNote?.until>g.time){
+    const text=p.doseNote.label;
+    c.textAlign='right';c.font='14px KaiTi,serif';
+    const width=Math.min(284,c.measureText(text).width+22);
+    c.fillStyle='#102526eb';c.fillRect(-width-3,-45,width,24);c.fillStyle='#fff0c6';
+    c.fillText(text,-12,-33,width-16);
+  }
+  c.restore();
+}
 export function skillDeck(c,g){
   const p=g.p;
   if(p.down||g.run.choices||g.status&&g.status!=='fighting')return;
   const w=c.canvas.width,h=c.canvas.height;
   const scale=Math.min(w/1040,h/680,2),unit=Math.min(scale,Math.max(.92,h/865));
   const bottom=g.practice?Math.max(145*unit,h*.192):g.ring?h*.13:h*.071;
+  resourceStrip(c,g);
   c.save();c.resetTransform();c.translate(w-22*unit,h-bottom);c.scale(unit,unit);
   c.textAlign='center';c.textBaseline='middle';
   for(const [key,x] of slots){

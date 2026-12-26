@@ -105,3 +105,16 @@ button:focus-visible{outline:2px solid #9e4126}
 #gallery .ways .jianghu,#gallery .ways .visit,#gallery .ways .ferry,#gallery .ways .showcase{padding-inline:.2em;font-size:.75em}
 #gallery .hint{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:.6em;letter-spacing:0}
 #gallery .hint span{max-width:100%;white-space:normal;text-wrap:balance}
+.scroll-decision{box-sizing:border-box;width:min(480px,88vw);max-height:90vh;padding:34px 38px 30px;color:#1b3e38;background:linear-gradient(112deg,#f6e6c7,#fff8ea 55%,#f5e5c8);border:1px solid #896a3f;outline:1px solid #a88753;outline-offset:-9px;box-shadow:0 12px 60px #101c1e70;text-align:center}
+.scroll-decision::backdrop{background:#091f26aa;backdrop-filter:blur(3px)}
+.scroll-decision h2{margin:0 0 .55em;font:400 34px/1.25 var(--hand);letter-spacing:.05em}
+.scroll-decision p{white-space:pre-line;margin:0 0 1.5em;font:16px/1.9 var(--book);text-wrap:pretty;overflow-wrap:anywhere}
+.scroll-decision nav{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.scroll-decision button{font:600 15px/1.5 var(--book);border:1px solid #846a43;padding:8px 15px}
+.scroll-decision button.primary{background:#1c5147;border-color:#1c5147;color:#fff4d8}
+.scroll-decision button.danger{color:#a33022;border-color:#a33022}
+.scroll-decision button:hover{box-shadow:inset 0 0 0 2px #bd9b67}
+#gallery .slot.hard .chap{background:#9f3222}
+#gallery .slot.hard small{color:#932b21}
+#gallery .slot.managing .titles small{font-size:.59em;white-space:normal}
+#gallery .slot.managing .act{font-size:.7em;padding-inline:.38em}

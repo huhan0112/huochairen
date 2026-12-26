@@ -9,8 +9,16 @@ export const WEIGHT={
   speed:{load:.31,lag:.021,brake:.4,stop:.91,push:.91,carry:.91}
 };
 export const massOf=w=>WEIGHT[w.art]||WEIGHT.flow;
+// Charged cuts reuse the raised part of 破岳. Keep the shoulder extension,
+// elbow, drive and heel on the same authored beat as the retimed blade.
+export function formPhase(cut,t){
+  if(!cut.charged)return t;
+  const [a,b]=cut.active;
+  return t<a?.24+.27*t/a:t<b?.51+.16*(t-a)/(b-a):.67+.33*(t-b)/(1-b);
+}
 export function swingFrame(p,ac,t){
   const cut=ac.cut,keys=cut.keys,weight=massOf(p.weapon);
+  const phaseTime=formPhase(cut,t);
   const q=keyframe(keys,t);
   const load=weight.load*(cut.twin?.65:cut.thrust?.63:1);
   // Keep quick cuts short and compress the load at maximum haste. Lead from
@@ -18,7 +26,7 @@ export function swingFrame(p,ac,t){
   const rate=ac.rate||1;
   // The second hand locks the axes together at full extension. Allow
   // trailing on the lift, then constrain it as the wrists meet the target.
-  const brace=cut.brace?ease(t,.37,.48)*ease(t,.69,.54):0;
+  const brace=cut.brace?ease(phaseTime,.37,.48)*ease(phaseTime,.69,.54):0;
   const lag=weight.lag*(cut.twin?.49:cut.turn?.66:1)*(1-.96*brace)/Math.pow(rate,.35);
   const [begin,end]=cut.active;
   const opening=ease(t,0,begin*.65),settle=ease(t,1,cut.chain-.035);
@@ -57,8 +65,8 @@ export function swingFrame(p,ac,t){
   if(p.weapon.art==='weight'&&cut.drop){
     // The heel drives just before full extension. Keep the body over the
     // front knee after the contact window, even on a miss.
-    const drive=ease(t,.22,.47)*ease(t,.85,.62);
-    const settle=ease(t,.53,.71)*ease(t,.98,.78);
+    const drive=ease(phaseTime,.22,.47)*ease(phaseTime,.85,.62);
+    const settle=ease(phaseTime,.53,.71)*ease(phaseTime,.98,.78);
     q[2]+=2.15*drive;q[3]+=2.7*settle;q[10]+=drive*1.75;
     q[8]-=4.2*settle;q[6]-=settle*1.86;
     // Resolve the finish after the live edge has passed. A shield kicks

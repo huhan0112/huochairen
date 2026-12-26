@@ -4,6 +4,8 @@ import brush from '../art/brush.woff2';
 import css from './gallery.css';
 import {NAMES} from './archive.js';
 import {Journey} from './growth.js';
+import {decision,download,lifeText} from './scroll-ui.js';
+import {modeName} from './scroll-record.js';
 
 export async function prepare(){
   const style=document.createElement('style');style.textContent=css;document.head.append(style);
@@ -34,7 +36,7 @@ export function gallery(book,onPlay,sound,onPreview){
   const slots=root.querySelector('.slots'),button=root.querySelector('.manage');
   const shortcuts=matchMedia('(pointer:coarse)').matches?
     '<span>左侧移动　·　按住挥剑　·　点「弹」格挡</span><span>寻枫可追踪古枫　·　点归卷保存返回</span>':
-    '<span>WASD 移动　左键挥剑　右键弹反　Shift 闪避　Q / E 武学</span><span>F 交互　L 见闻　T 山河图　Tab 行囊　Esc 存档返回</span>';
+    '<span>WASD 移动　左键挥剑　右键弹反　Shift 闪避　Q / E 武学</span><span>空格 蓄势（落日）　R 服药　F 交互　L 见闻　T 山河图</span><span>Tab 行囊　P 暂停　Esc 存档返回</span>';
   const visit=root.querySelector('.visit');
   const showcase=root.querySelector('.showcase');
   const ferry=root.querySelector('.ferry');
@@ -68,32 +70,62 @@ export function gallery(book,onPlay,sound,onPreview){
     clearTimeout(timer);notice.hidden=false;notice.textContent=msg;
     if(!sticky)timer=setTimeout(()=>notice.hidden=true,3300);
   }
-  function open(i){
-    const item=files[i];
-    if(!item||item.damaged||mode!=='pick')return;
-    sound.unlock();
+  const summary=d=>d?`${new Journey(d.run).level} 级　·　沉钟渡 ${Math.min(3,d.passage?.stage||0)} / 3　·　第 ${d.schema} 版\n${new Date(d.updated).toLocaleString('zh-CN')}`:'空位';
+  let busy=false;
+  async function locked(i,fn){
+    if(busy)return;
+    busy=true;root.inert=true;
     try{
+      await book.acquire(i);
+      if(await fn()!==true)book.close();
+    }catch(e){
+      book.close();toast(e.message?.startsWith('其他窗口')?e.message:'未能写入，请检查剩余空间和画卷状态',true);
+      show(mode==='pick'?'pick':'manage');
+    }finally{root.inert=false;busy=false}
+  }
+  function open(i,quick=false){
+    const item=files[i];
+    if(!item||item.damaged||mode!=='pick'||busy)return;
+    sound.unlock();
+    if(item.ended)return decision('回看生平',lifeText(NAMES[i],item.ended),[['返回选卷'],['导出生平',()=>backup(i)]]);
+    const play=mode=>locked(i,()=>{
       notice.hidden=true;
-      if(onPlay(i,item)===false){toast('正在恢复画面，请稍候再打开',true);return}
-      root.hidden=true;
-    }catch(e){toast('打开失败，请在管理档案中备份这份画卷');console.warn(e)}
+      if(onPlay(i,{...item,mode})===false){toast('正在恢复画面，请稍候再打开',true);return false}
+      root.hidden=true;return true;
+    });
+    if(item.legacy){
+      const count=item.data.kit?.stacks?.length??item.data.kit?.gear?.filter(n=>n>=0).length??0;
+      return decision('升级旧版画卷',`${NAMES[i]}　·　行装 ${count} 种\n${summary(item.data)}\n升级为普通卷，原件保留在旧版。两版进度各自保存。`,
+        [['取消'],['升级并继续',()=>play('normal'),'primary']]);
+    }
+    if(item.data||quick)return play(item.data?.scroll?.mode??'normal');
+    const ordinary=()=>play('normal');
+    const warn=()=>decision('立下绝命卷','山野身亡后，此人不可再续。副本落败仍可重试。\n仅保留生平，不能导出续玩备份。',[
+      ['返回普通画卷',()=>open(i)],['我已了解，立下绝命卷',()=>play('permadeath'),'danger']]);
+    decision('新建 · '+NAMES[i],'普通画卷可重生并保留行装和地图。\n绝命画卷在山野身亡后永久结束。',[
+      ['普通画卷',ordinary,'primary'],['绝命画卷',warn,'danger'],['取消']]);
   }
   function remove(i){
     mode='confirm';button.style.visibility='hidden';heading.textContent='删除档案';
     slots.innerHTML='<div class="dialog" role="alertdialog"><strong>删除「'+NAMES[i]+'」？</strong><p>等级、碎片、行囊与地图记录将永久清除。<br>其他画卷不受影响。</p><div class="actions"><button>取消</button><button class="danger">确认删除</button></div></div>';
     const [cancel,confirm]=slots.querySelectorAll('button');
     cancel.onclick=()=>show('manage');cancel.focus();
-    confirm.onclick=()=>{
-      try{book.remove(i,files[i].raw);toast('已删除「'+NAMES[i]+'」')}
-      catch{toast('档案已变化，删除已取消')}
-      show('manage');
-    };
+    slots.querySelector('p').textContent='清空当前画卷后方可复用。旧版来源与已有普通备份仍会保留。';
+    confirm.onclick=()=>locked(i,()=>{book.remove(i,files[i].raw);toast('已清空「'+NAMES[i]+'」');show('manage')});
   }
   function backup(i){
-    const a=document.createElement('a');
-    a.download=(book.preview?'画中行-预览-':'画中行-')+NAMES[i]+'-'+new Date().toISOString().slice(0,10)+'.json';
-    a.href=URL.createObjectURL(new Blob([files[i].raw],{type:'application/json'}));
-    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    if(files[i].data?.scroll?.mode==='permadeath')return;
+    download((book.preview?'预览-':'')+NAMES[i]+(files[i].ended?'-生平':''),files[i].raw);
+  }
+  function recover(i){
+    const b=book.backup(i);if(!b)return show('manage');
+    const empty=files.findIndex(f=>f.raw===null);
+    const actions=[['返回'],['导出副本',()=>download(NAMES[i]+'-副本',b.raw)]];
+    if(empty>=0)actions.push(['恢复至'+NAMES[empty],()=>locked(empty,()=>{
+      book.import(empty,b.raw);show('manage');toast('已恢复到空位，原画卷保持不变');
+    }),'primary']);
+    decision('普通画卷副本',`当前　${files[i].damaged?'无法辨读':files[i].ended?'已终':summary(files[i].data)}\n副本　${summary(b.data)}\n`+
+      (empty>=0?'仅可恢复到空位':'暂无空位，可先导出副本'),actions);
   }
   function load(i){
     const file=document.createElement('input');file.type='file';file.accept='.json';
@@ -101,8 +133,8 @@ export function gallery(book,onPlay,sound,onPreview){
       const f=file.files[0];if(!f)return;
       try{
         if(f.size>5000000)throw Error();
-        book.import(i,await f.text());
-        toast('已导入「'+NAMES[i]+'」');
+        const text=await f.text();
+        await locked(i,()=>{book.import(i,text);toast('已导入「'+NAMES[i]+'」')});
       }catch{toast('未导入，请检查备份文件和空位')}
       show('manage');
     };
@@ -123,12 +155,12 @@ export function gallery(book,onPlay,sound,onPreview){
       retry.onclick=()=>show();guest.onclick=()=>{sound.unlock();onPlay(null,{data:null,raw:null});root.hidden=true};
       return;
     }
-    files.forEach(({data,damaged},i)=>{
+    files.forEach(({data,damaged,ended,legacy},i)=>{
       const row=document.createElement('div');
-      const filled=!!data||damaged;
-      row.className='slot'+(filled?' populated':'');
-      const label=damaged?'档案异常，请先备份':data?new Journey(data.run).level+' 级　·　'+elapsed(data.elapsed)+(data.run.choices?'　待选碎片':''):'';
-      const action=manage||damaged?'':'<span class="enter">'+(data?'继续':'新建')+'</span>';
+      const filled=!!data||damaged||!!ended,hard=ended||data?.scroll?.mode==='permadeath';
+      row.className='slot'+(filled?' populated':'')+(hard?' hard':'')+(manage?' managing':'');
+      const label=damaged?'档案异常，请先备份':ended?'绝命画卷 · 已终':data?(legacy?'旧卷':modeName(data.scroll.mode))+' · '+new Journey(data.run).level+' 级 · '+elapsed(data.elapsed)+(data.run.choices?' 待选':''):'';
+      const action=manage||damaged?'':'<span class="enter">'+(ended?'生平':legacy?'升级':data?'继续':'新建')+'</span>';
       row.innerHTML='<button class="entry" data-slot="'+i+'"><span class="chap">'+digits[i]+'</span><span class="titles"><b>'+NAMES[i]+'</b>'+(label?'<small>'+label+'</small>':'')+'</span>'+action+'</button>';
       const entry=row.querySelector('.entry');
       entry.disabled=manage||!!damaged;entry.onclick=()=>open(i);
@@ -138,7 +170,8 @@ export function gallery(book,onPlay,sound,onPreview){
         b.textContent=label;b.onclick=()=>fn(i);row.append(b);
       }
       if(manage){
-        if(filled){act('导出',backup);act('删除',remove,true)}else act('导入',load);
+        if(book.backup(i))act('副本',recover);
+        if(filled){if(!hard||ended)act(ended?'生平':'导出',backup);act('清空',remove,true)}else act('导入',load);
       }
       slots.append(row);
     });
@@ -148,7 +181,7 @@ export function gallery(book,onPlay,sound,onPreview){
     }
   }
   function key(k){
-    if(mode==='pick'&&/^Digit[123]$/.test(k))open(+k[5]-1);
+    if(mode==='pick'&&/^Digit[123]$/.test(k))open(+k[5]-1,true);
     if(k==='Escape'&&mode!=='pick')show(mode==='confirm'?'manage':'pick');
   }
   button.onclick=()=>show(mode==='manage'?'pick':'manage');

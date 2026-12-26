@@ -1,8 +1,10 @@
 import alea from 'alea';
 import {bearing} from '../passage.js';
 import {dist} from '../math.js';
-import {STORIES,REGIONS,SMALL,GUARDS,arrival,routes,firstMeeting,isGuard,isTreasure,title,symbol,rankName,canSee,regionName} from './routes.js';
-import {receipt} from './receipts.js';
+import {STORIES,REGIONS,SMALL,GUARDS,arrival,routes,firstMeeting,isGuard,isTreasure,title,symbol,rankName,canSee,regionName,interactionPoint} from './routes.js';
+import {receipt,validOutcome} from './receipts.js';
+import {fortune,draftTreasure,grantTreasure,pageAfter,blankPage,describeTreasure,seals} from './treasure.js';
+import {attitude,deed,isDeed,describeDeed,clueText,merchant} from './reputation.js';
 import {patrolPose} from '../locomotion.js';
 import {buriedTier} from '../field-density.js';
 
@@ -20,7 +22,7 @@ const put=(grid,s)=>{
 };
 function active(grid,p){
   const list=[],i=Math.floor(p.x/1024),j=Math.floor(p.y/1024);
-  for(let x=i-3;x<=i+3;x++)for(let y=j-3;y<=j+3;y++){
+  for(let x=i-4;x<=i+4;x++)for(let y=j-4;y<=j+4;y++){
     const a=grid.get(x+','+y);
     if(a)list.push(...a);
   }
@@ -56,17 +58,27 @@ export function samplePatrol(n,time){
   const {origin,frequency,offset,radius,vertical}=n.route;
   const angle=time*frequency+offset,position=origin+Math.cos(angle)*radius;
   const travelPose=patrolPose(angle,radius,vertical);
-  return {...n,[vertical?'y':'x']:position,moving:true,travelPose};
+  return {...n,[vertical?'y':'x']:position,a:vertical?n.a:travelPose.dx>0?0:Math.PI,moving:true,travelPose};
 }
 export class Wanderings{
   constructor(g,v=null,{demo=false}={}){
     this.seed=g.land.seed;this.clock=v?.clock||0;this.demo=demo;
     this.schedule=Object.fromEntries(Object.keys(clocks).map(k=>[k,v?[...v.schedule[k]]:[interval(this.seed,k,0),0]]));
     this.notes=new Map((v?.notes||[]).map(([id,kind,code])=>[id,{kind,code}]));
+    this.legacyCount=v?.legacyCount??this.notes.size;
+    this.chests=new Map(v?.chests);this.social=new Map(v?.social);
+    this.pages=new Map();this.standing=new Map();this.pendingWishes=new Map();
+    this.clues=new Map((v?.clues||[]).map(([zone,word,kind])=>[zone,{word,kind}]));
+    for(const id of this.notes.keys()){
+      const row=this.chests.get(id),d=this.social.get(id);
+      if(row)this.pages.set(row.zone,pageAfter(this.pages.get(row.zone),row.collect));
+      if(d)this.standing.set(d.zone,d.after);
+    }
     this.clears=new Map((v?.clears||[]).map(([id,zone,rank])=>[id,{zone,rank}]));
     this.progress=new Map(v?.progress);this.hidden=(v?.hidden||[]).map(restorePoint);
     this.events=(v?.events||[]).map(([id,kind,x,y,zone])=>({id,kind,x,y,zone,...(kind==='raid'?{variant:'b',tier:4}:{})}));
     this.grid=new Map();for(const s of this.hidden)put(this.grid,s);
+    this.hosts=new Map(this.hidden.map(s=>[s.id.slice(s.id.indexOf(':')+1),s]));
     this.letter=[...this.notes.values()].some(v=>v.code==='letter');
     this.rankByZone=new Map();for(const [id,{zone,rank}] of this.clears)if(!id.startsWith('large:'))this.promote(zone,rank);
     this.areaCache=new Map();this.locals=[];this.points=[];this.people=[];
@@ -74,9 +86,13 @@ export class Wanderings{
     this.revision=0;this.lastCell='';this.dirty=true;this.home=firstMeeting(g.land);
     this.collect(g);this.refresh(g);
   }
-  snapshot(){
-    return {version:1,clock:this.clock,schedule:Object.fromEntries(Object.entries(this.schedule).map(([k,v])=>[k,[...v]])),
+  snapshot(accounted=true){
+    if(!accounted&&(this.chests.size||this.social.size||this.clues.size))throw Error('新见闻需要第八版画卷');
+    return {version:accounted?2:1,clock:this.clock,schedule:Object.fromEntries(Object.entries(this.schedule).map(([k,v])=>[k,[...v]])),
       notes:[...this.notes].map(([key,r])=>[key,r.kind,r.code]),
+      ...(accounted?{legacyCount:this.legacyCount,
+        chests:Array.from(this.chests,([id,r])=>[id,{...r}]),social:Array.from(this.social,([id,d])=>[id,{...d}]),
+        clues:Array.from(this.clues,([zone,c])=>[zone,c.word,c.kind])}:{}),
       clears:[...this.clears].map(([key,c])=>[key,c.zone,c.rank]),
       progress:[...this.progress],hidden:this.hidden.map(snapshotPoint),
       events:this.events.map(s=>[s.id,s.kind,s.x,s.y,s.zone])};
@@ -100,7 +116,7 @@ export class Wanderings{
   }
   collect(g){
     const {p,land}=g,span=land.atlas.span,i=Math.round(p.x/span),j=Math.round(p.y/span);
-    const grid=keyOf(p.x,p.y)+'/'+i+','+j;
+    const grid=keyOf(p.x,p.y)+'/'+i+','+j+'/'+land.revision;
     if(grid===this.lastCell&&!this.dirty)return;
     this.lastCell=grid;this.dirty=false;
     const points=[];
@@ -111,10 +127,17 @@ export class Wanderings{
     else points.push(this.home);
     this.locals=points.filter(s=>valid(s,p));
     this.localRoutes=points;
-    this.points=[];
+    this.points=[];this.shifts=new Map();
     for(const s of this.locals){
       if(isGuard(s))s.rank=this.rank(s);
-      this.points.push(...this.parts(g,s));
+      for(const part of this.parts(g,s)){
+        const place=interactionPoint(land,part);
+        this.points.push(place);
+        if(place.shifted){
+          if(!this.shifts.has(s))this.shifts.set(s,new Map());
+          this.shifts.get(s).set(part.part,place);
+        }
+      }
     }
     this.nextRefresh=0;
   }
@@ -123,7 +146,8 @@ export class Wanderings{
     const site=(part,label,icon,dx=0,dy=0)=>landmark(s,[part,label,icon],dx,dy);
     if(done){
       if(s.kind==='forest'&&this.hasLetter())return [site('deliver','交付家书','item-3')];
-      return [site('remember',title(s),symbol(s))];
+      const r=this.chests.get(s.id);
+      return [site('remember',r?title({...s,tier:r.tier})+' · 已取':title(s),r?'chest-'+r.tier+'-open':symbol(s))];
     }
     const base=site('begin',title(s),symbol(s));
     switch(s.kind){
@@ -160,9 +184,7 @@ export class Wanderings{
       if(s.kind==='raid'&&((finished&&this.activity?.id!==s.id)||this.clears.has(s.id)))continue;
       const interaction=this.dialog?.id===s.id||this.activity?.id===s.id;
       const still=interaction||s.kind==='injured'||s.kind==='rare';
-      const pace=still?0:Math.cos(t*.72+s.x)*17;
       const route=(origin,vertical=false)=>still?null:{origin,frequency:.72,offset:s.x,radius:17,vertical,at:t};
-      const dir=pace>.5?Math.PI:0;
       if(s.kind==='road'){
         // The owner is searching the other side of the cart. A passer-by
         // alternates between studying the road and glancing back at the bag.
@@ -172,7 +194,7 @@ export class Wanderings{
         out.push(npc(s,'villager',s.x+off,s.y+10,angle,'passer',
           {origin:s.y+10,frequency:.55,offset:0,radius:21,vertical:true,at:t}));
       }else{
-        out.push(npc(s,detail[1],s.x-63,s.y-18,dir,'speaker',route(s.x-63)));
+        out.push(npc(s,detail[1],s.x-63,s.y-18,0,'speaker',route(s.x-63)));
       }
     }
     return out;
@@ -198,9 +220,9 @@ export class Wanderings{
         // Only the latest encounters remain in the landscape. The receipts
         // outlive them. Never reclaim a cleared but unopened guarded chest.
         if(this.events.length>36){
-          const old=this.events.findIndex(s=>this.done(s)||(!this.clears.has(s.id)&&s.id!==this.tracked?.id&&s.kind!=='rare'));
+          const old=this.events.findIndex(s=>s!==site&&(this.done(s)||(!this.clears.has(s.id)&&s.id!==this.tracked?.id&&s.kind!=='rare')));
           if(old>=0)this.events.splice(old,1);
-          else this.events.shift();
+          else{this.events.pop();row[0]=this.clock+10;continue}
         }
         row[0]=this.clock+interval(this.seed,k,++row[1]);
         this.message=title(site)+' · '+bearing(g.p,site)+'方有动静，按 L 查看';
@@ -213,11 +235,13 @@ export class Wanderings{
     if(this.lamps)this.lampTick(g);
     if(this.dirty||g.time>=this.nextRefresh)this.refresh(g);
   }
+  unclaimedHost(id){const s=this.hosts.get(id);return !!s&&!this.done(s)}
   broken(g,e){
     const s=secret(g.land,e);
-    if(!s||this.demo||this.hidden.some(v=>v.id===s.id))return false;
+    if(!s||this.demo||this.hosts.has(e.id))return false;
+    this.hosts.set(e.id,s);this.unwritten=s.id;
     s.revealedAt=g.time;this.hidden.push(s);put(this.grid,s);this.change();this.refresh(g);
-    this.message=title(s)+' · 裂痕里透出一线微光';
+    if(dist(g.p,s)<360)this.message='裂痕里透出一线微光';
     return true;
   }
   inCombat(s,bit){return this.lamps?.site.id===s.id&&this.lamps.targets.has(bit)}
@@ -240,49 +264,95 @@ export class Wanderings{
   // A failed quota write or a conflict with another tab must not mint
   // another reward. Roll back both the receipt and its effects together.
   transact(g,save,fn){
-    const book=g.travel.book,hp=g.p.hp,herbs=book.herbs,found=book.foundHerbs||0;
-    const state={notes:this.notes,progress:this.progress,clears:this.clears,letter:this.letter,rankByZone:this.rankByZone};
-    for(const k of ['notes','progress','clears','rankByZone'])this[k]=new Map(this[k]);
+    const book=g.travel.book,hp=g.p.hp,draft=structuredClone(book),state={letter:this.letter};
+    for(const k of ['notes','progress','clears','rankByZone','chests','pages','social','standing','clues']){
+      state[k]=this[k];this[k]=new Map(this[k]);
+    }
+    g.travel.book=draft;
     let ok=false;
-    try{fn();ok=save()!==false}
+    try{fn();ok=save()===true}catch{ok=false}
     finally{
-      if(!ok){Object.assign(this,state);book.herbs=herbs;book.foundHerbs=found;g.p.hp=hp}
+      g.travel.book=book;
+      if(ok)Object.assign(book,draft);
+      else{Object.assign(this,state);g.p.hp=hp}
     }
     if(ok){this.change();this.refresh(g)}
     return ok;
   }
   advance(g,s,n,save){
-    return this.transact(g,save,()=>{if(n)this.progress.set(s.id,n);else this.progress.delete(s.id)});
+    return this.transact(g,()=>save('story/'+s.id+'/'+n),()=>{if(n)this.progress.set(s.id,n);else this.progress.delete(s.id)});
   }
   clear(g,s,save){
-    if(!isGuard(s)||this.done(s)||this.clears.has(s.id))return false;
+    if(!isGuard(s)||this.done(s)||this.clears.has(s.id)||!this.origin(g,s))return false;
     const rank=this.rank(s);
-    return this.transact(g,save,()=>{this.clears.set(s.id,{rank,zone:s.zone});if(s.kind!=='raid')this.promote(s.zone,rank)});
+    return this.transact(g,()=>save('guard/'+s.id),()=>{this.clears.set(s.id,{rank,zone:s.zone});if(s.kind!=='raid')this.promote(s.zone,rank)});
   }
-  loot(s){
-    const rare=!!s.bonus||s.tier<5&&alea(this.seed,s.id,'fortune')()<.09;
-    return (rare?'bonus':'loot')+Math.min(5,s.tier+Number(rare));
+  loot(s){return fortune(this.seed,s).code}
+  origin(g,s){
+    if(this.demo)return this.visit?.id===s.id||s.id===this.home.id;
+    let site;
+    if(s.kind==='cache'||s.kind==='cave')site=this.hosts.get(s.id.split(':')[1]);
+    else if(s.kind==='raid')site=this.events.find(v=>v.id===s.id);
+    else{
+      const [i,j]=s.id.split(':')[1]?.split(',').map(Number)??[];
+      if(!Number.isSafeInteger(i)||!Number.isSafeInteger(j))return false;
+      site=this.getArea(g.land,i,j).find(t=>t.id===s.id);
+    }
+    return !!site&&['id','kind','zone','tier','x','y'].every(k=>site[k]===s[k])&&!s.bonus;
+  }
+  hear(g,s,clue,save){
+    if(!merchant(s)||!(this.standing.get(s.zone)>0)||g.p.down)return false;
+    const old=this.clues.get(s.zone);
+    if(old?.kind===clue.kind&&old.word===clue.word)return true;
+    return this.transact(g,()=>save('clue/'+s.id+'/'+clue.word+'/'+clue.kind),()=>this.clues.set(s.zone,clue));
   }
   settle(g,s,code,save){
     const result=receipt(code),key=code==='reply'?'letter:reply':s.id;
-    if(!result||this.notes.has(key)||g.p.down||result.cost>g.travel.book.herbs)return false;
+    if(!result||this.notes.has(key)||g.p.down||g.ended||result.cost>g.travel.book.herbs)return false;
+    if(!isTreasure(s)&&!validOutcome(s.kind,code))return false;
     if(code==='reply'&&(!this.hasLetter()||!this.done(s)||s.kind!=='forest'))return false;
     if(code==='letter'&&this.letter)return false;
-    if(isGuard(s)&&code!=='passage'&&!this.clears.has(s.id))return false;
+    if(code==='passage'&&(s.kind!=='raid'||this.clears.has(s.id)))return false;
+    if(isGuard(s)&&code!=='passage'&&this.clears.get(s.id)?.zone!==s.zone)return false;
+    if(isTreasure(s)&&!this.origin(g,s))return false;
     if(isTreasure(s)&&code!=='passage'&&code!==this.loot(s))return false;
-    const ok=this.transact(g,save,()=>{
+    let row;
+    if(isTreasure(s)&&code!=='passage'){
+      const book=g.travel.book;
+      if(!this.pendingWishes.has(key))this.pendingWishes.set(key,book.wish);
+      row=draftTreasure(this.seed,s,book,this.pages.get(s.zone),this.pendingWishes.get(key));
+    }
+    const ok=this.transact(g,()=>save('event/'+key+'/'+code),()=>{
       const b=g.travel.book;
-      b.herbs+=result.herbs-result.cost;b.foundHerbs=(b.foundHerbs||0)+result.herbs;
+      if(row){
+        grantTreasure(b,row);
+        this.chests.set(key,row);this.pages.set(s.zone,pageAfter(this.pages.get(s.zone),row.collect));
+      }else{
+        b.herbs+=result.herbs-result.cost;b.foundHerbs=(b.foundHerbs||0)+result.herbs;
+        if(result.cost)b.spentHerbs=(b.spentHerbs||0)+result.cost;
+      }
+      if(isDeed(code)){
+        const d=deed(s,code,this.standing.get(s.zone));
+        this.social.set(key,d);this.standing.set(s.zone,d.after);
+      }
       g.p.hp=Math.min(g.p.maxHP,g.p.hp+result.heal);
       this.notes.set(key,{kind:s.kind,code});
       this.progress.delete(s.id);
       if(code==='letter')this.letter=true;
     });
     if(!ok)return false;
+    this.pendingWishes.delete(key);
     if(this.tracked?.id===s.id)this.tracked=null;
     this.activity={id:s.id,at:g.time,code,watchAt:this.clock+this.watchTime};
-    if(isTreasure(s)&&code!=='passage')this.bloom={id:s.id,at:g.time,bonus:code.startsWith('bonus')};
+    if(row&&!g.fx.reduced)this.bloom={id:s.id,at:g.time,bonus:row.reason!=='none'};
     return true;
+  }
+  describe(id,code){
+    const r=this.chests.get(id);
+    if(r)return describeTreasure(r);
+    const result=receipt(code),d=this.social.get(id);
+    if(d)result.detail+=' '+describeDeed(d,code);
+    return result;
   }
   guide(s){
     const parts=this.points.filter(p=>p.site.id===s.id);
@@ -296,20 +366,30 @@ export class Wanderings{
   }
   ledger(g){
     const sorted=[...this.localRoutes].sort((a,b)=>dist(g.p,a)-dist(g.p,b));
-    const near=sorted.filter(s=>dist(g.p,s)<=g.land.atlas.span*.92||s===this.tracked);
+    const near=sorted.filter(s=>(dist(g.p,s)<=g.land.atlas.span*.92||s===this.tracked)&&
+      (this.demo||!['cave','cache'].includes(s.kind)||g.passage?.seen(s.x,s.y)));
     if(this.tracked&&!near.some(s=>s.id===this.tracked.id))near.unshift(this.tracked);
     const rows=near.slice(0,16).map(s=>{
       const guide=this.guide(s),r=dist(g.p,guide),selected=this.tracked?.id===s.id;
       const done=this.done(s)&&!(s.kind==='forest'&&this.hasLetter());
       const state=done?'已记下':this.clears.has(s.id)?'待开箱':isGuard(s)?rankName(this.rank(s))+'驻守':
         guide.name&&guide.name!==title(s)?guide.name:regionName(s.zone);
-      return {id:s.id,name:title(s),icon:symbol({...s,rank:this.rank(s)}),done,selected,
-        detail:(r<107?'近在身旁':bearing(g.p,guide)+' · '+Math.ceil(r/10)+' 步')+' · '+state};
+      const seen=this.demo||g.passage?.seen(guide.x,guide.y);
+      const row=this.chests.get(s.id);
+      return {id:s.id,name:row?title({...s,tier:row.tier}):title(s),icon:row?'chest-'+row.tier+'-open':symbol({...s,rank:this.rank(s)}),done,selected,
+        detail:(r<107?'近在身旁':bearing(g.p,guide)+(seen?' · '+Math.ceil(r/10)+' 步':'方'))+' · '+state};
     });
     const history=[...this.notes].slice(-80).reverse().map(([id,v])=>{
-      const {name,detail,icon}=receipt(v.code);
-      return {id,name:(STORIES[v.kind]?.[0]||'山野拾遗')+' · '+name,detail,icon};
+      const {name,detail,icon,origin}=this.describe(id,v.code);
+      return {id,name:(origin||STORIES[v.kind]?.[0]||'山野拾遗')+' · '+name,detail,icon};
     });
-    return {near:rows,history,demo:null};
+    const pages=REGIONS.map(zone=>{
+      const page=this.pages.get(zone)??blankPage(),clue=this.clues.get(zone);
+      const progress=page.rubbings===3?'小景已拼成':'残拓 '+page.rubbings+' / 3';
+      return {id:zone,...page,name:regionName(zone)+' · '+seals[zone],
+        detail:progress+'　'+(page.stamp?'金印已落':'金印未得')+'　乡评 · '+attitude(this.standing.get(zone)||0)+
+          (clue?'　问路时听说'+clueText(clue):'')};
+    });
+    return {near:rows,history,pages,demo:null};
   }
 }

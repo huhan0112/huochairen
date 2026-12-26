@@ -79,7 +79,11 @@ test('dry timer only advances during engagement, persists, and only a field elit
   assert.equal(h.run.xp,0);assert.equal(k.book.fieldTime,0);
   k.combat(COOLDOWN);h.grant(e);assert.equal(k.book.fieldDrops,1);
   assert.equal(k.kill(h,{mat:'leaf',dead:true,kind:0},zeros),undefined);
-  assert.equal(k.kill(h,{mat:'shade',dead:true,kind:0,withdraw:.1},zeros),undefined);
+  const fleeing={mat:'shade',dead:true,kind:0,withdraw:.1};
+  assert.ok(k.kill(h,fleeing,zeros));assert.equal(k.kill(h,fleeing,zeros),undefined);
+  k.combat(DROUGHT);
+  assert.ok(k.kill(h,{mat:'shade',dead:true,kind:2,withdraw:.4},()=>.99).pity);
+  assert.equal(k.kill(h,{mat:'shade',dead:false,kind:0,withdraw:1.22},zeros),undefined);
   const trial=new SealTrial();trial.grant(e);assert.equal(trial.travel,undefined);
 });
 test('all six body slots, all qualities, cooldown and combat clock survive repeated reloads',()=>{

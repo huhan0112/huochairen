@@ -1,4 +1,4 @@
-import {openAttack,reserve,prepareMask,cancelMove,finishMove,flight,returningSweep} from './duel.js';
+import {openAttack,reserve,prepareMask,cancelMove,finishMove,flight,returningSweep,pathOpen,laneLimit} from './duel.js';
 import {foeVisible} from './encounter.js';
 import {inField,resisting} from './field-balance.js';
 // Attack geometry belongs to simulation and dodge checks. The renderer
@@ -64,24 +64,18 @@ function start(g,e,m){
 }
 // One shared schedule per pack prevents a cluster of identical enemies from
 // stacking on a frame. Higher levels shorten the gaps, not the invulnerability.
-export function tryThreat(g,e,d){
-  if(e.boss)return g.waves.direct(g,e,d);
+function proposal(g,e,d){
   if(inField(g)&&(e.stepUntil>g.time||e.retryThreat>g.time||
-    e.kind===3&&e.retreatUntil>g.time))return false;
+    e.yieldUntil>g.time||e.feintUntil>g.time||e.kind===3&&e.retreatUntil>g.time))return null;
   if(!e.kind||e.kind>=3||e.kind===1&&(g.ring||g.run.level<23||e.returnUntil>g.time)){
     const m=openAttack(g,e,d);
-    if(!reserve(g,e,m,contains)){
-      if(m&&inField(g))e.retryThreat=g.time+.075;
-      return false;
-    }
-    prepareMask(g,e,m);return true;
+    return m?{e,m,ordinary:true}:null;
   }
   const l=g.run.level,fox=e.kind===1;
   if((fox?l<23:l<16)||!e.kind||g.p.down||d<1||d>(fox?239:365))return false;
   const w=g.waves,t=g.time,c=g.cam;
   if(t<w.nextTell||t<(fox?w.nextFox:w.nextHeavy)||t<(e.restUntil||0))return false;
   if(abs(e.x-c.x)>c.halfW-e.r-9||e.y-c.y < -c.halfH+e.r*2.45+10||e.y-c.y>c.halfH-e.r)return false;
-  const surge=w.phase===3;
   const q=ease(l,16,100);
   const brace=inField(g)&&!fox&&d<132&&resisting(e,t);
   const kind=fox?'pounce':brace?'quake':e.turnBack&&d<=228+27*q?'sweep':l>=27&&(w.moveIndex%3===1||w.moveIndex%8===6)&&d<338+24*q?'charge':
@@ -89,12 +83,21 @@ export function tryThreat(g,e,d){
   if(kind==='quake'&&d>195+29*q||kind==='sweep'&&d>228+27*q||fox&&d>198+38*q)return false;
   const m=plan(g,e,kind);
   if(e.turnBack&&m?.kind==='sweep')returningSweep(m);
+  return m?{e,m,ordinary:false}:null;
+}
+function commit(g,{e,m,ordinary}){
+  const t=g.time,w=g.waves,l=g.run.level,fox=e.kind===1,q=ease(l,16,100);
   if(!reserve(g,e,m,contains)){
-    if(m&&inField(g))e.retryThreat=t+.075;
+    if(inField(g)){
+      e.retryThreat=t+.075;
+      if(m.follow)e.returnUntil=0;
+    }
     return false;
   }
+  e.waitingSince=null;
+  if(ordinary){prepareMask(g,e,m);return true}
   start(g,e,m);
-  const gap=surge?.83:w.phase===4?1.39:1;
+  const gap=w.phase===3?.83:w.phase===4?1.39:1;
   w.nextTell=t+(1.03-.47*q)*gap;
   if(fox)w.nextFox=t+(4.95-3.04*q)*gap;
   else{
@@ -103,18 +106,94 @@ export function tryThreat(g,e,d){
   }
   return true;
 }
+export function tryThreat(g,e,d){
+  if(e.boss)return g.waves.direct(g,e,d);
+  const row=proposal(g,e,d);
+  return !!row&&commit(g,row);
+}
+
+// Field actors finish all movement before competing for a new tell. A
+// failed reservation never blocks a different candidate in this same tick.
+export function chooseThreat(g){
+  const t=g.time,p=g.p,queue=[];
+  if(p.down)return null;
+  for(const e of g.foes){
+    if(e.dead||e.withdraw||e.lastChance||e.dummy||e.state!=='chase'||e.open>0||e.brokenUntil>t||!foeVisible(g,e)){
+      e.waitingSince=null;continue;
+    }
+    const d=hypot(p.x-e.x,p.y-e.y);
+    if(d>(e.kind===3?485:e.kind===2?365:e.kind===4?192:e.kind===1?250:116)){
+      e.waitingSince=null;continue;
+    }
+    if(e.kind===1&&e.returnUntil>t&&!pathOpen(g,e,p)){e.returnUntil=0;e.waitingSince=null;continue}
+    if(t<g.waves.nextTell||e.stun>0||e.move||e.pendingStand)continue;
+    const row=proposal(g,e,d);
+    if(!row)continue;
+    if(!row.m.line&&!pathOpen(g,e,p)){e.waitingSince=null;continue}
+    if(e.kind===0&&g.run.level>=10&&!e.feinted&&!row.m.counter&&e.id%3===1&&d>79){
+      e.feinted=true;e.feintUntil=t+.19;continue;
+    }
+    const priority=row.m.counter||row.m.follow||resisting(e,t)?0:e.elite?1:e.paired?2:3;
+    row.since=e.waitingSince??=t;
+    row.priority=max(0,priority-Math.floor((t-row.since)/.8));
+    queue.push(row);
+  }
+  queue.sort((a,b)=>a.priority-b.priority||a.since-b.since||a.e.id-b.e.id);
+  for(const row of queue)if(commit(g,row))return row.e;
+  return null;
+}
+export function planRetreat(g,e,d,direct){
+  if(d>=203||g.time<(e.nextRetreat||0)||e.retreatUntil>g.time)return;
+  e.nextRetreat=g.time+2.8;
+  for(const turn of [PI+.4*e.side,PI-.4*e.side,1.46*e.side,-1.46*e.side]){
+    const a=direct+turn,side=abs(turn)<2,length=side?49:96;
+    const test={x:e.x,y:e.y,length,cos:cos(a),sin:sin(a)};
+    if(laneLimit(g,test,e.r)<length-1)continue;
+    if(g.foes.some(f=>f!==e&&!f.dead&&hypot(f.x-e.x-test.cos*length,f.y-e.y-test.sin*length)<f.r+e.r))continue;
+    e.retreatA=a;e.retreatUntil=g.time+(side?.21:.43);
+    return;
+  }
+  e.retreatUntil=0;
+}
+export function formTeams(g){
+  const ready=e=>!e.withdraw&&!e.lastChance&&!e.dead&&e.state!=='born'&&!(e.brokenUntil>g.time);
+  const team=g.foes.filter(ready).sort((a,b)=>a.id-b.id);
+  for(const e of g.foes){e.paired=false;e.coverTarget=null;e.coverPoint=null}
+  const archers=team.filter(e=>e.kind===3),foxes=team.filter(e=>e.kind===1);
+  for(const group of [archers,foxes])for(let i=0;i<group.length;i++){
+    const e=group[i];
+    if(group.length>1&&e.state==='chase'&&!(e.returnUntil>g.time))e.side=i%2?1:-1;
+  }
+  const knife=team.find(e=>e.kind===0&&hypot(e.x-g.p.x,e.y-g.p.y)<164);
+  if(knife)for(const fox of foxes){
+    const dx=fox.x-g.p.x,dy=fox.y-g.p.y;
+    if(hypot(dx,dy)<255&&abs((knife.x-g.p.x)*dy-(knife.y-g.p.y)*dx)>5200)fox.paired=knife.paired=true;
+  }
+  for(const shield of team){
+    if(shield.kind!==4||shield.state!=='chase'||shield.open>0)continue;
+    const distance=e=>hypot(e.x-g.p.x,e.y-g.p.y);
+    const ally=archers.filter(e=>distance(e)<410&&hypot(e.x-shield.x,e.y-shield.y)<236)
+      .sort((a,b)=>distance(a)-distance(b)||a.id-b.id)[0];
+    if(!ally)continue;
+    const range=distance(ally)||1,reach=Math.min(74,range*.46);
+    const x=ally.x+(g.p.x-ally.x)*reach/range,y=ally.y+(g.p.y-ally.y)*reach/range;
+    shield.coverTarget=ally.id;shield.coverPoint={x,y};
+    if(hypot(shield.x-x,shield.y-y)<28)shield.paired=ally.paired=true;
+  }
+}
 function smash(g,e){
   const m=e.move;
   for(const o of g.land.near(e.x,e.y,e.r+4)){
     if(!o.solid||o.dead||o.germ!=null||!breakable(o)||hypot(e.x-o.x,e.y-o.y)>e.r+o.r)continue;
     o.hp=0;o.dead=true;o.stun=0;o.hitA=m.a;o.tilt=1.2;o.flash=.085;
-    o.fall=o.deathTime=o.mat==='tree'?.435:.309;
+    o.fall=o.deathTime=o.mat==='tree'?.435:.60;
     g.land.mark(o);g.editRev++;g.changed.add(o);
+    if(o.kind==='rock'||o.kind==='rocks')g.jianghu?.broken(g,o);
     // No player XP, damage text, healing or kill credit for a terrain impact.
     const wood=o.mat==='tree';
-    for(let i=0;i<(g.fx.reduced?4:13);i++){
+    for(let i=0;i<(g.fx.reduced?3:wood?10:7);i++){
       const a=m.a+rand(-1.4,1.4),v=rand(85,280);
-      g.fx.particle(wood?'leaf':'ink',o.x,o.y,15,v*cos(a),v*sin(a),rand(52,250),540,
+      g.fx.particle(wood?'leaf':'grit',o.x,o.y,15,v*cos(a),v*sin(a),rand(52,250),540,
         wood?(i%2?'#894a25':'#c69845'):i%2?'#234346':'#61757a',rand(2,6),rand(.23,.54));
     }
     g.fx.flash(o.x,o.y,14,34,m.a,'#ffd190',.114);

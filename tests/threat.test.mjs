@@ -64,9 +64,10 @@ test('onset respects the early curve, camera margin, slot limit and shared start
   assert.ok(tryThreat(g,e,179));
   const f=spawn(g,-178,0,1,true);
   assert.ok(!tryThreat(g,f,178));
-  g.time+=.65;e.timer-=.65;assert.ok(tryThreat(g,f,178));
+  g.time+=.65;e.timer-=.65;assert.ok(!tryThreat(g,f,178));
   const c=spawn(g,0,177,2,true);g.time+=1.2;
-  assert.ok(!tryThreat(g,c,177));assert.equal(g.foes.filter(committed).length,2);
+  assert.ok(!tryThreat(g,c,177));assert.equal(g.foes.filter(committed).length,1);
+  e.move=null;e.state='recover';assert.ok(tryThreat(g,f,178));
 });
 test('the four footprints agree at the tip, rim, side and back',()=>{
   for(const k of ['quake','sweep','charge','pounce']){

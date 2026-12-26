@@ -59,24 +59,25 @@ export function workshopSnapshot({wish,salvaged,redeemed}){
 
 // Call once after the stacks have been read, before checking reward totals.
 // "earned" always counts actual drops, including the gift, never purchases.
-export function restoreWorkshop(b,data){
-  if(data===undefined)return;
+export function restoreWorkshop(b,data,chestCrystals=0){
   const check=ok=>{if(!ok)throw Error('墨晶与行装记录不符')};
+  check(Number.isSafeInteger(chestCrystals)&&chestCrystals>=0);
+  b.crystals=chestCrystals;
+  if(data===undefined)return;
   check(data?.version===1&&isWish(data.wish)&&data.crystals===undefined);
   const {wish,salvaged,redeemed}=data;
   check(Array.isArray(salvaged)&&salvaged.length===4);
   check(Array.isArray(redeemed)&&redeemed.length<=CATALOGUE.length);
   const purchases=new Set(redeemed);
   check(purchases.size===redeemed.length);
-  let crystals=0;
+  let crystals=chestCrystals;
   const earned=b.earned.slice();
   // A rank can fund a trade only after at least one original of that rank
   // was acquired. An exchange cannot pay for itself with later duplicates.
   const available=new Set(CATALOGUE.filter(x=>owned(b,x)&&!purchases.has(x.id)).map(x=>x.q));
   for(let q=0;q<4;q++){
     const n=salvaged[q];
-    // Three run counters, one wild counter (each capped at 1e9) and a gift.
-    check(Number.isSafeInteger(n)&&n>=0&&n<=4e9+1&&(!n||earned[q]>0));
+    check(Number.isSafeInteger(n)&&n>=0&&n<=4e9+50001&&(!n||earned[q]>0));
     earned[q]+=n;
     if(available.has(q))crystals+=n*SALVAGE[q];
   }

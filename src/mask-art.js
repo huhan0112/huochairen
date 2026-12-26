@@ -31,15 +31,19 @@ export function maskSpirit(c,e,g,art){
   const life=dead?clamp(e.fall/e.deathTime):1,spawn=e.state==='born'?ease(e.timer,.32,.035):1;
   const energy=sin(e.anim*1.23+e.phase);
   const yAnchor=-e.r*(k===4?1.82:arrow?1.97:1.28)-4;
-  const lift=sin(PI*u)*9*(k===1?-1:1)+energy*2.3;
-  const ready=wind?u:braced?.36:0,drive=rush?1:0,lean=(.14*drive-.135*ready)*acc;
+  const probe=e.feintUntil>t?sin(PI*clamp((e.feintUntil-t)/.19)):0;
+  const set=!wind&&!rush&&!dead&&e.pressureHits===2?ease(t-e.setFeetAt,.43,.04):0;
+  const retreat=arrow&&e.retreatUntil>t&&!wind;
+  const lift=sin(PI*u)*9*(k===1?-1:1)+energy*(braced?.62:2.3)-set*4-probe*3;
+  const ready=wind?u:braced?.36:0,drive=rush?1:0;
+  const lean=(.14*drive-.135*ready+.09*set+.14*probe+(retreat?-.17:0)+(e.coverPoint&&guard?.08:0))*acc;
   c.save();c.translate(e.x,e.y*DEPTH);
   c.globalAlpha=spawn*life*(e.withdraw?ease(e.withdraw,1.22,.21):1);
   glow(c,0,-1,e.r*1.75,'#1c2626',.64,.33);
   oval(c,1,-2,e.r*.91,e.r*.27,'#1825254c');
   if(!dead&&e.hp<e.maxHp&&!e.withdraw)bar(c,e,yAnchor-(cy-y)*s-8,guard);
   const load=braced?1:answer?1-ease(u,.48,1):0;
-  c.translate(cos(e.a)*(-4*ready+drive*5-4*load)+cos(e.hitA)*hit*e.r*.51,
+  c.translate(cos(e.a)*(-4*ready+drive*5-4*load+probe*6)+cos(e.hitA)*hit*e.r*.51,
               yAnchor-lift*acc+(1-life)*21-9*(1-spawn)+load*4);
   if(wind)glow(c,0,-4,e.r*2.3,'#ad2921',.15+.53*u);
   c.save();c.scale(facing,1);

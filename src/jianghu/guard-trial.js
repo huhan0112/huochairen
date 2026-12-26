@@ -159,7 +159,8 @@ export class GuardTrial extends SealTrial{
     super(0,{gear:kit.gear,series:kit.series,sword:kit.sword,sound,reduced:field.fx.reduced,
       // Level-up cards belong to the field. A pending choice would otherwise
       // pause every combat tick in this detached encounter.
-      travel:{passage:field.passage,run:{...field.run.snapshot(),choices:null},look:field.p.look,sword:kit.sword,kit}});
+      travel:{field,passage:field.passage,run:{...field.run.snapshot(),choices:null},look:field.p.look,sword:kit.sword,kit}});
+    this.doseLimit=site.kind!=='raid';
     this.origin=field;this.site={...site};
     const art=sites[site.zone],i=site.rank-1;
     this.rule=site.kind==='raid'?{level:1,boss:15,name:STORIES.raid[0]}:

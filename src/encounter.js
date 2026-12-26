@@ -42,12 +42,12 @@ export function defend(g,e,angle,cut){
     }
     return false;
   }
-  const heavy=g.p.weapon.art==='weight'&&(cut.strong||cut.brace||cut.drop);
+  const heavy=g.p.weapon.art==='weight'&&cut.charged!==1&&(cut.strong||cut.brace||cut.drop);
   const edge=Math.cos(angle+Math.PI-e.a)<.87;
   e.blockAt=g.time;
   e.guardNote='盾挡';e.guardAt=g.time;
   if(heavy&&(edge||cut.breach||cut.brace||e.guardHits>=1)){
-    e.open=1.14+(edge&&cut.brace&&g.p.action?.sample===2?.20:0);e.guardHits=0;e.move=null;e.state='recover';e.timer=.88;
+    e.open=cut.charged===2?1.15:1.14+(edge&&cut.brace&&g.p.action?.sample===2?.20:0);e.guardHits=0;e.move=null;e.state='recover';e.timer=.88;
     e.guardNote='破盾';
     g.fx.flash(e.x,e.y,34,76,angle,'#ffbf54',.2);
   }else if(heavy)e.guardHits=(e.guardHits||0)+1;

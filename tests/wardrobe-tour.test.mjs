@@ -14,7 +14,7 @@ test('12 trial outfits agree with their art, ownership, matching school, weapon 
     assert.deepEqual(g.p.parts,Array(6).fill(row+1));
     assert.equal(g.p.school,s);assert.equal(g.run.level,60);
     assert.equal(g.p.hp,g.p.maxHP);assert.equal(g.p.weapon.id,'plain');
-    assert.equal(g.travel.book.fieldDrops,72);assert.equal(g.travel.book.herbs,6);
+    assert.equal(g.travel.book.fieldDrops,72);assert.equal(g.travel.book.herbs,2);
     const all=inventory(g.travel);
     assert.equal(all.length,76);assert.equal(all.filter(v=>v.worn).length,6);
     assert.deepEqual(snapshot(g).kit,data.kit);

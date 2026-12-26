@@ -23,7 +23,7 @@ ui.innerHTML='<header><h1>练剑场<small>隔离试招　·　不读写画卷</s
   '<output id="veil">展卷中…</output>'+
   '<footer><strong id="count"></strong><section id="response"></section>'+
   '<section id="help">WASD 移动　左键 / J 挥剑　右键 弹反　Shift 闪避　1–3 换刃　Q / E 招式　Z 慢放　P 暂停　. 逐帧　R 重置</section>'+
-  '<div class="actions"><button id="slow">慢放</button><button id="still">暂停</button></div>'+
+  '<div class="actions"><button id="sip" title="试服枫露草，只用练习库存">试服</button><button id="slow">慢放</button><button id="still">暂停</button></div>'+
   '<aside><button id="guard" aria-label="弹剑格挡">弹</button><button id="roll">滚</button><button id="dash">冲</button></aside></footer><div id="pad" hidden></div>';
 document.body.append(ui);
 const coarse=matchMedia('(pointer:coarse)').matches;
@@ -93,7 +93,8 @@ function controls(){
     const ay=(((aim[1]-innerHeight/2)/view.scale+f.dy)/f.zoom+AIM_LIFT)/DEPTH+g.cam.y-g.p.y;
     dir=Math.atan2(ay,ax);
   }
-  const result={mx:x/n,my:y/n,fire:left||keys.has('KeyJ'),skill,click,aim:dir,evade,sword,guard};
+  const result={mx:x/n,my:y/n,fire:left||keys.has('KeyJ'),skill,click,aim:dir,evade,sword,guard,
+    charge:keys.has('Space'),drink:keys.delete('dose')};
   guard=click=false;skill=evade=sword=null;return result;
 }
 function tick(ts){
@@ -113,6 +114,7 @@ $('sword').onchange=()=>sword=+$('sword').value;
 $('slow').onclick=()=>{slow=!slow;draw()};
 $('still').onclick=toggle;$('reset').onclick=play;
 const ready=()=>!pause&&g?.status==='fighting'&&!document.hidden;
+$('sip').onclick=()=>{if(ready())keys.add('dose')};
 function defend(k){
   if(!ready())return;
   if(k==='guard')guard=true;

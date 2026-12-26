@@ -16,11 +16,16 @@ function stoneArt(e,g){
   const id=zone+'_'+rockTypes[e.kind]+'_'+(e.flip===1?'a':'b'),f=definition(id);
   if(!f)return;
   const scale=76*e.scale*f.heightRatio/f.visibleHeight;
-  e.jade={id,zone,scale,width:f.rect[2]*scale,height:f.rect[3]*scale};
+  let grain=0;
+  for(const ch of e.id)grain=(Math.imul(grain,31)+ch.charCodeAt(0))>>>0;
+  e.jade={id,zone,scale,width:f.rect[2]*scale,height:f.rect[3]*scale,grain:grain%3};
   return e.jade;
 }
-function faultLines(c,w,h,stage){
-  if(stage==='light'){c.fillStyle='#fffbe7';c.fillRect(0,0,w,h);return}
+function faultLines(c,w,h,mark){
+  if(mark==='light'){c.fillStyle='#fffbe7';c.fillRect(0,0,w,h);return}
+  const [stage,grain]=mark.split('-').map(Number);
+  if(grain===1){c.translate(w,0);c.scale(-1,1)}
+  if(grain===2){c.translate(w*.47,h*.5);c.rotate(-.47);c.translate(-w*.52,-h*.52)}
   const paths=[
     [[.43,.28],[.49,.41],[.455,.49],[.53,.56],[.51,.67]],
     [[.46,.49],[.36,.54],[.32,.52],[.22,.63]],
@@ -48,8 +53,7 @@ export function stone(c,g,e,shadow=false){
     if(!e.dead)glow(c,x+3,y+1,max(e.r*1.67,width*.5),'#1f3931',.36*growth,.41);
     return true;
   }
-  const overlap=ease(abs(e.x-g.p.x),width*.59,width*.16)*ease((e.y-g.p.y)*DEPTH,-16,27)*ease((e.y-g.p.y)*DEPTH,height+34,height*.61);
-  c.save();c.translate(x,y);c.globalAlpha=(.19+.81*growth)*(1-.65*overlap);
+  c.save();c.translate(x,y);c.globalAlpha=.19+.81*growth;
   if(growth<1){c.beginPath();c.rect(-width,-height*growth,width*2,height*1.6);c.clip()}
   if(!e.dead||left>.54){
     c.save();
@@ -64,14 +68,14 @@ export function stone(c,g,e,shadow=false){
     drawSprite(c,id,0,0,{scale});
     if(e.hp<e.maxHp){
       const loss=1-e.hp/e.maxHp,stage=loss<.36?1:loss<.68?2:3;
-      drawSurface(c,id,scale,stage,.62+loss*.38,faultLines);
+      drawSurface(c,id,scale,stage+'-'+frame.grain,.62+loss*.38,faultLines);
     }
-    if(hit>0)drawSurface(c,id,scale,'light',hit*(g.fx.reduced?.12:.53),faultLines);
+    if(hit>0&&!g.fx.reduced)drawSurface(c,id,scale,'light',hit*.44,faultLines);
     c.restore();
   }
   if(e.dead){
     const burst=ease(left,1,.68)*ease(left,.24,.47);
-    drawSprite(c,'rock_'+zone+'_burst',0,0,{width:width*1.24,alpha:burst});
+    if(!g.fx.reduced)drawSprite(c,'rock_'+zone+'_burst',0,0,{width:width*1.24,alpha:burst});
     drawSprite(c,'rock_'+zone+'_debris',0,0,{width,alpha:ease(left,.51,.28)*min(1,left*9)});
   }
   c.restore();return true;
@@ -121,7 +125,9 @@ export function person(c,g,n){
   const j=g.jianghu,id=pose(n,j,g),f=definition(id);
   if(!f)return;
   const x=n.x,y=n.y*DEPTH,scale=74/f.referenceHeight;
-  const facingPlayer=j.focus?.id===n.s.id&&n.role!=='passer';
+  // The merchant searches the far side of the cart. Facing the player
+  // here would contradict the actual witness check during confirmation.
+  const facingPlayer=j.focus?.id===n.s.id&&n.role==='speaker';
   const flip=facingPlayer?g.p.x>x:n.moving&&n.travelPose?.dx?n.travelPose.dx>0:cos(n.a)>0;
   if(!drawWalker(c,id,x,y,74,flip,n.travelPose)){
     if(id.endsWith('-idle'))waiting(c,id,x,y,scale,flip,j.clock+j.watchTime+n.s.x);
@@ -150,24 +156,30 @@ export function guardDais(c,s,x,y,width,opened,bloom=0,bonus=false){
 }
 export function vignette(c,g,s){
   const j=g.jianghu,opened=j.done(s),n=j.stage(s);
-  const rising=j.bloom?.id===s.id?clamp(1-(g.time-j.bloom.at)/1.52):0;
-  const bonus=!!(rising&&j.bloom.bonus),x=s.x,y=s.y*DEPTH;
-  const sprite=(id,dx,dy,width)=>drawSprite(c,id,x+dx,y+dy*DEPTH,{width});
-  const item=(i,dx,dy,width)=>drawSprite(c,'item-'+i,x+dx,y+dy*DEPTH,{width,pivot:definition('item-'+i)?.groundPivot});
+  const rising=!g.fx.reduced&&j.bloom?.id===s.id?clamp(1-(g.time-j.bloom.at+(j.bloom.elapsed||0))/1.52):0;
+  const shift=j.shifts?.get(s),base=shift?.get(opened?'remember':'begin')??s;
+  const bonus=!!(rising&&j.bloom.bonus),x=base.x,y=base.y*DEPTH;
+  const tier=j.chests.get(s.id)?.tier??s.tier;
+  const spot=(part,dx,dy)=>{
+    const p=part&&shift?.get(part);
+    return p?[p.x,p.y*DEPTH]:[x+dx,y+dy*DEPTH];
+  };
+  const sprite=(id,dx,dy,width,part)=>drawSprite(c,id,...spot(part,dx,dy),{width});
+  const item=(i,dx,dy,width,part)=>drawSprite(c,'item-'+i,...spot(part,dx,dy),{width,pivot:definition('item-'+i)?.groundPivot});
   switch(s.kind){
     case 'guard':{
-      guardDais(c,s,x,y,322,opened,rising,bonus);
+      guardDais(c,tier===s.tier?s:{...s,tier},x,y,322,opened,rising,bonus);
       if(!j.clears.has(s.id))paintSprite(c,'rank-'+j.rank(s),x-25,y-130,50,50);
       break;
     }
     case 'cave':case 'cache':{
       const state=opened?'looted':g.time-(s.revealedAt??-10)<.42?'sealed':'revealed';
       sprite(s.kind+'_'+state,0,6,130);
-      if(state!=='sealed')drawChest(c,s.tier,x,y,62,opened,rising,bonus);
+      if(state!=='sealed')drawChest(c,tier,x,y,62,opened,rising,bonus);
       break;
     }
     case 'wild':
-      oval(c,x,y,45,10,'#28353458');drawChest(c,s.tier,x,y,76,opened,rising,bonus);break;
+      oval(c,x,y,45,10,'#28353458');drawChest(c,tier,x,y,76,opened,rising,bonus);break;
     case 'road':
       sprite('cart_broken',-32,-50,134);sprite('cart_wheel',62,-41,42);
       sprite('cargo_bags',31,-27,54);
@@ -185,7 +197,7 @@ export function vignette(c,g,s){
       if(!opened&&!j.clears.has(s.id)){sprite('barrier_whole',17,-8,160);item(6,5,8,36)}
       else{
         sprite('barrier_broken_left',-101,2,96);sprite('barrier_broken_right',101,-3,83);
-        if(j.clears.has(s.id))drawChest(c,s.tier,x,y,76,opened,rising,bonus);
+        if(j.clears.has(s.id))drawChest(c,tier,x,y,76,opened,rising,bonus);
       }break;
     case 'challenge':sprite('trail_blade',10,4,83);if(!opened)item(4,65,9,40);break;
     case 'villager':sprite('trail_remains',22,-32,98);if(!opened)item(9,-1,6,34);break;
@@ -194,33 +206,35 @@ export function vignette(c,g,s){
       if(opened){if(j.notes.get(s.id).code!=='herb')item(10,0,-8,98);break}
       item(10,0,4,76);
       if(n){
-        line(c,[[x-135,y],[x,y-6],[x+240,y-4],[x+540,y]],'#6e492cbd',1.6);
-        item(1,-135,8,51);for(const dx of [170,319,445])item(4,dx,0,26);
-        item(10,540,-5,75);item(3,536,8,43);
+        line(c,[spot('herb',-135,0),[x,y-6],[x+240,y-4],spot('letter',540,0)],'#6e492cbd',1.6);
+        item(1,-135,8,51,'herb');for(const dx of [170,319,445])item(4,dx,0,26);
+        item(10,540,-5,75,'letter');item(3,536,8,43,'letter');
       }break;
     case 'hills':
       for(const sign of [-1,1]){
         const taken=n&(sign<0?1:2);
-        sprite('hills_m_'+(sign<0?'a':'b'),160*sign,0,123);
-        if(!opened&&!taken)item(11,160*sign,9,46);
+        const part=sign<0?'left':'right';
+        sprite('hills_m_'+(sign<0?'a':'b'),160*sign,0,123,part);
+        if(!opened&&!taken)item(11,160*sign,9,46,part);
       }
-      sprite('hills_s_b',0,185,116);if(n===3)item(11,0,185,47);break;
+      sprite('hills_s_b',0,185,116,'rub');if(n===3)item(11,0,185,47,'rub');break;
     case 'forest':
       sprite('camp_tent',-68,-92,154);sprite(opened?'fire_lit':'fire_laid',0,5,96);
-      sprite('camp_pot',69,-6,58);sprite('trail_log',0,258,139);
-      if(n===1)sprite('camp_wood',0,266,75);break;
+      sprite('camp_pot',69,-6,58);sprite('trail_log',0,258,139,'wood');
+      if(n===1)sprite('camp_wood',0,266,75,'wood');break;
     case 'bowl':
       for(const [dx,bit] of [[0,1],[-225,2],[225,4]]){
-        if(opened||n&bit)glow(c,x+dx,y-29,60,'#ffb233',.62);
-        item(12,dx,0,opened||n&bit?59:43);
+        const part='lamp'+bit,[u,v]=spot(part,dx,0);
+        if(opened||n&bit)glow(c,u,v-29,60,'#ffb233',.62);
+        item(12,dx,0,opened||n&bit?59:43,part);
       }
       if(j.lamps?.site===s)for(const e of j.lamps.targets.values())paintSprite(c,'item-12',e.x-13,e.y*DEPTH-100,26,26);
       break;
     case 'bamboo':
-      for(let k=1;k<=3;k++)twig(c,x+(k-2)*172,y,k,opened||[2,1,3].slice(0,n).includes(k));
-      sprite('bamboo_s_a',0,160,115);if(!opened)item(4,0,158,52);break;
+      for(let k=1;k<=3;k++)twig(c,...spot('reed'+k,(k-2)*172,0),k,opened||[2,1,3].slice(0,n).includes(k));
+      sprite('bamboo_s_a',0,160,115,'listen');if(!opened)item(4,0,158,52,'listen');break;
   }
-  if(!opened){
+  if(!opened||s.kind==='forest'&&j.hasLetter()){
     for(const p of j.points){
       if(p.site!==s||p.part==='remember'||dist(g.p,p)>483)continue;
       const v=g.fx.reduced?0:sin(g.time*3.6)*2;
@@ -258,8 +272,11 @@ export function fieldHints(c,g,renderer){
   }else if(j.tracked){
     const to=j.guide(j.tracked),d=dist(g.p,to),dir=bearing(g.p,to);
     const dx=to.x-g.p.x,dy=(to.y-g.p.y)*DEPTH,a=Math.atan2(dy,dx);
-    const x=w*.5+Math.cos(a)*min(w*.31,270),y=h*.5+Math.sin(a)*min(h*.235,162);
-    placard(c,x,y,(to.name||title(j.tracked))+' · '+dir+' '+Math.ceil(d/10)+'步');
+    const seen=j.demo||g.passage?.seen(to.x,to.y);
+    if(seen){
+      const x=w*.5+Math.cos(a)*min(w*.31,270),y=h*.5+Math.sin(a)*min(h*.235,162);
+      placard(c,x,y,(to.name||title(j.tracked))+' · '+dir+' '+Math.ceil(d/10)+'步');
+    }else placard(c,w*.5,h-54,title(j.tracked)+' · '+dir+'方');
   }
   if(j.demo||g.time-g.openedAt<12&&!g.showcase){
     placard(c,132,h-33,j.demo?'江湖试游 · 不存档':'江湖手册','L');

@@ -28,7 +28,7 @@ export function admit(field,book,sound){
       if(closed||!valid()||this.room>=3||current&&current.status!=='lost')return null;
       const kit=field.travel;
       const g=new Duo(index,this.room,{sound,reduced:field.fx.reduced,
-        gear:kit.gear,series:kit.series,travel:{run:field.run.snapshot(),kit,
+        gear:kit.gear,series:kit.series,travel:{field,run:field.run.snapshot(),kit,
           passage:field.passage,look:field.p.look,sword:kit.sword}});
       g.fx.shakeScale=field.fx.shakeScale;g.feedback.visible=field.feedback.visible;
       carry(field,g);
@@ -43,7 +43,7 @@ export function admit(field,book,sound){
          game.foes.some(e=>!e.dead)||game.room!==this.room||game.book!==index)return false;
       this.sync();
       const before=progress.seals;
-      if(!settle(progress,game.room)||!persist(pass,save,()=>{progress.seals=before}))return false;
+      if(!settle(progress,game.room)||!persist(pass,()=>save('realm/'+book.id+'/'+game.room),()=>{progress.seals=before}))return false;
       current=null;return true;
     },
     leave(){this.sync();closed=true;current=null}

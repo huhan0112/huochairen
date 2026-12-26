@@ -76,6 +76,7 @@ export class Practice extends SealTrial{
     super(kind===6?2:1,{gear:[0,0,0,0,0,-1],style:formal?0:style,
       series:Array(6).fill(formal?group-3:0),reduced,sword:weapon});
     this.p.weapon=SWORDS[weapon];this.waves=new DrillWaves(kind);
+    this.doseLimit=kind===6;
     this.practice={kind,group,hits:0,damage:0,blocks:0,guards:0,stop:0,last:'等候出招'};
     this.practiceSpeed=speed;
     this.refreshGear();

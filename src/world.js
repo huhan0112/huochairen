@@ -1,5 +1,6 @@
 import {Atlas,terrain,counts,duration} from './ecology.js';
-import {openGround} from './field-density.js';
+import {openGround,buriedTier} from './field-density.js';
+import {reserveGround} from './field-paths.js';
 import alea from 'alea';
 import {createNoise2D} from 'simplex-noise';
 import RBush from 'rbush';
@@ -7,7 +8,7 @@ import {TAU, sin, cos, hypot, atan2, clamp, mix, abs, min, max, decay, angleMix}
 
 import {TILE} from './world-scale.js';
 import {site} from './maple-shrine.js';
-import {localFerry} from './passage.js';
+import {localFerry,localRealms} from './passage.js';
 export {TILE};
 // width and height are the visible image, radius is the footprint.
 export const TYPES={
@@ -42,8 +43,8 @@ const OPEN=[
   ['hare',-139,-151,1.02],['deer',216,-158,.99],['hare',278,261,.96]
 ];
 export class Land {
-  constructor(seed,wide=false){
-    this.seed=seed;
+  constructor(seed,wide=false,layout=wide?2:1){
+    this.seed=seed;this.layout=layout;
     this.noise=createNoise2D(alea(seed,'valley'));
     this.atlas=new Atlas(seed,this.noise,wide);
     const channel=alea(seed,'river-course');
@@ -71,7 +72,7 @@ export class Land {
     return 89+63*n(x/626+48,y/420)+13*n(x/129-27,y/169)-d;
   }
   biome(x,y){return this.noise(x/1260+31.1,y/932-9.45)}
-  chunk(i,j){
+  chunk(i,j,candidatesOnly=false){
     const id=i+','+j, rng=alea(this.seed,id), ox=i*TILE,oy=j*TILE;
     const random=(a,b)=>mix(a,b,rng());
     const choose=a=>a[Math.floor(rng()*a.length)];
@@ -140,7 +141,7 @@ export class Land {
     // Reserve a walkable clearing without shifting any random rolls, edit
     // IDs or existing damaged/sleeping scenery from a legacy scroll.
     if(!nearOrigin&&!this.legacy.has(id)){
-      const sites=[];
+      const sites=[],gates=candidatesOnly?[]:Object.values(localRealms(this,ox,oy));
       if(this.atlas.wide)sites.push(localFerry(this,ox,oy));
       for(const sx of [-1,1])for(const sy of [-1,1]){
         const cell=this.atlas.sample(ox+sx*TILE*.5,oy+sy*TILE*.5).zone;
@@ -151,10 +152,16 @@ export class Land {
       for(let n=items.length-1;n>=0;n--){
         const e=items[n];
         if(!e.solid||this.edits.has(e.id))continue;
-        if(sites.some(s=>((e.x-s.x)/444)**2+((e.y-s.y-57)/410)**2<1))items.splice(n,1);
+        // The original shrine and ferry clearings predate treasure. Never
+        // introduce a lone rock there solely because it rolled a cache.
+        if(sites.some(s=>((e.x-s.x)/444)**2+((e.y-s.y-57)/410)**2<1)||
+          gates.some(s=>hypot(e.x-s.x,e.y-s.y)<188+e.r)&&!buriedTier(this.seed,e))items.splice(n,1);
       }
     }
-    if(!legacy)openGround(this,items,opening,id,serial);
+    // A journal replay needs the original legal hosts before thinning,
+    // without instantiating a live tile or mutating respawn clocks.
+    if(candidatesOnly)return {id,i,j,items};
+    if(!legacy)openGround(this,items,opening,id,serial,reserveGround(this,ox,oy));
     // Apply changes AFTER generation: destroying a tree must not change the
     // sequence of RNG calls or move its neighbours when the chunk returns.
     for(const e of items){
@@ -193,6 +200,7 @@ export class Land {
     const {p,cam}=g;
     for(const [id,e] of this.sleepers){
       if(this.time<this.due.get(id))continue;
+      if(g.jianghu?.unclaimedHost?.(id))continue;
       const x=e.homeX??e.x,y=e.homeY??e.y;
       if(e.solid||e.animal){
         const r=e.r+55;
@@ -215,7 +223,7 @@ export class Land {
     if(this.time<this.nextPurge)return;
     this.nextPurge=this.time+6;
     for(const [id,until] of this.due){
-      if(until>this.time||this.sleepers.has(id))continue;
+      if(until>this.time||this.sleepers.has(id)||g.jianghu?.unclaimedHost?.(id))continue;
       const block=this.chunks.get(id.split('#')[0]);
       const item=block?.items.find(e=>e.id===id);
       if(item&&this.growing.has(item))continue;

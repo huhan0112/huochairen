@@ -23,8 +23,9 @@ const check=v=>{if(!v)throw Error('行囊记录不完整')};
 
 // Store counts only once. Reconstruct the best slots and totals, so a bad
 // import can never turn an unowned or simulated item into a usable one.
-function readKit(t,schema){
+function readKit(t,schema,journal){
   check(t&&list(t.runs,3,count));
+  check(t.crystals===undefined&&t.chestCrystals===undefined);
   check(schema===6||t.workshop===undefined&&t.glamour===undefined);
   const b=collection(),gear=empty(),series=plainSeries();
   b.runs=t.runs.slice();b.total=sum(t.runs);b.gifts=+!!b.total;
@@ -58,7 +59,7 @@ function readKit(t,schema){
     }
   }
   if(schema===6){
-    restoreWorkshop(b,t.workshop);
+    restoreWorkshop(b,t.workshop,journal?.crystals);
     if(t.glamour!==undefined)applyGlamour(b,t.glamour);
   }
   // Legacy v4 counts only trial rewards. A fresh slot may already have
@@ -68,9 +69,20 @@ function readKit(t,schema){
   check(count(wild)&&Number.isFinite(elapsed)&&elapsed>=0&&elapsed<=DROUGHT);
   b.fieldDrops=wild;b.fieldTime=elapsed;
   const found=t.foundHerbs??0;
-  check(count(found)&&found<=40000);
+  check(count(found)&&found<=100000&&found===(journal?.herbs??0));
   if(found)b.foundHerbs=found;
-  check(sum(b.earned)===b.total+b.gifts+wild&&b.herbs<=b.total+wild+found);
+  check(sum(b.earned)===b.total+b.gifts+wild+(journal?.pieces||0));
+  // Every chest ID must still have a retained original. A salvaged copy may
+  // only cover a missing duplicate of the same quality, once across all IDs.
+  const missing=[0,0,0,0],bought=new Set(b.redeemed);
+  for(const [id,n] of journal?.gear??[]){
+    const x=byId(id),kept=owned(b,x);check(kept>0);
+    missing[x.q]+=Math.max(0,n-kept+Number(bought.has(id)));
+  }
+  check(missing.every((n,q)=>n<=b.salvaged[q]));
+  const spent=b.total+wild+found-b.herbs;
+  check(spent>=(journal?.aid||0)&&(!journal?.accounted&&t.spentHerbs===undefined||t.spentHerbs===spent));
+  if(spent)b.spentHerbs=spent;
   if(b.total)check(b.earned[0]>0&&b.best.filter(q=>q>=0).length>=2);
   else check(!t.repeat&&!t.rest?.length);
   for(const key of ['repeat','dry','rarePity','forced']){check(count(t[key]));b[key]=t[key]}
@@ -82,22 +94,22 @@ function readKit(t,schema){
   return {book:b,gear,series};
 }
 export class FieldKit {
-  constructor(data,schema=data?.stacks===undefined?4:data.workshop||data.glamour?6:5){
+  constructor(data,schema=data?.stacks===undefined?4:data.workshop||data.glamour?6:5,journal){
     this.lastTier=data?.lastTier??0;const legacy=data?.style??0;
     check(Number.isInteger(this.lastTier)&&this.lastTier>=0&&this.lastTier<3);
     check(Number.isInteger(legacy)&&legacy>=0&&legacy<3);
-    Object.assign(this,data?readKit(data,schema):{book:collection(),gear:empty(),series:plainSeries()});
+    Object.assign(this,data?readKit(data,schema,journal):{book:collection(),gear:empty(),series:plainSeries()});
     check(canWear(this.book,legacy));
     this.blade=this.gear[5]>=0?piece(this.series[5],this.gear[5],5):byId(data?.blade);
     this.fitted=data?.fitted??false;this.rest=new Map(data?.rest);this.sword=0;
   }
-  snapshot(){
+  snapshot(accounted=false){
     const {herbs,runs,repeat,dry,rarePity,forced,total,fieldTime,fieldDrops}=this.book;
     const workshop=workshopSnapshot(this.book),glamour=this.book.glamour?.slice();
-    if(!total&&!this.book.foundHerbs&&!fieldDrops&&!fieldTime&&!this.lastTier&&!workshop&&!glamour)return null;
+    if(!total&&!this.book.foundHerbs&&!this.book.crystals&&!this.book.earned.some(Boolean)&&!fieldDrops&&!fieldTime&&!this.lastTier&&!workshop&&!glamour)return null;
     const stacks=CATALOGUE.filter(x=>owned(this.book,x)).map(x=>[x.id,owned(this.book,x)]);
     const worn=this.gear.map((q,i)=>q<0?null:piece(this.series[i],q,i).id);
-    return {...(this.book.foundHerbs?{foundHerbs:this.book.foundHerbs}:{}),...(workshop?{workshop}:{}),...(glamour?{glamour}:{}),...(this.lastTier?{lastTier:this.lastTier}:{}),stacks,worn,materials:herbs?[[HERB.id,herbs]]:[],
+    return {...(accounted?{spentHerbs:this.book.spentHerbs||0}:{}),...(this.book.foundHerbs?{foundHerbs:this.book.foundHerbs}:{}),...(workshop?{workshop}:{}),...(glamour?{glamour}:{}),...(this.lastTier?{lastTier:this.lastTier}:{}),stacks,worn,materials:herbs?[[HERB.id,herbs]]:[],
       ...(this.blade&&!worn[5]?{blade:this.blade.id}:{}),runs:runs.slice(),repeat,dry,rarePity,forced,fieldTime,fieldDrops,
       fitted:this.fitted,rest:[...this.rest]};
   }
@@ -114,7 +126,7 @@ export class FieldKit {
     if(this.book.fieldTime>DROUGHT-1e-7)this.book.fieldTime=DROUGHT;
   }
   kill(g,foe,rng=Math.random){
-    if(foe.mat!=='shade'||foe.withdraw||!foe.dead||foe.looted)return;
+    if(foe.mat!=='shade'||!foe.dead||foe.looted)return;
     foe.looted=true;
     const drop=fieldKill(this.book,foe.kind,0,rng,foe.credit??1,foe.spawnLevel??g.run.level);
     if(drop)this.find={...drop,when:g.time,x:foe.x,y:foe.y};
@@ -123,7 +135,7 @@ export class FieldKit {
   useHerb(g){
     if(!this.book.herbs||g.p.down||g.p.hp>=g.p.maxHP)return 0;
     const healed=Math.min(HERB.heal,g.p.maxHP-g.p.hp);
-    this.book.herbs--;g.p.hp+=healed;return healed;
+    this.book.herbs--;this.book.spentHerbs=(this.book.spentHerbs||0)+1;g.p.hp+=healed;return healed;
   }
   dress(p){
     const mask=dressAppearance(p,this.gear,this.series,this.book.glamour);
@@ -158,16 +170,16 @@ export class FieldKit {
     if(next[5]>=0)this.blade=piece(this.series[5],next[5],5);
     // Switching among the three base blades does not equip an armour slot.
     if(!this.fitted&&!next.some(q=>q>=0)){
-      if(g.p.action&&g.p.weapon!==SWORDS[sword])g.p.swap=SWORDS[sword];
-      else {g.p.weapon=SWORDS[sword];g.p.swap=null}
+      if(g.p.action&&g.p.weapon!==SWORDS[sword])g.p.swap=g.p.wearSwap=SWORDS[sword];
+      else {g.p.weapon=SWORDS[sword];g.p.swap=g.p.wearSwap=null}
       if(g.p.weapon!==previous)mountIdle(g.p);
       return;
     }
     this.fitted=true;
     const weapon=this.gear[5]>=0?STEEL:SWORDS[this.sword];
     // The active cut still owns its sword until the normal swap point.
-    if(g.p.action&&g.p.weapon!==weapon)g.p.swap=weapon;
-    else {g.p.weapon=weapon;g.p.swap=null}
+    if(g.p.action&&g.p.weapon!==weapon)g.p.swap=g.p.wearSwap=weapon;
+    else {g.p.weapon=weapon;g.p.swap=g.p.wearSwap=null}
     if(g.p.weapon!==previous)mountIdle(g.p);
     this.refresh(g);
   }

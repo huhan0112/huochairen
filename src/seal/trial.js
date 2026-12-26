@@ -1,4 +1,5 @@
 import {piece} from '../catalogue.js';
+import {bindMedicine,resolveDrink} from '../medicine.js';
 import {dressAppearance} from '../glamour.js';
 import {mountIdle} from '../rig.js';
 // A single-room, opt-in encounter. Reuses the live combat step, poses, sword
@@ -64,6 +65,7 @@ export class SealTrial extends Game{
     this.status='fighting';this.reward=null;this.pulseIndex=0;this.mark=null;this.missed=0;
     this.cam.x=0;this.cam.y=0;this.cam.halfW=552;this.cam.halfH=490;
     this.p.a=.9;mountIdle(this.p);
+    bindMedicine(this,travel?.field,true);
   }
   refreshGear(){
     this.equipped=this.p.weapon===this.steel;
@@ -83,7 +85,7 @@ export class SealTrial extends Game{
   // Rectangular guard sites override this hook and keep their own bounds.
   followArena(snap=false){followArena(this,snap)}
   step(input=NEUTRAL){
-    if(this.status!=='fighting')return;
+    if(this.status!=='fighting'||this.dosePending)return;
     if(input.sword===3&&this.gear[5]>=0)this.p.swap=this.steel;
     // Once the seal is quiet, let the finishing cut recover without the
     // auto-targeter swinging at empty air as the seal closes.
@@ -94,6 +96,7 @@ export class SealTrial extends Game{
       if(this.equipped!==(this.p.weapon===this.steel))this.refreshGear();
       if(this.waves.defeated)this.mark=null;
       tickHazards(this);
+      if(!this.p.down)resolveDrink(this);
     }
     this.followArena();
     // A rush originating near the rim may end just outside the ward.

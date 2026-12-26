@@ -1,10 +1,11 @@
 import {STAGE_SCALE,followArena} from '../arena.js';
+import {resolveDrink} from '../medicine.js';
 import {SealTrial,example,RADIUS} from '../seal/trial.js';
 import {NEUTRAL} from '../game.js';
 import {Journey} from '../growth.js';
 import {CATALOGUE} from '../catalogue.js';
 import {owned} from '../seal/loot.js';
-import {STEP,dist,toward,clamp} from '../math.js';
+import {STEP,DEPTH,dist,toward,clamp} from '../math.js';
 import {spawn} from '../spirits.js';
 import {books} from './scrolls.js';
 import {mountFighter,animateFighter} from './enemy-rig.js';
@@ -47,6 +48,7 @@ const waves=[
 export class Duo extends SealTrial{
   constructor(book=0,room=0,options={}){
     super(0,options);
+    this.doseLimit=room===2;
     this.book=book;this.room=room;this.rule=books[book];this.quiet=true;
     if(!options.travel){
       this.run=new Journey({history:example(1).history.slice(0,this.rule.level-1)});
@@ -114,7 +116,8 @@ export class Duo extends SealTrial{
   }
   breakFlag(e,method){
     if(!this.flag)return;
-    this.breakMethod=method;e.tornAt=this.time;e.salute=null;e.turn=0;
+    this.breakMethod=e.tornBy=method;e.tornAt=this.time;e.salute=null;e.turn=0;
+    e.rig.breakPose={x:e.x,y:e.y*DEPTH,s:e.rig.s,cloth:{...e.rig.actor,torn:false},a:e.rig.a};
     this.flag=false;this.phase=2;this.note('旗扣已断 · 迎风取隙',1.8);
     this.glint(e,105);this.sound('shatter');
   }
@@ -132,7 +135,7 @@ export class Duo extends SealTrial{
       return;
     }
     if((e.role==='shield'||e.role==='guard')&&e.open<t&&!behind){
-      if(this.p.weapon.twoHanded||ac.counter)this.interrupt(e,1.4,'破架');
+      if(this.p.weapon.twoHanded&&ac.cut.charged!==1||ac.counter)this.interrupt(e,1.4,'破架');
       else {e.rig.block=this.time;this.sound('clink');this.glint(e,26);this.note('正面架挡 · 绕背或换重剑',.85);return}
     }
     if(e.role==='wind'&&this.flag){
@@ -141,6 +144,7 @@ export class Duo extends SealTrial{
     }
     if(e.role==='forge'&&this.armored&&e.core>t&&!e.scored){
       e.scored=true;this.cracks+=e.cold?2:1;this.armored=this.cracks<2;
+      if(!this.armored)e.shatteredAt=t;
       this.note(this.armored?'炉甲有隙 · 再中一次':'炉甲已碎',1.5);
       this.sound(this.armored?'clink':'shatter');this.glint(e,91,'#a5fff6');
     }
@@ -312,7 +316,7 @@ export class Duo extends SealTrial{
       if(other){this.interrupt(other,1.34);this.interrupt(e,1.34,'双锋相撞');return}
     }
     if(!m.spent&&dist(e,this.p)<=m.r+12){m.spent=true;this.harm(e,m.name,m.damage)}
-    if(end){e.plan=null;e.next=this.time+m.recover;e.stroke={clip:m.clip,at:this.time}}
+    if(end){e.plan=null;e.next=this.time+m.recover;e.stroke={clip:m.clip,at:this.time,sweep:m.sweep}}
   }
   gale(e){
     const side=e.turn%2?1:-1;
@@ -429,7 +433,7 @@ export class Duo extends SealTrial{
     this.begin(e);
   }
   step(input=NEUTRAL){
-    if(this.status!=='fighting')return;
+    if(this.status!=='fighting'||this.dosePending)return;
     const p=this.p;
     p.heal=0;
     if(input.sword===3&&this.gear[5]>=0)p.swap=this.steel;
@@ -452,6 +456,7 @@ export class Duo extends SealTrial{
       }
     }
     rim(p,9);if(!p.down)this.hazards();
+    if(!p.down&&this.closing===null)resolveDrink(this);
     followArena(this);
     if(p.down)this.status='lost';
   }

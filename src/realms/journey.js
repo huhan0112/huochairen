@@ -1,4 +1,5 @@
 import {need} from '../growth.js';
+import {advanceOnce} from '../settlement.js';
 import {books,blank,nextRoom,ascend} from './scrolls.js';
 
 // The formal scroll owns its receipts. No lookup in the practice ledger.
@@ -75,9 +76,12 @@ export function persist(pass,save,rollback){
 export function breakthrough(g,b,save){
   if(!canBreak(g,b))return false;
   const p=g.passage,x=p.volumes[b.id],run=g.run,xp=run.xp;
-  if(!run.advance())return false;
+  save.preserve?.();
+  if(!advanceOnce(run))return false;
   ascend(x);
-  return persist(p,save,()=>{x.advanced=false;run.xp=xp;run.choices=null});
+  const ok=persist(p,()=>save('break/'+b.level),()=>{x.advanced=false;run.xp=xp;run.choices=null});
+  if(ok)delete run.offerDraft;
+  return ok;
 }
 export function progressLabel(pass,b){
   const x=pass.volumes[b.id];

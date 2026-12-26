@@ -4,6 +4,9 @@ import {DEPTH,dist} from './math.js';
 import {baseOf,REACH} from './field-kit.js';
 import {nearbyShrines} from './maple-shrine.js';
 import {createSeal} from './seal/controller.js';
+import {commitSeal} from './settlement.js';
+import {bagDrink,doseProblem} from './medicine.js';
+import {resetArt} from './weapon-art.js';
 import {useRoot} from './seal/root.js';
 import page from './seal/screen.html';
 import css from './seal/screen.css';
@@ -15,7 +18,7 @@ export const atShrine=g=>dist(g.p,nearest(g))<=REACH;
 // namespace or postMessage bridge. The caller keeps the field Game alive.
 export function mapleRoad(sound,save,leave){
   let el,api,field;
-  const host={sound,get active(){return !!el&&!el.hidden},
+  const host={sound,get active(){return !!el&&!el.hidden},get blocked(){return !!save.blocked?.()},
     enter(g,art,{type,numbers,where,guest}){
       field=g;
       if(!el){
@@ -32,9 +35,9 @@ export function mapleRoad(sound,save,leave){
       }
       el.hidden=false;
       const kit=g.travel;
-      api.enter({kit,passage:g.passage,showcase:!!g.showcase,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
-        hp:g.p.hp,useHerb(){
-          const healed=kit.useHerb(g);this.hp=g.p.hp;if(healed)save();return healed;
+      api.enter({kit,field:g,passage:g.passage,showcase:!!g.showcase,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
+        hp:g.p.hp,herbReason:()=>doseProblem(g,true),useHerb(after){
+          return bagDrink(g,n=>{this.hp=g.p.hp;after?.(n)});
         },sword:kit.sword,id:type?null:nearest(g).id,where,numbers,guest,reduced:g.fx.reduced,shakeScale:g.fx.shakeScale},type);
     },
     key:e=>api.key(e),
@@ -48,7 +51,12 @@ export function mapleRoad(sound,save,leave){
       return save();
     },
     remember(d){if(field.travel.lastTier!==d){field.travel.lastTier=d;save()}},
-    won(t){t.kit.finish(t.id);save()},
+    start(){resetArt(field.p)},
+    won(t,game,retry,abandon){
+      if(commitSeal(game,t,save))return true;
+      save.hold('丹枫谷 · '+game.rule.name+'　行装 '+game.reward.length+' 件、枫露草与树木休整尚未写入。',retry,abandon);
+      return false;
+    },
     leave(finished,settings){
       el.hidden=true;
       if(finished)field.p.immune=Math.max(field.p.immune,1.25);

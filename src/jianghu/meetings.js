@@ -1,10 +1,11 @@
 import {dist} from '../math.js';
 import {STORIES,GUARDS,TITLES,isTreasure,isGuard,title,symbol,regionName,rankName} from './routes.js';
-import {receipt} from './receipts.js';
+import {merchant,attitude,directions} from './reputation.js';
 
 const act=(id,label,note='',more={})=>({id,label,note,...more});
 const leave=act('cancel','离开');
 const done=act('cancel','合卷');
+const ask=act('ask','向商人问路','打听本地见闻');
 const lines={
   road:['随身的钱袋不见了。','方才我把车停在这里歇脚。袋口有一道红线，钱凑不齐，孩子今年的束脩可就没了。'],
   doctor:['这味草，得趁露水没散。','我还缺一双手帮忙研药。你捣碎青叶，我来封瓶，余下的一包就留给你防身。'],
@@ -49,7 +50,7 @@ export class Meeting{
     if(isGuard(s)&&!j.clears.has(s.id)&&s.kind!=='raid'){
       const rule=GUARDS[s.zone],rank=j.rank(s);
       return this.set('choice',rankName(rank)+' · '+rule[2],'守卫拦在宝箱前。留意「'+rule[3]+'」的起手，等守卫出招后，绕到侧后方出剑。',[act('enter','迎战','清场后回到宝箱旁'),leave],
-        {icon:'rank-'+rank,aside:'挑战不限时。暂退或失手可重试，山野画卷保留。'});
+        {icon:'rank-'+rank,aside:'本场限服一株枫露草，服下即消耗，重试不返还。挑战不限时。'});
     }
     if(isTreasure(s)&&(s.kind!=='raid'||j.clears.has(s.id))){
       return this.set('choice',TITLES[s.tier],s.kind==='cache'||s.kind==='cave'?'碎石下露出一只沾着泥土的箱子。锁扣已经锈松。':
@@ -79,10 +80,12 @@ export class Meeting{
         else a=[act('light',part==='begin'?'扶起主灯':p.name),leave];break;
       case 'bamboo':a=[part==='listen'?act('cancel','记住了'):act('tap','叩响'+p.name),leave];break;
     }
+    if(merchant(s))a.splice(a.length-1,0,ask);
     return this.set('talk',heading,b,a,{icon:p.icon});
   }
   close(){
     this.closed=true;if(this.j.dialog===this)this.j.dialog=null;
+    if(this.j.bloom?.id===this.id)this.j.bloom=null;
     return {closed:true};
   }
   refresh(){
@@ -100,19 +103,36 @@ export class Meeting{
       {aside:'以按下确认时的视线为准。收手后仍可回来。'});
   }
   summary(code,again=false){
-    const result=receipt(code);
+    const key=code==='reply'?'letter:reply':this.id,result=this.j.describe(key,code);
     const witness=code==='exposed'?'exposed':code==='kept'?'unseen':null;
     const letter=code==='fire'&&this.j.hasLetter();
-    return this.set('result',result.name,result.detail,[...(letter?[act('reply','交付家书')]:[]),done],
-      {icon:result.icon,actor:null,witness,aside:again?'此事已记入江湖纪事，本次不再结算。':letter?'怀中的家书正等着交给他。':'合卷后按 L，可在「江湖纪事」回看。'});
+    const chest=this.j.chests.get(key),actions=letter?[act('reply','交付家书')]:merchant(this.s)?[ask]:[];
+    const aside=again?isTreasure(this.s)&&code!=='passage'?'已取 · 原物已入行囊，本次不再结算。':'此事已记入江湖纪事，本次不再结算。':
+      chest?.crystals?'墨晶可在工坊兑换行装。按 L 查看地方小景。':letter?'怀中的家书正等着交给他。':'合卷后按 L，可在「江湖纪事」回看。';
+    return this.set('result',result.name,result.detail,[...actions,done],
+      {icon:result.icon,actor:null,witness,aside,bloom:!!chest&&!again&&!this.g.fx.reduced});
+  }
+  askRoad(answer=directions(this.j,this.g,this.s)){
+    const {clue,body}=answer;
+    if(clue&&!this.j.hear(this.g,this.s,clue,this.save))return this.failure(()=>this.askRoad(answer));
+    const word=attitude(this.j.standing.get(this.s.zone)||0);
+    return this.set('result',regionName(this.s.zone)+' · '+word,body,
+      this.j.done(this.s)?[done]:[act('resume','接着交谈'),leave],
+      {actor:null,witness:null,icon:'item-7',aside:clue?'已记在 L 的「地方小景」。方位以问路时为准。':'问路不改变原来的约定。'});
   }
   next(n,body){
-    if(!this.j.advance(this.g,this.s,n,this.save))return this.failure();
+    if(!this.j.advance(this.g,this.s,n,this.save))return this.failure(()=>this.next(n,body));
     this.j.tracked=n?this.s:null;
     return this.set('result',this.p.name,body,[done],{witness:null,aside:'按 L 可查看方位与进度。'});
   }
-  failure(){
-    return this.set('result','暂未写入画卷','本次没有领取奖励或消耗物品。请检查本地存储后回来重试。',[done],{witness:null});
+  failure(retry){
+    this.retry=retry;
+    return this.set('result','暂未写入画卷','本次没有领取奖励或消耗物品。请检查本地存储后重试。',[act('retry','重试保存'),done],{witness:null});
+  }
+  settle(id){
+    if(!this.j.settle(this.g,this.s,id,this.save))return this.failure(()=>this.settle(id));
+    this.g.sound(isTreasure(this.s)?'gong':'mote');
+    return this.summary(id);
   }
   choose(id){
     if(this.closed)return {closed:true};
@@ -120,8 +140,11 @@ export class Meeting{
     if(!this.actions.some(a=>a.id===id&&!a.disabled))return this.model;
     const {s,j,g,p}=this;
     if(g.p.down||dist(g.p,p)>(isGuard(s)?160:125))return this.close();
+    if(id==='retry'&&this.retry){const fn=this.retry;this.retry=null;return fn()}
     if(this.refresh()&&id==='take')return this.model;
     switch(id){
+      case 'ask':return this.askRoad();
+      case 'resume':return this.start();
       case 'consider':return this.set('choice','袋口一道红线','钱袋压在破车旁，封口还系着红线。商人正低头沿车辙寻找。',
         [act('returned','归还失主','获枫露草 1 株'),act('risk','私下收起','先看周围动静'),leave]);
       case 'risk':return this.warning();
@@ -151,8 +174,6 @@ export class Meeting{
         id='verse';break;
       }
     }
-    if(!j.settle(g,s,id,this.save))return this.failure();
-    g.sound(isTreasure(s)?'gong':'mote');
-    return this.summary(id);
+    return this.settle(id);
   }
 }

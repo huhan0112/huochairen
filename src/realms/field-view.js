@@ -53,6 +53,7 @@ export function realmLedger(host,main,b,btn){
     x.seals===7?ready?'信物齐备，确认后消耗一次，溢出经验保留。':
     '信物齐备，尚需 '+Math.max(0,need(b.level)-hero.xp)+' 点经验。':
     hero.level<b.level?'尚未达到 '+b.level+' 级。可先探明山门，等级达标时开始计时。':
+    near&&nextRoom(x)===2?'首领战限服一株枫露草，服下即消耗，重试不返还。':
     near?'开放五分钟，闭门十分钟。入关后不限时，离开保留已过关卡。':
     '在山门前按 F 入关。入关后不限时，战败可重试当前关。';
   const go=ready?btn('breakRealm','突破 · '+b.realm,true):complete(x)?btn('field','返回山野',true):

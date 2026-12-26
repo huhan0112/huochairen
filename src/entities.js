@@ -6,13 +6,6 @@ import {compression} from './feedback.js';
 const maturity=(e,g)=>e.germ==null?1:ease(g.time-e.germ,0,e.span);
 
 export const culled=e=>e.dead&&e.fall<=0;
-function obscurity(e,g){
-  if(e.h<80||e.kind==='pit')return 1;
-  const p=g.p;
-  const dx=abs(e.x-p.x),dy=(e.y-p.y)*DEPTH;
-  const over=ease(dx,e.w*.69,e.w*.3)*ease(dy,-22,31)*ease(dy,e.h+35,e.h*.67);
-  return 1-over*.79;
-}
 export function propShadow(c,e,g,art){
   if(e.kind==='pit')return;
   const tall=e.mat==='tree'||e.h>130;
@@ -54,7 +47,8 @@ export function prop(c,e,g,art){
   const f=1-life,tree=e.mat==='tree',angle=cos(e.hitA);
   const sway=(sin(g.time*1.86+e.phase)+.32*cos(g.time*3.17+e.phase))* (tree?.012:leaf?.054:0);
   c.save();c.translate(e.x,e.y*DEPTH);
-  c.globalAlpha=obscurity(e,g)*ease(life,0,.54);
+  c.globalAlpha=ease(life,0,.54);
+  const rigid=e.mat==='rock'&&e.kind!=='lamp';
   const growth=maturity(e,g);
   if(growth<1){
     // Pigment seeps upward in irregular bands. Leave the base planted.
@@ -67,20 +61,21 @@ export function prop(c,e,g,art){
       c.lineTo(x,-h+sin(k*2.7+e.phase)*e.h*.06*(1-growth));
     }
     c.lineTo(e.w,e.h);c.closePath();c.clip();
-    c.scale(1,.81+.19*growth);
+    if(!rigid)c.scale(1,.81+.19*growth);
   }
   if(e.kind==='lotus')c.translate(sin(g.time*1.77+e.phase)*2,cos(g.time*1.62+e.phase)*1.9);
   if(e.kind==='lamp')glow(c,0,-e.h*.52,43,'#ffda6a',.54+.16*sin(g.time*3.1));
   const slash=e.tilt*sin((1-e.tilt)*13);
-  c.translate(slash*angle*4,slash*2);
+  if(!rigid)c.translate(slash*angle*4,slash*2);
+  else if(e.kind==='rock'&&!g.fx.reduced)c.translate(slash*angle*1.45,slash*.7);
   if(tree||leaf){
     c.transform(1,0,sway-.048*angle*slash,1,0,0);
     c.rotate((angle>=0?1:-1)*f*f*(tree?1.54:1.13));
   }
   const scaleX=(e.kind==='pit'?1+f*.12:1+.06*f),scaleY=tree?1-f*.4:1-f*f*.88;
-  c.scale(e.flip*scaleX,scaleY);
+  c.scale(e.flip*(rigid?1:scaleX),rigid?1:scaleY);
   sprite(c,s,e.w,e.h);
-  if(e.flash>0){
+  if(e.flash>0&&!(rigid&&g.fx.reduced)){
     c.save();c.globalAlpha*=clamp(e.flash/.067)*.94;
     sprite(c,s,e.w,e.h,'white');c.restore();
   }

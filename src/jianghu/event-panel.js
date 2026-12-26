@@ -84,7 +84,7 @@ export class EventPanel{
   show(model){
     const fresh=!this.active,phase=model.phase,actions=model.actions||[];
     const signature=JSON.stringify([phase,model.event,model.place,model.who,model.title,model.body,
-      model.aside,model.actor,model.icon,model.status,model.witness,actions]);
+      model.aside,model.actor,model.icon,model.status,model.witness,model.bloom,actions]);
     if(!fresh&&signature===this.signature)return;
     this.signature=signature;
     const state=eyes[model.witness]?model.witness:'';
@@ -100,6 +100,7 @@ export class EventPanel{
     if(updated)this.revision++;
     this.phase=phase;this.state=state;this.actions=actions;this.ids=ids;this.event=model.event;
     this.scene.dataset.phase=phase;this.scene.dataset.eye=state;
+    this.scene.classList.toggle('bloom',!!model.bloom);
     write(this.heading,model.event||this.eventTitle);
     write(this.place,model.place||phases[phase]);
     write(this.caption,phase==='talk'&&model.who?model.who:model.title||model.who||phases[phase]);

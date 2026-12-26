@@ -1,7 +1,7 @@
 import {stele,windFront} from './yan/arena.js';
 import {drawHero,heroShadow} from '../swordsman.js';
 import {slash,groundFx,frontFx} from '../draw-fx.js';
-import {skillFloor} from '../skill-ink.js';
+import {skillFloor,resourceStrip} from '../skill-ink.js';
 import {floaters} from '../ink-impact.js';
 import {DEPTH,HEIGHT,clamp,CAPTION_LIFT} from '../math.js';
 import {actor,line,disc,poly} from './actors.js';
@@ -137,4 +137,5 @@ export function paint(c,g,f){
   }
   if(p.counterUntil>t)badge(c,p.x,p.y*DEPTH-CAPTION_LIFT,'反击',teal);
   c.restore();
+  resourceStrip(c,g);
 }

@@ -109,7 +109,8 @@ test('preview import, autosave and removal never touch the live slot on a shared
   const original=live.read(0).raw;
   assert.equal(dev.read(0).raw,null);
   dev.import(0,original);
-  dev.open(0,dev.read(0).raw);g.run.earn(1);dev.save(g);
+  dev.open(0,dev.read(0).raw);
+  const imported=restore(dev.read(0).data);imported.run.earn(1);dev.save(imported);
   assert.notEqual(dev.read(0).raw,original);assert.equal(live.read(0).raw,original);
   dev.remove(0,dev.read(0).raw);
   assert.equal(dev.read(0).raw,null);assert.equal(live.read(0).raw,original);

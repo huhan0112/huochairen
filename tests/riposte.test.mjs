@@ -146,7 +146,8 @@ test('crossing bow and shield lanes need time separation and a walkable bridge e
   prepareMask(g,bow,a);
   bow.timer=b.wind+(160-b.radius)/686-(306-a.radius)/796;
   assert.ok(!reserve(g,shield,b,contains));
-  bow.timer-=.31;
+  bow.timer-=.31;assert.ok(!reserve(g,shield,b,contains));
+  bow.timer-=.06;
   const post=(x,y)=>({x,y,r:32,solid:true});
   g.land.near=()=>[post(-63,0),post(0,-63),post(0,63)];
   const route=escapeRoute(g,b,[bow],contains);

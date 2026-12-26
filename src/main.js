@@ -19,7 +19,11 @@ import {Paper} from './ground.js';
 import {AudioBus} from './sound.js';
 
 import {Ceremony,loadShards,progress} from './attune.js';
-import {Archive,restore,snapshot} from './archive.js';
+import {Archive,restore,snapshot,NAMES} from './archive.js';
+import {newScroll} from './scroll-record.js';
+import {decision,download,lifeText} from './scroll-ui.js';
+import {resetArt} from './weapon-art.js';
+import {TRIAL_HERBS} from './medicine.js';
 import {example} from './seal/trial.js';
 import {gallery,prepare} from './gallery.js';
 import {fieldTouch} from './field-touch.js';
@@ -63,6 +67,7 @@ async function boot(){
   }});
   function openBook(type,fromBag=false){
     if(!g||interrupted||road.active||expedition.active||ceremony||g.p.down)return;
+    if(g.p.action?.kind==='herb'&&type!=='map')return menu.toast('收药后再进入秘境');
     flush();menu.dismiss();save();canvas.inert=true;touch?.update(false,false,false,false);
     expedition.open(g,art,type,{fromBag,paused:pause,guest:book.slot===null,shrine:()=>browse()});
   }
@@ -70,6 +75,7 @@ async function boot(){
   function browse(type=null){
     if(!g||interrupted||road.active||expedition.active||ceremony||g.p.down||pause&&!type)return;
     if(!type&&!atShrine(g))return;
+    if(!type&&g.p.action?.kind==='herb')return menu.toast('收药后再进入丹枫谷');
     flush();menu.dismiss();save();canvas.inert=true;
     touch?.update(false,false,false,false);
     road.enter(g,art,{type,numbers,where:pause?'暂停':'山野',guest:book.slot===null});
@@ -78,6 +84,7 @@ async function boot(){
   const journey=new JourneyUI({game:()=>g,save,flush,draw,sound,toast:(...args)=>menu.toast(...args),
     battle(site){
       if(g.p.down||g.run.choices||pause||interrupted||!g.jianghu||g.jianghu.done(site))return;
+      if(g.p.action?.kind==='herb')return menu.toast('收药后再迎战');
       flush();menu.dismiss();canvas.inert=true;
       expedition.openGuard(g,art,site,{fromBag:false,guest:book.slot===null,paused:false});
     }
@@ -129,18 +136,21 @@ async function boot(){
   // Only the local profiling page requests timing. Never expose a slot,
   // its key or any part of the save payload to the sampler.
   const traceSaves=q.has('inspect')&&q.has('trace');
-  let saveFailed=false;
-  function save(){
+  let saveFailed=false,blocked=false,conflict=false;
+  function save(receipt=''){
     if(!g||book.slot===null)return true;
+    if(blocked||g.ended)return false;
     const at=traceSaves?performance.now():0;
     try{
-      book.save(g);lastSave=g.time;
+      book.save(g,typeof receipt==='string'?receipt:'');lastSave=g.time;
       if(saveFailed)menu.toast('已恢复自动保存');
       saveFailed=false;
       return true;
     }catch(e){
       saveFailed=true;lastSave=g.time;
-      menu.toast((e.message?.startsWith('其他窗口')?e.message:'本地保存失败，请检查存储空间')+'。Shift + Esc 可放弃未保存进度返回。',true);
+      conflict=!!e.message?.startsWith('其他窗口');
+      if(conflict)queueMicrotask(()=>{if(!blocked&&g&&!g.ended)save.hold('画卷已在另一窗口改动',()=>{})});
+      else if(!receipt)menu.toast('本地保存失败，请检查存储空间。Shift + Esc 可放弃未保存进度返回。',true);
       return false;
     }finally{
       if(traceSaves)window.dispatchEvent(new CustomEvent('inkbound:save',{
@@ -148,9 +158,48 @@ async function boot(){
       }));
     }
   }
+  save.preserve=()=>{if(!book.preserve())menu.toast('副本未能保存，主卷仍可继续写入')};
+  save.blocked=()=>blocked;
+  save.hold=(label,retry,abandon=null)=>{
+    if(blocked)return;
+    blocked=true;flush();sound.pause(true);menu.dismiss();
+    const resume=fn=>()=>{blocked=false;sound.pause(pause||document.hidden);fn()};
+    const show=()=>{
+      const actions=conflict?[]:[['重试保存',resume(retry),'primary']];
+      if(book.raw&&g.scroll?.mode==='normal')actions.push(['导出上次有效画卷',()=>{
+        download(NAMES[book.slot],book.raw);show();
+      }]);
+      // When the draft lives on the game itself, reload with writes still
+      // fenced. Blur, visibilitychange and pagehide all attempt autosaves.
+      const discard=conflict||!abandon?()=>location.reload():resume(abandon);
+      actions.push([conflict?'载入最新画卷':'放弃本次结果',()=>decision('确认离开？','本次未写入的结果将丢失，已保存的进度不受影响。',[
+        ['返回',show],['确认放弃',discard,'danger']],{locked:true}),'danger']);
+      decision(conflict?'画卷已在另一窗口改动':'未写入 · 奖励尚未入袋',label+'\n'+
+        (conflict?'此页无法覆盖新记录。':'请检查存储空间。结果仅保留在当前窗口，强行关闭会丢失。'),actions,{locked:true});
+    };
+    show();
+  };
+  function checkpoint(receipt,label){
+    if(!save(receipt))save.hold(label,()=>checkpoint(receipt,label));
+  }
+  function endScroll(){
+    blocked=true;flush();sound.pause(true);
+    const name=NAMES[book.slot];
+    let d;
+    try{d=book.end(g)}catch(e){
+      const changed=e.message?.startsWith('其他窗口');
+      decision('终局未写入',changed?'此槽已变化，不能覆盖另一份画卷。':'山野身亡，战斗已停止。请释放存储空间后重试。关闭窗口会丢失这次终局。',
+        changed?[['载入最新画卷',()=>location.reload()]]:[['重试写入',endScroll,'primary']],{locked:true});
+      return;
+    }
+    const leave=()=>{blocked=false;back(true)};
+    decision('墨尽 · 此行已终',lifeText(name,d),[['回看生平',()=>decision('绝命画卷',lifeText(name,book.pending||d),[
+      ['返回选卷',leave,'primary'],['导出生平',()=>{download(name+'-生平',JSON.stringify(book.pending||d));leave()}]],{locked:true})],
+      ['返回选卷',leave,'primary']],{locked:true});
+  }
   function play(i,file){
     if(interrupted)return false;
-    flush();pause=false;saveFailed=false;
+    flush();pause=false;saveFailed=blocked=conflict=false;
     // A guest runs the very same overworld and challenge, without a slot.
     if(file.showcase)file={data:tourData(),raw:null,showcase:true};
     if(file.ferry)file={data:ferryTour(),raw:null,ferry:true};
@@ -168,6 +217,9 @@ async function boot(){
     }
     if(!next.travel)new FieldKit().attach(next);
     next.passage??=new Passage(next);
+    if(i!==null){next.scroll??=newScroll(file.mode||'normal',file.data?1:2);next.saveScroll=save}
+    else if(!file.showcase)next.travel.book.herbs=TRIAL_HERBS;
+    resetArt(next.p);
     if(!next.travel.fitted)next.travel.restyle(next.p);
     if(!next.jianghu&&!file.visit&&!file.ferry&&!file.showcase){
       next.jianghu=new Wanderings(next,null,{demo:!!file.jianghu});
@@ -181,12 +233,16 @@ async function boot(){
     next.openedAt=next.time;next.notedLevel=next.run.level;
     const view=new Renderer(context,art,next,paper,touch?.88:WIDE_ZOOM);
     cancelAnimationFrame(warming);paper=freshSeed=null;
-    book.open(i,file.raw);g=next;renderer=view;g.fx.reduced=reduced;g.fx.shakeScale=shakeScale;
+    book.open(i,file.raw);
+    if(i!==null&&(!file.data||file.legacy)){
+      if(file.legacy)save.preserve();
+      book.save(next,file.legacy?'upgrade/'+file.data.schema:'create');
+    }
+    g=next;renderer=view;g.fx.reduced=reduced;g.fx.shakeScale=shakeScale;
     g.feedback.visible=numbers;
     ceremony=null;canvas.style.cursor='crosshair';
     sound.pause(false);
     if(g.run.choices)beginChoice();
-    if(!file.data)save();
     lastSave=g.time;draw();
     if(next.showcase)browse('bag');
     if(file.ferry)openBook('gate');
@@ -219,7 +275,7 @@ async function boot(){
       }
       interrupted=false;flush();draw();
       if(!g)menu.show();
-      sound.pause(!g||pause||document.hidden||expedition.active&&!expedition.fighting||road.active&&road.screen.scene!=='fight');
+      sound.pause(!g||blocked||pause||document.hidden||expedition.active&&!expedition.fighting||road.active&&road.screen.scene!=='fight');
       menu.toast('画面已恢复');
     }catch(error){
       if(id!==revision)return;
@@ -241,11 +297,12 @@ async function boot(){
     ceremony=new Ceremony(renderer,shards);
     canvas.style.cursor='default';
     sound.play('rise');
-    save();
+    checkpoint('offer/'+g.stats.downs+'/'+g.run.level,'成长碎片已确定，等待写入');
   }
   function choose(i){
     if(ceremony?.choose(i)){
-      canvas.style.cursor='default';heldCard=-1;click=false;save();
+      canvas.style.cursor='default';heldCard=-1;click=false;
+      checkpoint('choice/'+g.stats.downs+'/'+g.run.history.length,'已选定本次成长，等待写入');
     }
   }
   function input(){
@@ -256,7 +313,8 @@ async function boot(){
     const ax=((mx-innerWidth*.5)/renderer.scale+focus.dx)/focus.zoom+g.cam.x-g.p.x;
     const ay=(((my-innerHeight*.5)/renderer.scale+focus.dy)/focus.zoom+AIM_LIFT)/DEPTH+g.cam.y-g.p.y;
     const aim=mx===null||hypot(ax,ay)<10?null:atan2(ay,ax);
-    const result={mx:x/l,my:y/l,aim,fire:left||keys.has('KeyJ'),skill,evade,sword,click,guard};
+    const result={mx:x/l,my:y/l,aim,fire:left||keys.has('KeyJ'),skill,evade,sword,click,guard,
+      charge:keys.has('Space'),drink:keys.delete('dose')};
     guard=click=false;skill=evade=sword=null;
     return result;
   }
@@ -305,11 +363,11 @@ async function boot(){
   });
   window.addEventListener('pointercancel',flush);
   window.addEventListener('blur',()=>{flush();save();sound.pause(true)});
-  window.addEventListener('focus',()=>sound.pause(interrupted||pause||expedition.active&&!expedition.fighting||road.active&&road.screen.scene!=='fight'));
-  window.addEventListener('pagehide',()=>save());
+  window.addEventListener('focus',()=>sound.pause(blocked||interrupted||pause||expedition.active&&!expedition.fighting||road.active&&road.screen.scene!=='fight'));
+  window.addEventListener('pagehide',e=>{save();if(!e.persisted)book.lock.free()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();save()}});
   window.addEventListener('keydown',e=>{
-    if(interrupted||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(interrupted||blocked||e.ctrlKey||e.altKey||e.metaKey)return;
     if(expedition.active){expedition.key(e);return}
     if(road.active){road.key(e);return}
     if(journey.active){journey.key(e);return}
@@ -326,7 +384,8 @@ async function boot(){
     sound.unlock();
     if(k==='Escape'){
       if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});return}
-      back(e.shiftKey&&saveFailed);return;
+      if(e.shiftKey&&saveFailed){decision('放弃未保存的进度？','将回到上次写入的画卷。',[['取消'],['放弃并返回',()=>back(true),'danger']]);return}
+      back(false);return;
     }
     if(k==='KeyM'){sound.mute();return}
     if(k==='KeyL'&&!pause&&!ceremony&&!g.p.down&&g.jianghu){e.preventDefault();journey.openLedger();return}
@@ -364,6 +423,7 @@ async function boot(){
     keys.add(k);
     if(k==='ShiftLeft'||k==='ShiftRight')evade='dash';
     if(k==='KeyJ')click=true;
+    if(k==='KeyR')keys.add('dose');
     if(skillKey(k))skill=collectSkill(skill,skillKey(k));
     if(k==='KeyG'){
       if(!g.passage.toggleGuide(g))menu.toast(g.passage.muted||g.passage.known.size?'已收起指引 · G 恢复':'尚未发现地标 · T 查看山河图');
@@ -382,7 +442,7 @@ async function boot(){
     renderer.resize();if(expedition.active)expedition.resize();if(ceremony)ceremony.capture();draw();
   });
   function step(dt,controls=null){
-    if(!g||road.active||interrupted||document.hidden)return;
+    if(!g||blocked||road.active||interrupted||document.hidden)return;
     if(expedition.active){expedition.step(dt,controls);return}
     if(journey.active){journey.update(dt);return}
     if(pause)return;
@@ -398,7 +458,14 @@ async function boot(){
     const before=g.stats.downs,finds=g.travel.book.fieldDrops,epoch=g.passage.epoch;
     const action=controls||input();
     g.tick(dt,action);
-    if(g.jianghu?.message){menu.toast(g.jianghu.message);g.jianghu.message='';save()}
+    if(g.ended){endScroll();return}
+    if(blocked)return;
+    if(g.jianghu?.message){menu.toast(g.jianghu.message);g.jianghu.message='';if(!g.jianghu.unwritten)save()}
+    if(g.jianghu?.unwritten){
+      const id=g.jianghu.unwritten;g.jianghu.unwritten=null;
+      checkpoint('reveal/'+id,'破岩与藏物记录等待写入');
+      if(blocked)return;
+    }
     if(!g.run.choices&&g.notedLevel!==g.run.level){
       g.notedLevel=g.run.level;
       if(g.run.level===5)menu.toast('丹枫谷初印已开 · T 查看山河图');

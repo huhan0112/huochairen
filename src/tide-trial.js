@@ -85,7 +85,8 @@ export class TideTrial extends SealTrial{
     if(!Number.isInteger(index)||!GOODS[index])throw Error('关次无效');
     const kit=field.travel;
     super(0,{gear:kit.gear,series:kit.series,sword:kit.sword,sound,reduced:field.fx.reduced,
-      travel:{passage:field.passage,run:field.run.snapshot(),look:field.p.look,sword:kit.sword,kit}});
+      travel:{field,passage:field.passage,run:field.run.snapshot(),look:field.p.look,sword:kit.sword,kit}});
+    this.doseLimit=index===2;
     this.origin=field;this.index=index;this.rule={level:10,boss:156,name:GOODS[index].phase};
     this.waves=new TideWaves(index);
     this.fx.shakeScale=field.fx.shakeScale;this.feedback.visible=field.feedback.visible;
@@ -109,8 +110,11 @@ export function challenge(field,sound){
   if(!field.passage.canEnter(field))return null;
   return new TideTrial(field.passage.stage,field,sound);
 }
-export function completeRoom(field,game){
+export function completeRoom(field,game,save=()=>true){
   if(!(game instanceof TideTrial)||game.origin!==field||game.status!=='won'||!game.waves.defeated)return false;
-  return field.passage.settle(game.index);
+  const p=field.passage,epoch=p.epoch;
+  if(!p.settle(game.index))return false;
+  try{if(save('tide/'+game.index))return true}catch{}
+  p.stage=game.index;p.epoch=epoch;return false;
 }
 export const swellProgress=(s,g)=>clamp((g.time-s.at+STEP)/1.03);

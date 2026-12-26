@@ -24,6 +24,8 @@ import {inField,basicCut,fieldBlock,contactResponse,resisting,openingBlow,
   BASIC_DAMAGE,CRITICAL_DAMAGE,WOUND_GUARD,HEAL_AMOUNT,REGEN_DELAY} from './field-balance.js';
 
 import {Journey,killXP,pressure,MAX_LEVEL} from './growth.js';
+import {resetArt,updateArt,startCharge,releaseCharge,interruptCharge,extendChain} from './weapon-art.js';
+import {cancelDrink,startDrink,resolveDrink,elapseMedicine,doseProblem,tell} from './medicine.js';
 
 // Speed changes warp recovery most and the active span least. Time is always
 // absolute within a stroke, so a level-up cannot retime a blade in flight.
@@ -37,30 +39,32 @@ function nextTime(ac,dt){
     u<ac.cut.chain?b+(u-end)*(ac.cut.chain-b)/(ac.cut.chain-end):u;
   return ac.dur*f;
 }
-export const NEUTRAL=Object.freeze({mx:0,my:0,aim:null,fire:false,click:false,auto:false,skill:null,evade:null,guard:false,sword:null});
+export const NEUTRAL=Object.freeze({mx:0,my:0,aim:null,fire:false,click:false,auto:false,skill:null,evade:null,guard:false,sword:null,charge:false,drink:false});
 export function fighter(){
   const p={x:0,y:0,a:.23,vx:0,vy:0,kx:0,ky:0,moveA:0,run:0,phase:0,clock:0,
     action:null,formHistory:[],formIndex:0,lastForm:-10,wait:0,queued:0,evade:null,dodgeBuffer:0,rollCD:0,dashCD:0,
     cooldown:{q:0,e:0},recharge:{q:0,e:0},pendingSkill:null,skillNotice:{q:null,e:null},
     weapon:SWORDS[0],swap:null,special:0,transition:1,blendTime:.07,guardBuffer:0,guardCD:0,counterUntil:0,
-    freeze:0,recoil:0,recoilA:0,immune:0,wound:0,hp:100,maxHP:100,heal:0,down:0,ghost:0,stepIndex:0};
+    freeze:0,recoil:0,recoilA:0,immune:0,wound:0,hp:100,maxHP:100,heal:0,down:0,ghost:0,stepIndex:0,
+    chargeRest:0,doseRest:0,chargeHeld:false,drinkHeld:false};
+  resetArt(p);
   p.pose=poseAt(p);cloth(p,STEP);
   return p;
 }
 export class Game{
-  constructor({seed='paint',sound=()=>{},quiet=false,wide=false}={}){
+  constructor({seed='paint',sound=()=>{},quiet=false,wide=false,layout=wide?2:1}={}){
     this.p=fighter();
     this.run=new Journey();
     this.waves=new Waves(seed);this.lastCombat=-10;this.flow=0;
     this.difficulty=pressure(0,1);
     this.lights=[];this.lastChime=-1;this.lastEarn=-1;
     this.chime=0;this.deathNotice=0;this.editRev=0;
-    this.land=new Land(seed,wide);this.land.stream(0,0);
+    this.land=new Land(seed,wide,layout);this.land.stream(0,0);
     this.cam={x:0,y:-CAMERA_LIFT,halfW:710,halfH:562};
     this.fx=new Effects();this.feedback=new Feedback();this.sound=sound;
     this.time=0;this.age=0;this.started=false;this.quiet=quiet;
     this.tailwind=this.windCD=this.ward=this.wardCD=0;
-    this.foes=[];this.changed=new Set();
+    this.foes=[];this.arrows=[];this.changed=new Set();
     this.hurtFlash=0;this.spawnIn=.28;this.seq=0;this.killsToHeal=0;
     this.stats={killed:0,broken:0,cut:0,strikes:0,hits:0,dashes:0,rolls:0,downs:0,hurt:0,blocked:0,
       perfect:0,parries:0,counters:0,breaks:0,executions:0};
@@ -104,9 +108,9 @@ export class Game{
     }
   }
   tick(dt,input=NEUTRAL){
-    if(this.run.choices)return;
+    if(this.run.choices||this.ended||this.dosePending)return;
     const p=this.p,cam=this.cam;
-    if(input.mx||input.my||input.fire||input.click||input.evade||input.guard||input.auto||input.skill)this.started=true;
+    if(input.mx||input.my||input.fire||input.click||input.evade||input.guard||input.auto||input.skill||input.drink||input.charge)this.started=true;
     this.time+=dt;
     if(this.started)this.age+=dt;
     this.difficulty=pressure(this.age,this.run.level);
@@ -133,12 +137,17 @@ export class Game{
     else this.player(dt,input);
     this.land.wildlife(p,dt);
     if(this.started&&!this.quiet&&!p.down)swarm(this,dt);
+    if(this.ended)return;
     if(!p.down){
       if(this.passage){
         if(this.started)this.passage.advance(dt);
         this.passage.observe(this,this.started);
       }
       this.advanceLevel();
+      // A last hit and a swallow can share the same simulation step. Prepare
+      // the offer first so the medicine receipt never serializes excess XP.
+      if(inField(this))resolveDrink(this);
+      if(this.dosePending)return;
     }
     this.jianghu?.update(this,dt);
     if(!this.started)for(const e of this.foes)e.anim+=dt*2.6;
@@ -162,6 +171,9 @@ export class Game{
   }
   timers(dt){
     const p=this.p;
+    updateArt(p,this.time);
+    if(this.started&&!p.down)elapseMedicine(this,dt);
+    p.chargeRest=max(0,p.chargeRest-dt);p.doseRest=max(0,p.doseRest-dt);
     for(const k of ['recoil','immune','wound','rollCD','dashCD','guardCD','guardBuffer','wait','queued','dodgeBuffer','special','ghost'])p[k]=max(0,p[k]-dt*(k==='recoil'?6.1:1));
     for(const key of ['q','e'])if(p.cooldown[key]>0)p.cooldown[key]=max(0,p.cooldown[key]-dt);
     if(p.pendingSkill)expireSkill(p,this.time);
@@ -202,6 +214,7 @@ export class Game{
     return input.mx||input.my?atan2(input.my,input.mx):p.a;
   }
   startEvade(kind,dir){
+    extendChain(this);
     const p=this.p,roll=kind==='roll';
     changePose(p,roll?.07:.058);
     p.a=p.moveA=dir;
@@ -224,7 +237,7 @@ export class Game{
     p.formHistory.unshift(cut.id);
     if(p.formHistory.length>15)p.formHistory.pop();
     p.lastForm=p.clock;p.formIndex++;
-    const rate=cut.slot?min(1.32,1+(this.run.stats.speed-100)*.0025):this.run.stats.speed/100;
+    const rate=cut.charged?1:cut.slot?min(1.32,1+(this.run.stats.speed-100)*.0025):this.run.stats.speed/100;
     if(cut.slot){
       p.cooldown[cut.slot]=p.recharge[cut.slot]=cut.cool;
       this.lastSkill={cut,at:this.time};
@@ -233,48 +246,58 @@ export class Game{
     if(cut.slot)p.blendTime=min(.085,cut.dur*(cut.active[0]-.03))/rate;
     p.a=a;
     // An outfit changed between frames cannot change a blade already in motion.
-    p.action={kind:'attack',cut,rootX:p.x,rootY:p.y,sample:this.practice?.group||0,power:this.run.stats.power,crit:this.run.stats.crit,t:0,dur:cut.slot?cut.dur:cut.dur/w.speed,rate,elapsed:0,dir:a,entry:a,pass:0,window:passBounds(cut,0),hit:new Set(),
-      confirmed:false,swung:false,prev:null,trail:null,school:p.school,counter:p.counterUntil>this.time};
+    p.action={kind:'attack',cut,rootX:p.x,rootY:p.y,sample:this.practice?.group||0,power:this.run.stats.power,crit:this.run.stats.crit,t:0,dur:cut.slot||cut.charged?cut.dur:cut.dur/w.speed,rate,elapsed:0,dir:a,entry:a,pass:0,window:passBounds(cut,0),hit:new Set(),
+      confirmed:false,swung:false,prev:null,trail:null,school:p.school,counter:!cut.charged&&p.counterUntil>this.time};
     p.counterUntil=0;
     p.queued=0;p.special=0;p.wait=0;
     this.stats.strikes++;
   }
   endAction(){
     const p=this.p,ac=p.action;
-    if(ac.kind==='attack'||ac.kind==='guard')p.wait=.31;
+    if(ac.kind==='attack'||ac.kind==='guard'||ac.kind==='herb'||ac.kind==='lower')p.wait=.31;
     else {p.special=.22;p.specialKind=ac.kind}
     changePose(p,ac.kind==='roll'?.094:ac.kind==='attack'?.112*massOf(p.weapon).carry:.112);
     p.action=null;
   }
   player(dt,input){
     const p=this.p,old=p.action;
+    const charge=input.charge&&!p.chargeHeld,drink=input.drink&&!p.drinkHeld;
+    p.chargeHeld=!!input.charge;p.drinkHeld=!!input.drink;
+    const held=old?.kind==='charge',herb=old?.kind==='herb';
+    const committed=held||herb||old?.kind==='lower'||old?.cut?.charged;
     const moving=!!(input.mx||input.my);
     const fire=input.fire||input.auto&&(!this.ring||this.foes.some(e=>!e.dead&&!e.withdraw&&dist(e,p)-e.r<201));
     const moveDir=moving?atan2(input.my,input.mx):p.a;
     // Buffer one edge, including through local hit-stop. Aim belongs to the
     // press; the blade and stats belong to the eventual release after a swap.
-    if(input.skill)requestSkill(p,input.skill,input.aim??(moving?moveDir:p.a),this.time);
-    if(input.click)p.queued=old?max(.19,old.dur-old.t+.09):.19;
+    if(input.skill&&!committed)requestSkill(p,input.skill,input.aim??(moving?moveDir:p.a),this.time);
+    if(input.click&&!committed)p.queued=old?max(.19,old.dur-old.t+.09):.19;
     if(input.evade){p.evade=input.evade;p.dodgeBuffer=.235}
     if(input.guard&&p.guardCD<.105)p.guardBuffer=.115;
-    if(input.sword!=null&&SWORDS[input.sword])p.swap=SWORDS[input.sword];
+    if(committed)p.swap=p.wearSwap??null;
+    else if(input.sword!=null&&SWORDS[input.sword])p.swap=SWORDS[input.sword];
     else if(input.sword===3&&this.travel?.quickSword())p.swap=this.travel.quickSword();
     const evade=p.dodgeBuffer>0?p.evade:null;
     const progress=old?old.t/old.dur:0;
-    const ready=!old||old.kind==='attack'&&(progress<.17||progress>=defencePoint(p.weapon,old.cut))||
+    const ready=!old||held||herb&&(old.t<.30-1e-7||old.t>=.85-1e-7)||
+      old.kind==='attack'&&!old.cut.charged&&(progress<.17||progress>=defencePoint(p.weapon,old.cut))||
       old.kind==='dash'&&progress>.74||old.kind==='roll'&&progress>.86||
       old.kind==='guard'&&(old.used||progress>=.79);
     if(evade&&ready&&p[evade+'CD']<=0)this.startEvade(evade,this.aim(input,true));
     else if(p.guardBuffer>0&&ready&&!p.guardCD)guard(this,this.aim(input));
+    if(held&&p.action!==old)p.chargeRest=.35;
+    if(held&&p.action===old&&(!input.charge||old.t>=1.4-1e-7))releaseCharge(this);
+    if(drink&&p.action&&(committed||old?.kind!=='attack'||progress<old.cut.chain))tell(this,'收招后再取药');
     if(p.action!==old&&p.pendingSkill)cancelSkill(p,this.time);
     // Local hit-stop only; input and environment keep clocking.
     if(p.freeze>0){p.freeze=max(0,p.freeze-dt);return}
     p.clock+=dt;
     const want=p.pendingSkill;
     const cast=want&&p.cooldown[want.slot]<=0;
-    const chain=fire||p.queued>0||cast;
+    const chain=fire||p.queued>0||cast||old?.kind==='attack'&&
+      (drink&&!doseProblem(this)||charge&&p.weapon.art==='weight'&&!p.chargeRest&&!p.wound);
     if(p.action===old&&old){
-      const stop=chain?(old.kind==='attack'?cast&&!old.cut.slot?Math.min(old.cut.chain,old.cut.active[1]+.025):old.cut.chain:old.kind==='dash'?.65:
+      const stop=committed?1:chain?(old.kind==='attack'?cast&&!old.cut.slot?Math.min(old.cut.chain,old.cut.active[1]+.025):old.cut.chain:old.kind==='dash'?.65:
         old.kind==='guard'?old.deflected!=null?(old.deflected+.066)/old.dur:.92:.855):1;
       if(progress>=stop||old.hold){
         // Extra recovery is an opt-in practice control. An evade above can
@@ -286,20 +309,24 @@ export class Game{
       }
     }
     if(!p.action){
-      if(p.swap){
+      p.swap??=p.wearSwap;
+      const switching=p.swap&&p.swap!==p.weapon;
+      if(p.swap&&!cast){
         if(p.swap!==p.weapon){
           const message=switchLabel(p.weapon,p.swap,this.travel?.gear||this.gear,
             this.travel?.blade?.q??this.travel?.book.best[5],this.travel?.blade?.name??this.steel?.name);
-          p.weapon=p.swap;this.travel?.swapped(this);this.sound('swap');
+          p.weapon=p.swap;updateArt(p,this.time);this.travel?.swapped(this);this.sound('swap');
           this.swapNotice={at:this.time,text:message};
           this.fx.flash(p.x+p.pose.blade.guard[0]*HERO_SCALE,p.y+p.pose.blade.guard[1]*HERO_SCALE,p.pose.blade.guard[2]*HERO_SCALE,45,p.a,p.weapon.edge,.18);
         }
-        p.swap=null;
+        p.swap=p.wearSwap=null;
       }
       if(cast){
         p.pendingSkill=null;
         this.startAttack(want.dir,{...input,skill:want.slot});
-      }else if(!want&&(fire||p.queued>0))this.startAttack(this.aim(input),input.skill?{...input,skill:null}:input);
+      }else if(!want&&!switching&&drink&&startDrink(this)){}
+      else if(!want&&!switching&&charge&&startCharge(this,this.aim(input))){}
+      else if(!want&&!switching&&(fire||p.queued>0))this.startAttack(this.aim(input),input.skill?{...input,skill:null}:input);
     }
     const ac=p.action;
     const next=ac?.hold?ac.t:ac?nextTime(ac,dt):0;
@@ -314,7 +341,7 @@ export class Game{
         // At high attack speeds the clock is warped. Count the additional
         // 60 ms in real time and lock the direction on the first contact.
         if(redirect&&t>=cut.active[0]*.88&&ac.turnUntil==null)ac.turnUntil=this.time+.06;
-        if((t<cut.active[0]*.88+extraAim||redirect&&!ac.confirmed&&this.time<ac.turnUntil)&&fire&&!cut.slot){
+        if((t<cut.active[0]*.88+extraAim||redirect&&!ac.confirmed&&this.time<ac.turnUntil)&&fire&&!cut.slot&&!cut.charged){
           // Don't chase a second target behind the hand during a windup.
           // A deliberate reversal will start with the next strike.
           const delta=wrap(this.aim(input)-ac.entry);
@@ -360,7 +387,12 @@ export class Game{
           this.sound(cut.turn||cut.strong?'heavy':cut.thrust?'thrust':'swish',p.weapon.speed*(cut.tone||1));
           ac.swung=true;
         }
-      }else if(ac.kind==='guard'){
+      }else if(ac.kind==='charge'){
+        ac.dir=p.a=angleMix(p.a,this.aim(input),decay(14,dt));control=.38;
+        if(!ac.full&&ac.t>=.8-1e-7){ac.full=true;this.sound('clink',.82)}
+      }else if(ac.kind==='herb'){control=ac.t<.3?.45:.30}
+      else if(ac.kind==='lower'){control=.52}
+      else if(ac.kind==='guard'){
         control=.44;
       }else {
         normal=false;
@@ -501,7 +533,9 @@ export class Game{
       const prev=ac.prev||sample;
       const slices=Math.ceil(hypot(outer[0]-prev.outer[0],outer[1]-prev.outer[1])/12)||1;
       const range=p.weapon.length+165+(cut.wind||0);
-      const candidates=[...this.foes,...this.land.animals,...this.land.near(p.x,p.y,range)];
+      const foes=p.intent||p.weapon.dual?[...this.foes].sort((a,b)=>
+        Number(b===p.focus)-Number(a===p.focus)||dist(a,p)-dist(b,p)||a.id-b.id):this.foes;
+      const candidates=[...foes,...this.land.animals,...this.land.near(p.x,p.y,range)];
       for(const e of candidates){
         if(e.dead||ac.hit.has(e)||abs(e.x-p.x)>range+e.r||abs(e.y-p.y)>range+e.r)continue;
         for(let j=1;j<=slices;j++){
@@ -540,6 +574,7 @@ export class Game{
     ac.prev=sample;
   }
   hit(e,a,pt,ac){
+    if(e.dead)return;
     const p=this.p,c=ac.cut;
     const strong=!!(c.thrust||c.turn||c.strong),leaf=e.mat==='leaf';
     const growth=this.run.stats;
@@ -550,11 +585,16 @@ export class Game{
     const base=c.damage*(e.mat==='shade'&&basicCut(ac)?BASIC_DAMAGE:1);
     const dmg=p.weapon.power*(base+extra)*(ac.power??growth.power)/100*(critical?CRITICAL_DAMAGE:1)*(blocked?.3:1);
     const stone=e.mat==='rock'||e.mat==='earth',wood=e.mat==='tree';
-    e.hp=max(0,e.hp-dmg);e.dead=e.hp<=0;
-    e.hitA=a;e.flash=leaf?.074:.109;e.stun=leaf?.015:c.hitstop+.037;
+    const oldHP=e.hp;
+    e.hp=max(0,e.hp-dmg);e.dead=e.hp<=0;ac.noPressure=e.hp>=oldHP;
+    e.hitA=a;e.flash=leaf?.074:.109;
+    const previousStun=e.stun||0;
+    e.stun=leaf?.015:c.hitstop+.037;
+    if(e.mat==='shade'&&inField(this)&&!e.dead&&!blocked&&basicCut(ac)&&
+      (e.state==='recover'||e.restUntil>this.time))e.stun=max(e.stun,previousStun);
     e.tilt=strong?1.32:1;
     if(e.dead){
-      e.fall=e.deathTime=e.mat==='tree'?.435:e.mat==='rock'?.309:leaf?.133:.222;
+      e.fall=e.deathTime=e.mat==='tree'?.435:e.mat==='rock'?.60:leaf?.133:.222;
     }
     if(e.mat==='shade'||e.animal){
       const mass=massOf(p.weapon);
@@ -588,6 +628,10 @@ export class Game{
         if(e.dead){
           // Death cancels the attack and its pose atomically. A renderer can
           // observe the corpse on this tick, before the next AI update.
+          if(inField(this)&&e.state==='rush'&&e.move?.kind==='arrow'&&!e.move.spent){
+            const {x,y,kind,mat,strength,timer,move}=e;
+            this.arrows.push({x,y,kind,mat,strength,timer,move,state:'rush',anim:0});
+          }
           e.move=null;e.state='fallen';e.timer=0;
         }
         else if(e.move){
@@ -602,14 +646,12 @@ export class Game{
         if(e.dead){
           if(p.focus===e)p.focus=null;
           this.stats.killed++;this.waves.killed(this,e);
-          if(!e.withdraw){
-            this.grant(e);
-            if(!this.ring){
-              const interval=healInterval(this.run.level,this.age);
-              this.killsToHeal+=Math.min(interval,e.credit??1);
-              if(this.killsToHeal>=interval){
-                this.killsToHeal-=interval;this.heal(HEAL_AMOUNT);
-              }
+          this.grant(e);
+          if(!this.ring){
+            const interval=healInterval(this.run.level,this.age);
+            this.killsToHeal+=Math.min(interval,e.credit??1);
+            if(this.killsToHeal>=interval){
+              this.killsToHeal-=interval;this.heal(HEAL_AMOUNT);
             }
           }
         }
@@ -636,12 +678,14 @@ export class Game{
       }else if(pause>(ac.stop||0)){
         p.freeze+=pause-(ac.stop||0);ac.stop=pause;
       }
-      if(!ac.confirmed){ac.confirmed=true;
-      this.sound(e.mat==='rock'||e.mat==='earth'?'stone':e.mat==='tree'?'wood':e.dead?'shatter':'hit',strong?.88:1);}
+      if(!ac.confirmed){
+        ac.confirmed=true;
+        if(!ac.accent&&!blocked&&e.blockAt!==this.time&&!(e.dead&&e.elite))
+          this.sound(stone?'stone':wood?e.dead?'crack':'wood':e.dead?'shatter':'hit',strong?.88:1);
+      }
     }else if(leaf&&!ac.rustle){this.sound('grass');ac.rustle=true}
     if((stone||wood)&&!ac.contact){
       resist(p,ac,stone?1:.62,a,this.fx.reduced);
-      if(stone||e.dead)this.sound(stone?'clink':'crack',strong?.88:1);
     }
     if(e.mat==='shade'){
       resist(p,ac,blocked?1.15:e.elite?.84:e.dead?.31:.53,a,this.fx.reduced);
@@ -681,6 +725,10 @@ export class Game{
     p.recoilA=a;p.recoil=1;p.immune=WOUND_GUARD;p.wound=.215;p.heal=0;
     const direct=min(20*(e.strength||1)*multiple*100/(100+this.run.stats.armor),p.maxHP*.48);
     const damage=min(p.hp,direct*(protectedHit?.7:1));
+    if(damage>0){
+      if(p.action?.kind==='herb'&&!p.action.swallowed){cancelDrink(p,true);tell(this,'取药被打断 · 未消耗')}
+      interruptCharge(p);p.links=max(0,(p.links||0)-3);
+    }
     p.hp=max(0,p.hp-damage);p.healthAt=this.time;this.feedback.hero(this,'pain',damage);
     this.stats.hurt++;this.lastCombat=this.time;
     this.fx.shakeAt(a,4.9);
@@ -689,14 +737,18 @@ export class Game{
     if(p.hp<=0){
       p.down=1.18;p.action=null;p.focus=null;this.swapNotice=null;p.formHistory.length=0;p.formIndex=0;p.freeze=0;p.vx=p.vy=0;
       this.stats.downs++;
+      resetArt(p);
+      if(inField(this)&&this.scroll?.mode==='permadeath'){
+        this.ended=true;clearCombatInput(p);return;
+      }
       this.tailwind=this.windCD=this.ward=this.wardCD=0;
       this.run=new Journey();this.age=0;this.killsToHeal=0;this.seq=0;this.lights=[];
       this.deathNotice=3.2;this.feedback.focus=null;this.survey=null;this.roadCredit=0;this.lastSkill=null;
       clearCombatInput(p);p.cooldown.q=p.cooldown.e=0;
-      p.maxHP=100;p.queued=p.special=p.wait=p.dodgeBuffer=0;p.swap=null;
+      p.maxHP=100;p.queued=p.special=p.wait=p.dodgeBuffer=0;p.swap=p.wearSwap=null;
       p.guardCD=p.guardBuffer=p.counterUntil=0;p.answer=null;
       if(this.travel?.fitted)this.travel.equip(this,this.travel.gear);
-      this.foes.length=0;this.spawnIn=.35;this.supportHint=null;this.waves.reset();
+      this.foes.length=this.arrows.length=0;this.spawnIn=.35;this.supportHint=null;this.waves.reset();
       for(let i=0;i<48;i++){
         const a=rand(0,TAU),v=rand(64,242);
         this.fx.particle(i%2?'leaf':'ink',p.x,p.y,36,v*cos(a),v*sin(a),rand(88,290),609,

@@ -275,11 +275,10 @@ export class FittingRoom {
     if(!e||e.kind==='weapon'&&e.worn)return;
     if(e.kind==='item'){
       if(e.id!=='item-'+HERB.id)return;
-      const amount=this.state.travel?.useHerb();
-      if(amount){
+      this.state.travel?.useHerb(amount=>{
         this.collect();this.render(stacked.matches&&this.state.book.herbs>0);
         this.notify('服用枫露草 · 生命 +'+fmt(amount));
-      }
+      });
       return;
     }
     const gear=this.state.gear.slice(),series=this.state.series.slice();
@@ -390,11 +389,12 @@ export class FittingRoom {
     }
     if(e.kind==='item'){
       const missing=travel?before.life-travel.hp:0;
+      const reason=travel?.herbReason?.();
       area.innerHTML=back+`<div class="itemLead">${this.artwork(e)}<div><h3>${escape(e.name)}</h3>
         <div class="identity">草药 · 持有 ${e.count} 株</div></div></div>
         <p class="flavor">${escape(e.description)}</p><div class="pieceBonus"><span>恢复生命</span><b>+${HERB.heal}</b></div>
-        <div class="decision"><div class="delta">${!travel?'回到山野后可用':missing>0?'生命 '+fmt(travel.hp)+' → '+fmt(Math.min(before.life,travel.hp+HERB.heal)):'生命已满'}</div>
-        <div class="fitActions"><span>每次消耗一株</span><button class="red" id="apply" data-apply${disabled(missing<=0)}>服用</button></div></div>`;return;
+        <div class="decision"><div class="delta">${reason||(!travel?'回到山野后可用':missing>0?'生命 '+fmt(travel.hp)+' → '+fmt(Math.min(before.life,travel.hp+HERB.heal)):'生命已满')}</div>
+        <div class="fitActions"><span>每次一株 · 冷却 18 秒</span><button class="red" id="apply" data-apply${disabled(missing<=0||!!reason)}>服用</button></div></div>`;return;
     }
     const {q,i,worn}=e,isWeapon=e.kind==='weapon',gearItem=slots[i],rank=ranks[q];
     const weapon=isWeapon?SWORDS[e.s]:null;

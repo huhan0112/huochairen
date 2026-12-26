@@ -299,7 +299,7 @@ export function progress(c,g,pause=false,touch=false){
     c.globalAlpha=clamp(g.deathNotice/.48);
     c.shadowBlur=5*s;
     glow(c,0,-103,236,'#102827',.85,.24);
-    text(c,'墨散重生  ·  回到 1 级',0,-103,26,pearl,brush);
+    text(c,'普通画卷  ·  墨散重生  ·  回到 1 级',0,-103,25,pearl,brush);
   }
   if(pause){
     c.resetTransform();c.globalAlpha=1;c.fillStyle='#081e22a8';c.fillRect(0,0,w,h);
@@ -309,15 +309,21 @@ export function progress(c,g,pause=false,touch=false){
       const cut=skillFor(g.p.weapon,key);
       text(c,key.toUpperCase()+'  '+cut.name+'　·　'+cut.hint+'　·　冷却 '+cut.cool+' 秒',0,-226+index*31,16,pearl,numbers);
     }
-    text(c,'鼠标右键 弹反    ·    Shift 闪避    ·    T 山河图',0,-159,16,gold,numbers);
+    text(c,'鼠标右键 弹反    ·    Shift 闪避    ·    T 山河图    ·    R 服药',0,-159,16,gold,numbers);
     text(c,'临击闪避或弹剑后出剑反击，敌人破势时再出剑处决',0,-126,15,pearl,numbers);
     text(c,'冲撞、震地与落枫不可格挡，用 Shift 闪避',0,-98,15,pearl,numbers);
     text(c,'P 继续战斗     ·     Esc 保存并返回画卷',0,36,18,gold,numbers);
     text(c,'N 伤害数字     ·     V 减弱特效     ·     M 声音',0,69,15,pearl,numbers);
     text(c,'[ / ] 镜头震动 '+Math.round(g.fx.shakeScale*100)+'%     ·     减弱特效 '+(g.fx.reduced?'开':'关'),0,176,15,pearl,numbers);
     text(c,'G 收放方位指引    ·    F 交互    ·    Tab 行囊',0,142,15,pearl,numbers);
-    text(c,'待出招表示已接收　·　闪避或架剑可取消　·　换剑保留冷却',0,211,14,pearl,numbers);
-    text(c,'阵亡清空等级、经验与碎片，保留行囊和地图',0,108,15,gold,numbers);
+    text(c,pauseTip(g.p.weapon),0,211,15,pearl,numbers);
+    text(c,'服药前 0.7 秒受伤会被打断　·　冷却 18 秒　·　首领战限一株',0,241,14,pearl,numbers);
+    text(c,g.scroll?.mode==='permadeath'?'绝命画卷 · 山野身亡后不可再续，副本可重试':
+      (g.scroll?'普通画卷':'临时试游')+' · 阵亡重回一级，保留行囊、地图与突破',0,108,15,gold,numbers);
   }
   c.restore();
+}
+function pauseTip(w){
+  return w.twoHanded?'落日 · 按住空格蓄势，剑锷一响，松开破盾':
+    w.dual?'寒月 · 命中续锋，背击多一层，满锋以背击或武学兑现':'青溪 · 弹反或极闪聚剑意，出剑破势，回雪保留剑意';
 }

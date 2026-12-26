@@ -14,6 +14,35 @@ import {maskSpirit,drawArrow} from './mask-art.js';
 import {skillFloor,skillDeck} from './skill-ink.js';
 import {groundFx,frontFx,slash,flashLayer} from './draw-fx.js';
 
+// Cut a soft window only in the foreground plate. A shared scratch canvas
+// leaves the floor, fog, sleepers, collisions and everything behind it alone.
+const windows=new WeakMap();
+function scenery(c,g,e,art){
+  const p=g.p,w=e.jade?.width??e.w,h=e.jade?.height??e.h;
+  const paint=ctx=>{if(!stone(ctx,g,e))prop(ctx,e,g,art)};
+  if(!g.jianghu||!e.solid||e.dead||h<84){paint(c);return}
+  const x=e.x,y=e.y*DEPTH,dx=p.x-x,dy=p.y*DEPTH-y;
+  const over=!p.down&&abs(dx)<w*.47+11&&dy<=0&&-dy<h*.84-12;
+  const dt=clamp(g.time-(e.windowTime??g.time),0,.22);
+  e.windowTime=g.time;
+  e.windowAlpha=clamp((e.windowAlpha||0)+(over?dt/.15:-dt/.22));
+  if(!e.windowAlpha){paint(c);return}
+  if(over){e.windowX=dx;e.windowY=dy-52}
+  let b=windows.get(c);
+  if(!b){b=offscreen(1024,1024).getContext('2d');windows.set(c,b)}
+  const size=Math.ceil(max(w,h)*1.6+42),k=min(2,1024/size);
+  const left=x-size*.5,top=y-size*.8;
+  const edge=Math.min(1024,Math.ceil(size*k));
+  b.save();b.resetTransform();b.clearRect(0,0,edge,edge);
+  b.setTransform(k,0,0,k,-left*k,-top*k);b.inkWash=c.inkWash;paint(b);
+  b.globalCompositeOperation='destination-out';
+  b.translate(x+e.windowX,y+e.windowY);b.scale(.81,1);
+  const fade=b.createRadialGradient(0,0,22,0,0,76);
+  fade.addColorStop(0,'#000');fade.addColorStop(.36,'#000');fade.addColorStop(1,'#0000');
+  b.fillStyle=fade;b.globalAlpha=.62*e.windowAlpha;b.fillRect(-77,-77,154,154);
+  b.restore();c.drawImage(b.canvas,0,0,edge,edge,left,top,edge/k,edge/k);
+}
+
 // A brush-thin crescent under the feet. It appears on a change, remains
 // visible below 40%, and never pushes a permanent combat panel into the view.
 function vitality(c,g){
@@ -137,7 +166,7 @@ export class Renderer{
       else if(e.mat==='shade'){if(!this.ground.actor?.(c,g,e)){
         if(e.elite)spirit(c,e,g,art,impacts);else maskSpirit(c,e,g,art);
       }}
-      else if(!stone(c,g,e))prop(c,e,g,art);
+      else scenery(c,g,e,art);
     }
     let crowd=0;
     for(const e of g.foes)if(!e.dead){
@@ -164,6 +193,7 @@ export class Renderer{
     motes(c,g);
     inkPortrait(this,matrix,view);
     for(const e of g.foes)if(e.move?.kind==='arrow'&&e.state==='rush'&&!e.dead)drawArrow(c,e.move);
+    for(const arrow of g.arrows||[])if(arrow.move)drawArrow(c,arrow.move);
     drawHero(c,p,null,this.costumes);
     vitality(c,g);
     frontFx(c,g);

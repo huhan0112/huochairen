@@ -1,4 +1,5 @@
 import alea from 'alea';
+import {advanceOnce} from './settlement.js';
 import {site,nearbyShrines} from './maple-shrine.js';
 import {TILE} from './world-scale.js';
 import {need,killXP,MAX_LEVEL} from './growth.js';
@@ -305,7 +306,7 @@ export class Passage{
   ready(run){return this.stage===3&&run.level===10&&!run.choices&&run.xp>=need(10)}
   ascend(g){
     if(!this.ready(g.run))return false;
-    if(!g.run.advance())return false;
+    if(!advanceOnce(g.run))return false;
     this.stage=4;this.epoch++;return true;
   }
   focusSite(){return this.known.get(this.focus)}

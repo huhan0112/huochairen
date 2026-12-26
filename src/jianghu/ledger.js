@@ -1,9 +1,11 @@
 import style from './ledger.css';
 import {paintSprite} from './atlas.js';
+import {paintLandscape} from './landscape.js';
 
 const chapters=[
   {id:'near',name:'近处地点',empty:'附近尚无可指路的地点。',verb:'指路'},
   {id:'history',name:'江湖纪事',empty:'卷中尚无纪事。结识旅人、办完一桩事，经过便会记在这里。'},
+  {id:'pages',name:'地方小景',empty:'尚未游历五地。'},
   {id:'demo',name:'江湖试游',empty:'眼下没有可前往的地点。',verb:'前往'}
 ];
 const focus=node=>node.focus({preventScroll:true});
@@ -46,18 +48,18 @@ export class Ledger{
     this.host.addEventListener('contextmenu',e=>e.preventDefault());
   }
   get active(){return !this.host.hidden}
-  show({near=[],history=[],demo=null}){
+  show({near=[],history=[],pages=[],demo=null}){
     const fresh=!this.active;
     if(fresh){
       this.previous=document.activeElement;
       this.host.hidden=false;
       paint(this.root.querySelector('.paper'),'paper');
       this.tabs.forEach(b=>paint(b.firstElementChild,'jade'));
-      this.cursor=[Math.max(0,near.findIndex(v=>v.selected)),0,0];
-      this.scroll=[0,0,0];
+      this.cursor=chapters.map(()=>0);this.cursor[0]=Math.max(0,near.findIndex(v=>v.selected));
+      this.scroll=chapters.map(()=>0);
     }
-    this.data=[near,history,demo];
-    this.pages=demo?3:2;this.tabs[2].hidden=!demo;
+    this.data=[near,history,pages,demo];
+    this.pages=demo?4:3;this.tabs[3].hidden=!demo;
     this.open(fresh||this.page>=this.pages?0:this.page,fresh);
   }
   open(i,fresh=false){
@@ -69,8 +71,9 @@ export class Ledger{
     this.list.setAttribute('aria-labelledby',this.tabs[i].id);
     this.list.dataset.chapter=id;
     this.summary.textContent=i===0?'按远近排列，选择一处在山野中指路。':
-      i===1?'已了结的相逢与收获。':'试游可直接前往据点、相逢之处或藏宝地。';
+      i===1?'最近八十则相逢与收获。':i===2?'三片残拓拼成一景。鎏金宝箱可得本地金印。':'试游可直接前往据点、相逢之处或藏宝地。';
     this.count.textContent=i===0?'已完成 '+items.filter(v=>v.done).length+' / '+items.length:
+      i===2?'成景 '+items.filter(v=>v.rubbings===3).length+' / 5　金印 '+items.filter(v=>v.stamp).length+' / 5':
       '共 '+items.length+(i===1?' 则':' 处');
     this.command.hidden=!verb||!items.length;
     this.command.innerHTML=verb?'<kbd>Enter</kbd> '+verb:'';
@@ -85,7 +88,8 @@ export class Ledger{
         row.className='entry';
         row.innerHTML='<canvas width="112" height="112" aria-hidden="true"></canvas><b></b><span></span>';
         const icon=row.firstElementChild;
-        paint(icon,v.icon);
+        if(id==='pages')paintLandscape(icon,v);
+        else paint(icon,v.icon);
         row.querySelector('b').textContent=v.name;
         row.querySelector('span').textContent=v.detail||'';
         if(verb){
@@ -117,7 +121,7 @@ export class Ledger{
     const v=this.data[this.page][this.cursor[this.page]];
     if(!this.active||!v)return;
     if(this.page===0)this.track(v.id);
-    if(this.page===2)this.visit(v.id);
+    if(this.page===3)this.visit(v.id);
   }
   key(e){
     if(!this.active||e.altKey||e.ctrlKey||e.metaKey)return;

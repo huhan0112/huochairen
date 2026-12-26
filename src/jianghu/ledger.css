@@ -53,7 +53,7 @@ nav { gap: .33em }
 nav button {
   position: relative;
   isolation: isolate;
-  width: 7.6em;
+  width: 6.65em;
   height: 2.45em;
   font: 1.08em/1.3 var(--brush);
   color: #594128;
@@ -119,19 +119,21 @@ kbd {
 .entry:focus-visible { box-shadow: inset 0 0 0 1px #b59757 }
 [data-chapter=history] .entry { grid-template-columns: 3em minmax(0,1.05fr) minmax(0,2.25fr); min-height: 4.3em }
 [data-chapter=history] .entry b { font-size: 1em }
+[data-chapter=pages] .entry { grid-template-columns: 27% minmax(0,.95fr) minmax(0,1.8fr); min-height: 5.1em }
+[data-chapter=pages] .entry canvas { width: 100%; height: auto; border: 1px solid var(--rule) }
 .empty { padding: 3em 12%; text-align: center; font-size: 1.08em; color: #714926; line-height: 1.9 }
 footer { justify-content: center; gap: 1.78em; padding-top: 1.06em; font-size: .91em; color: #4a321b }
 footer span { white-space: nowrap; text-shadow: 0 0 4px #fff9e3,0 0 8px #fff9e3 }
 @media (max-width: 1180px),(max-height: 690px) {
   .book { width: min(93vw,167vh); height: 91vh; padding: 3.12em 3.1em 2.75em }
   h1 { font-size: 1.8em }
-  nav button { width: 6.69em }
+  nav button { width: 5.8em }
   .entry { min-height: 3.7em; padding-block: .35em }
   footer { gap: 1.5em }
 }
 @media (max-width: 900px) {
   .book { width: 97vw; padding-inline: 2.3em }
-  nav button { width: 5.9em }
+  nav button { width: 5.18em; letter-spacing: 0 }
   .entry { gap: .61em; padding-inline: .55em }
   footer { gap: .8em }
 }

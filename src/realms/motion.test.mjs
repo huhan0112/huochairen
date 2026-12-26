@@ -44,7 +44,7 @@ test('四向逐步回放时臂长、腿长、双手握距和枪锤长度恒定�
           const {gap,tail}=e.rig.actor;
           near(distance(c,p.tip),(LENGTH-tail-(j?0:gap))*s,.002);
         }else if(dualGrip.has(role)){
-          const h=role==='forge'?9:11;
+          const h=role==='forge'?9+(j?0:p.feed):11;
           near(distance(p.grip,c),h*s);
           near(distance(c,p.tip),(toolLength[role]+(j?h:-h))*s);
         }

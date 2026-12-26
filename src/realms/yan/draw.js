@@ -5,11 +5,11 @@ const {cos,sin}=Math;
 function line(c,a,b,w,col){
   c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineWidth=w;c.strokeStyle=col;c.stroke();
 }
-function seal(c,e,q,t){
-  const x=e.x,y=e.y*DEPTH;
+function seal(c,x,y,s,a,q,t,fall=0){
   const [u,v]=proj(q.pin);
-  c.save();c.translate(x+e.rig.s*(u-16*cos(e.a)),y+e.rig.s*(v-10*sin(e.a)));
-  c.rotate(PI/4);const pulse=1+.07*sin(t*7);c.scale(pulse,pulse);
+  c.save();c.translate(x+s*(u-16*cos(a))-fall*54*cos(a),y+s*(v-10*sin(a))-fall*46+fall*fall*273);
+  c.globalAlpha*=1-ease(fall,.41,.62);
+  c.rotate(PI/4+fall*10);const pulse=1+.07*sin(t*7);c.scale(pulse,pulse);
   for(const [h,col] of [[7.7,'#6b301c'],[6.5,'#f7c96a'],[4.3,'#5f2b19'],[2.3,'#fff4ce']]){
     c.fillStyle=col;c.fillRect(-h,-h,2*h,2*h);
   }
@@ -28,19 +28,22 @@ function fracture(c,r,t){
 }
 export function drawYan(c,g,e,bones){
   const r=e.rig,t=g.time,q=r.actor,light=g.fx.reduced,s=r.s;
-  const torn=g.phase===2;
+  const age=t-e.tornAt,delay=e.tornBy==='弹开末击'?.085:0;
+  const torn=g.phase===2&&(e.tornAt==null||age>=delay);
   c.save();
   if(!light){
-    if(e.tornAt!=null&&t-e.tornAt<1.04){
-      r.breakPose??={x:e.x,y:e.y*DEPTH,s,cloth:{...q,torn:false}};
-      fracture(c,r,t-e.tornAt);
+    if(r.breakPose&&age>=delay&&age-delay<1.04){
+      fracture(c,r,age-delay);
     }
   }
   if(e.dead)c.globalAlpha=1-ease(t-e.fallenAt,1.01,1.38);
   c.save();c.translate(e.x,e.y*DEPTH);c.scale(s,s);
   paintYan(c,{...q,torn},{cloth:true,bones});
   c.restore();
-  if(g.flag&&!e.dead)seal(c,e,q,t);
+  if(g.flag&&!e.dead)seal(c,e.x,e.y*DEPTH,s,r.a,q,t);
+  if(e.tornBy==='绕背斩扣'&&age<.62&&r.breakPose){
+    const b=r.breakPose;seal(c,b.x,b.y,b.s,b.a,b.cloth,t,age);
+  }
   if(!light&&!e.dead){
     const m=e.plan;
     if(m&&t>=m.lock&&t<m.hit){

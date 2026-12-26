@@ -88,6 +88,10 @@ export function travelStep(g,e,m){
   if(!m.base)commitStep(g,e,m);
   const v=clamp((g.time-m.lock)/(m.hit-m.lock));
   const leap=['leap','vault','fleche','cross'].includes(m.clip);
-  const k=ease(v,m.kind==='hammer'?.04:leap?.1:.43,leap?.96:1);
+  // On a short third strike the back foot carries the weight through
+  // the false pause. A long step needs more of the same locked interval.
+  const lead=m.clip==='suspend'?mix(.49,.08,ease(dist(m.base,m.origin),62,190)):
+    m.kind==='hammer'?.04:leap?.1:.43;
+  const k=ease(v,lead,leap?.96:1);
   e.x=mix(m.base.x,m.origin.x,k);e.y=mix(m.base.y,m.origin.y,k);
 }
