@@ -1,7 +1,7 @@
 import {Practice,subjects,experiments,experimentNotes,lesson} from './session.js';
 import {loadArt} from '../paint.js';
 import {SealView,loadStage} from '../seal/stage.js';
-import {STEP,DEPTH,HERO_SCALE} from '../math.js';
+import {STEP,DEPTH,AIM_LIFT} from '../math.js';
 import {skillKey,collectSkill,skillFor,skillPhase,clearCombatInput} from '../skills.js';
 import {SWORDS} from '../weapons.js';
 import {title as moveNames} from '../seal/duel.js';
@@ -50,7 +50,7 @@ function draw(){
   if(!view)return;
   view.draw();
   const p=g.p,m=g.practice,live=g.foes.find(e=>!e.dead&&e.move);
-  const ahead=g.mark?'万枫落 · 离开红圈':g.crack?(g.crack.spent?'':'分叉地裂 · 避开裂纹'):
+  const ahead=g.mark?'万枫落 · 离开原处':g.crack?(g.crack.spent?'':'分叉地裂 · 侧闪避震'):
     live?.move.reverse?'回身扫 · 绕后或弹剑':live?moveNames[live.move.kind]:'';
   const count=[p.weapon.name+(p.swap&&p.swap!==p.weapon?' → '+p.swap.name:''),m.last,'命中 '+m.hits,
     '盾挡 '+m.blocks,'停顿 '+m.stop+' ms','受击 '+g.stats.hurt,'气血 '+Math.ceil(p.hp)+' / '+p.maxHP].join('　');
@@ -90,7 +90,7 @@ function controls(){
   if(aim){
     const f=g.feedback.focusView(g);
     const ax=((aim[0]-innerWidth/2)/view.scale+f.dx)/f.zoom+g.cam.x-g.p.x;
-    const ay=(((aim[1]-innerHeight/2)/view.scale+f.dy)/f.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
+    const ay=(((aim[1]-innerHeight/2)/view.scale+f.dy)/f.zoom+AIM_LIFT)/DEPTH+g.cam.y-g.p.y;
     dir=Math.atan2(ay,ax);
   }
   const result={mx:x/n,my:y/n,fire:left||keys.has('KeyJ'),skill,click,aim:dir,evade,sword,guard};

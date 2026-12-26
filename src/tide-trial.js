@@ -6,9 +6,7 @@ import {NEUTRAL} from './game.js';
 import {foeVisible} from './encounter.js';
 
 const {atan2,cos,sin,hypot}=Math;
-// The two eyes need the most room: leave a complete escape route beyond
-// either fixed 136-unit swell. The stage draws its seals at these same roots.
-const RADII=[496,552,520];
+// The inlays and the two anchored enemies share these world coordinates.
 export const TIDE_EYES=[[-288,-36],[288,-36]];
 class TideWaves{
   constructor(index){
@@ -60,7 +58,7 @@ class TideWaves{
       for(const s of this.swells){
         if(s.done||s.e.dead||g.time-s.at<1.03)continue;
         s.done=true;const e=s.e;
-        g.fx.ring(e.x,e.y,24,145,'#63ece7',.32);
+        g.fx.flash(e.x,e.y,43,29,0,'#63ece7',.19);
         if(hypot(g.p.x-e.x,g.p.y-e.y)<=136)g.wound({...e,cause:'潮眼',strength:1.33},.96);
       }
       this.swells=this.swells.filter(s=>!s.e.dead&&!s.done);
@@ -86,7 +84,7 @@ export class TideTrial extends SealTrial{
   constructor(index,field,sound=()=>{}){
     if(!Number.isInteger(index)||!GOODS[index])throw Error('关次无效');
     const kit=field.travel;
-    super(0,{radius:RADII[index],gear:kit.gear,series:kit.series,sword:kit.sword,sound,reduced:field.fx.reduced,
+    super(0,{gear:kit.gear,series:kit.series,sword:kit.sword,sound,reduced:field.fx.reduced,
       travel:{run:field.run.snapshot(),look:field.p.look,sword:kit.sword,kit}});
     this.origin=field;this.index=index;this.rule={level:10,boss:156,name:GOODS[index].phase};
     this.waves=new TideWaves(index);

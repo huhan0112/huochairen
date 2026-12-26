@@ -3,7 +3,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const here=process.argv[2]?pathToFileURL(resolve(process.argv[2])+'/'):new URL('../',import.meta.url);
 const {Game,NEUTRAL}=await import(new URL('src/game.js',here));
-const {STEP,wrap,PI,RAD,frac}=await import(new URL('src/math.js',here));
+const {STEP,wrap,PI,RAD,frac,HERO_SCALE}=await import(new URL('src/math.js',here));
 const dist=(a,b)=>Math.hypot(...a.map((x,j)=>x-b[j]));
 function profile(name,motion,attack,weapon=0,speed=100,frames=660){
   const g=new Game({quiet:true,seed:'Jade'}),p=g.p;
@@ -30,7 +30,7 @@ function profile(name,motion,attack,weapon=0,speed=100,frames=660){
     if(p.x>x+.01)reverse++;
     if(Math.abs(p.x-x)<.01)paused++;
     if(frac(p.phase)<.32&&p.run>.94){
-      const now=[p.x+q.R[2][0],p.y+q.R[2][1]];
+      const now=[p.x+q.R[2][0]*HERO_SCALE,p.y+q.R[2][1]*HERO_SCALE];
       if(ankle)slips.push(dist(now,ankle));
       ankle=now;
     }else ankle=null;

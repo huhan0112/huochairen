@@ -154,7 +154,6 @@ export function swarm(g,dt){
         e.fired=true;
         g.wound(e);
         if(p.down)return;
-        if(e.elite)g.fx.ring(e.x,e.y,4,93,'#bf3019',.28);
       }
       if(e.timer<0){e.state='recover';e.timer=e.elite?.68:.48}
     }else if(e.state==='recover'){
@@ -169,8 +168,8 @@ export function swarm(g,dt){
     e.kx*=exp(-8.7*dt);e.ky*=exp(-8.7*dt);
     e.anim+=dt*(3.3+Math.abs(speed)*.047);
     if(e.dead)continue;
-    if(e.smear<=0&&d<845&&Math.abs(speed)>48){
-      e.smear=e.state==='rush'?.037:rand(.14,.26);
+    if(e.state!=='rush'&&e.smear<=0&&d<845&&Math.abs(speed)>48){
+      e.smear=rand(.14,.26);
       g.fx.stain(e.x,e.y,e.r*rand(.12,.4),'#243c43',.45);
     }
     for(let i=j+1;i<foes.length;i++){

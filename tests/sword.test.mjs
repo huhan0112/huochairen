@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import alea from 'alea';
 import {Game,NEUTRAL} from '../src/game.js';
-import {STEP,TAU,PI,cos,sin,sub,hypot,wrap,frac} from '../src/math.js';
+import {STEP,HERO_SCALE,TAU,PI,cos,sin,sub,hypot,wrap,frac} from '../src/math.js';
 import {SWORDS,FORMS,BY_ID} from '../src/weapons.js';
 import {chooseCut,passBounds} from '../src/technique.js';
 import {spawn} from '../src/spirits.js';
@@ -85,7 +85,7 @@ test('retreat and strafe hold their line. The pelvis, feet, head and wrist stay 
       for(let j=0;j<2;j++){
         const pt=(j?q.R:q.L)[2];
         if(frac(p.phase+(j?0:.5))<.32&&p.run>.94){
-          const now=[p.x+pt[0],p.y+pt[1]],foot=feet[j];
+          const now=[p.x+pt[0]*HERO_SCALE,p.y+pt[1]*HERO_SCALE],foot=feet[j];
           if(foot){near(Math.hypot(now[0]-foot[0],now[1]-foot[1]),0,.18);locked++}
           feet[j]=now;
         }else feet[j]=null;

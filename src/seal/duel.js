@@ -1,21 +1,21 @@
-import {clamp,cos,sin,hypot,atan2,PI,TAU} from '../math.js';
+import {clamp,cos,sin,hypot,atan2,PI} from '../math.js';
 import {prepareMask,laneLimit,returningSweep} from '../duel.js';
 import {contains} from '../threats.js';
 import {foeVisible} from '../encounter.js';
 
-export const PRACTICE_RADIUS=336,RADIUS=536;
+export {RADIUS} from '../arena.js';
 const CHARGE_RANGE=695;
 export const order=[[0,1],[4,3],[4,0,3]];
 export const advice={
   knife:'圆面短刀抬肘时，斜退让过刀锋，再贴身追击。',
-  arrow:'鹤面弓手先锁定虚线。横穿箭道，趁它收弓时近身。',
-  pounce:'双尾合拢后，横移离开扑击的窄道。看准它滑停再出剑。',
+  arrow:'弓手拉满弓时横移，趁它收弓时近身。',
+  pounce:'看双尾合拢，往侧面让开。看准它滑停再出剑。',
   shield:'盾撞一旦起势就无法转身。绕到侧后方，等它露出破绽。',
-  charge:'山魈俯身时别沿直线后退。横穿宽道，等它撞到台边再追。',
-  sweep:'枫枝只扫正面。抢到山魈身后，或退到扇形范围外。',
-  quake:'双拳抬起就往圈外走。来不及跑时，在金线闭合前按 Shift 闪避。',
-  fissure:'砸地之后石台还会裂开。站在两道裂纹之间，再回身接剑。',
-  maple:'红圈锁定脚下后立即横移。烬印还有第二次落枫，别急着折返。'
+  charge:'山魈俯身时别沿直线后退。横向闪身，等它停步再追。',
+  sweep:'山魈拧腰时绕到它身后，或迎着横扫弹反。',
+  quake:'双拳抬起就退开。来不及跑时，在拳头砸下前按 Shift 闪避。',
+  fissure:'砸地之后石台还会裂开。别急着回身，听第二声震响再接剑。',
+  maple:'听到落枫声就离开原处。烬印还有第二次落枫，别急着折返。'
 };
 export const title={knife:'短刀',arrow:'穿林箭',pounce:'狐影突进',shield:'盾撞',charge:'奔山撞',sweep:'折枝横扫',quake:'裂地震岳',fissure:'分叉地裂',maple:'万枫落'};
 const {max,min}=Math;
@@ -128,7 +128,7 @@ export function tickHazards(g){
   if(g.crack&&t>=g.crack.hit){
     const f=g.crack;g.crack=null;
     if(!f.spent&&f.arms.some(m=>contains(m,p.x,p.y)))g.wound({...w.boss,cause:'fissure'},.88);
-    for(const m of f.arms)for(let i=1;i<=7;i++)g.fx.flash(m.x+m.cos*m.length*i/7,m.y+m.sin*m.length*i/7,4,25,m.a,'#cf6236',.15);
+    g.sound('stone',.73);
     if(p.down)return;
   }
   if(!g.mark&&t>=w.nextLeaf&&!g.crack&&!w.boss.move){
@@ -140,11 +140,10 @@ export function tickHazards(g){
   g.mark=null;g.pulseIndex++;
   if(d===2&&w.salvo===0){w.salvo=1;w.nextLeaf=t+.26;w.nextTell=t+.37}
   else {w.salvo=0;w.nextLeaf=t+(d===2?6.3:8);w.nextTell=t+.32}
-  g.fx.ring(m.x,m.y,3,m.r,'#b22512',.32);g.fx.ring(m.x,m.y,8,m.r*.84,'#ffcc68',.25);
   g.sound('heavy',.85);
   for(let i=0;i<(g.fx.reduced?4:15);i++){
-    const a=i*TAU/15;
-    g.fx.particle('leaf',m.x,m.y,4,cos(a)*175,sin(a)*175,146,360,i%2?'#bc3012':'#e88829',4,.58);
+    const a=i*2.4;
+    g.fx.particle('leaf',m.x,m.y,4,cos(a)*(57+i*4),sin(a)*(57+i*4),146,360,i%2?'#bc3012':'#e88829',4,.58);
   }
   if(hypot(p.x-m.x,p.y-m.y)<=m.r){
     const before=g.stats.hurt;

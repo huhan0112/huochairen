@@ -6,10 +6,9 @@ import {nearbyShrines,drawShrine} from './maple-shrine.js';
 import {floaters,inkPortrait,inkEdge} from './ink-impact.js';
 import {motes} from './attune.js';
 import {drawHero,heroShadow,costumeSurfaces} from './swordsman.js';
-import {culled,propShadow,warning,prop,spirit,animal,contactMasks} from './entities.js';
-import {tell,combatSigns,chargeEdges} from './danger-art.js';
-import {maskSpirit,arrowTell} from './mask-art.js';
-const danger=(c,e,g,front)=>(e.move.kind==='arrow'?arrowTell:tell)(c,e,g,front);
+import {culled,propShadow,prop,spirit,animal,contactMasks} from './entities.js';
+import {combatSigns} from './danger-art.js';
+import {maskSpirit,drawArrow} from './mask-art.js';
 import {skillFloor,skillDeck} from './skill-ink.js';
 import {groundFx,frontFx,slash,flashLayer} from './draw-fx.js';
 
@@ -49,7 +48,7 @@ export class Renderer{
     const c=this.c,g=this.game;
     const {W,H,baseScale}=viewport();
     const dpr=min(devicePixelRatio||1,2,Math.sqrt(3456000/(W*H)));
-    this.baseScale=baseScale;
+    this.baseScale=baseScale;this.arenaFactor=1;
     const s=this.baseScale*this.zoom;
     c.canvas.width=Math.round(W*dpr);c.canvas.height=Math.round(H*dpr);
     this.w=W/s;this.h=H/s;this.scale=s;this.ratio=dpr;
@@ -83,9 +82,10 @@ export class Renderer{
     const c=this.c,g=this.game,art=this.art,p=g.p,cam=g.cam;
     const W=c.canvas.width,H=c.canvas.height;
     const t=g.time;
-    if(Math.abs(this.zoom-this.goalZoom)>.0001){
+    const framing=cam.arenaZoom??1;
+    if(Math.abs(this.zoom-this.goalZoom)>.0001||this.arenaFactor!==framing){
       this.zoom+=(this.goalZoom-this.zoom)*(1-Math.exp(-15*min(.075,t-this.prevTime)));
-      this.scale=this.baseScale*this.zoom;
+      this.arenaFactor=framing;this.scale=this.baseScale*this.zoom*framing;
       this.w=innerWidth/this.scale;this.h=innerHeight/this.scale;
       cam.halfW=this.w*.5;cam.halfH=this.h*.5/DEPTH;
     }
@@ -114,8 +114,6 @@ export class Renderer{
     for(const e of g.land.animals)if(!culled(e)&&abs(e.x-cam.x)<cam.halfW+86&&abs(e.y-cam.y)<cam.halfH+118)queue.push(e);
     for(const e of g.foes){
       if(abs(e.x-cam.x)>cam.halfW+158||abs(e.y-cam.y)>cam.halfH+209)continue;
-      if(e.move)danger(c,e,g,false);
-      if(e.kind===0)warning(c,e,g);
       queue.push(e);
     }
     if(!p.down)heroShadow(c,p);
@@ -132,7 +130,6 @@ export class Renderer{
       }}
       else if(!stone(c,g,e))prop(c,e,g,art);
     }
-    for(const e of g.foes)if(e.kind>0)warning(c,e,g);
     let crowd=0;
     for(const e of g.foes)if(!e.dead){
       const d2=(e.x-p.x)**2+(e.y-p.y)**2;
@@ -140,8 +137,8 @@ export class Renderer{
     }
     if(crowd>.02&&!p.down){
       const a=clamp(crowd*.31);
-      glow(c,p.x,p.y*DEPTH-36*HERO_SCALE,49,'#ffedbc',a*.53,1.32);
-      glow(c,p.x+2,p.y*DEPTH-63*HERO_SCALE,31,'#fff8da',a*.41);
+      glow(c,p.x,p.y*DEPTH-51*HERO_SCALE,49,'#ffedbc',a*.53,1.32);
+      glow(c,p.x+2,p.y*DEPTH-80*HERO_SCALE,31,'#fff8da',a*.41);
     }
     c.inkWash=0;
     for(const ghost of g.fx.ghosts){
@@ -157,8 +154,7 @@ export class Renderer{
     if(impacts.length&&!portrait)contactMasks(c,g,art,impacts);
     motes(c,g);
     inkPortrait(this,matrix,view);
-    this.ground.telegraph?.(c,g);
-    for(const e of g.foes)if(e.move)danger(c,e,g,true);
+    for(const e of g.foes)if(e.move?.kind==='arrow'&&e.state==='rush'&&!e.dead)drawArrow(c,e.move);
     drawHero(c,p,null,this.costumes);
     vitality(c,g);
     frontFx(c,g);
@@ -175,7 +171,7 @@ export class Renderer{
     if(g.fx.light>.025&&!g.fx.reduced){
       c.globalAlpha=.047*g.fx.light;c.fillStyle='#fff4bc';c.fillRect(0,0,W,H);c.globalAlpha=1;
     }
-    c.setTransform(matrix);chargeEdges(c,g,this.ratio);
+    c.setTransform(matrix);
     floaters(c,g,view,this.battleInk);combatSigns(c,g,this.ratio);c.resetTransform();
     if(!g.jianghu?.dialog)skillDeck(c,g);
   }

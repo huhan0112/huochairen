@@ -248,9 +248,10 @@ test('the mountain only changes phase between attacks; late charges near the rim
   assert.equal(m,b.move);b.move=null;w.update(g,STEP,spawn);assert.ok(w.phaseTwo);
   g.time+=1;assert.ok(w.direct(g,b,114));assert.ok(b.move.split);
   b.move=null;g.time+=2;b.x=g.ring-48;b.y=0;g.p.x=g.ring-28;
+  g.followArena(true); // Both actors were teleported to the rim.
   assert.ok(w.direct(g,b,20));assert.equal(b.move.kind,'sweep');
 });
-test('a split quake waits 550 ms, marks three clipped paths and cannot hurt the same target twice',()=>{
+test('a split quake waits 550 ms, resolves three bounded collisions and cannot hurt the same target twice',()=>{
   for(const struck of [false,true]){
     const {g,w,b}=arena(2);
     const m={a:0,x:b.x,y:0,split:true,struck};

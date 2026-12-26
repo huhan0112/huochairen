@@ -64,6 +64,9 @@ test('all ten rooms have connected 4×/5× lanes after body collision, with an u
     const prior=g.foes.map(e=>e.id);
     for(let i=0;i<7/STEP&&g.p.x>-a.halfW;i++)g.step(controls({mx:-1}));
     assert.equal(g.p.x,start);assert.ok(g.cam.x<0);
+    assert.equal(g.framing,undefined,'a guard site must not run circular framing');
+    assert.equal(g.cam.arenaZoom??1,1);
+    assert.ok(Math.abs(g.cam.x)<=Math.max(0,a.halfW+125-g.cam.halfW));
     assert.deepEqual(g.foes.map(e=>e.id),prior);assert.ok(g.waves.alert);
   }
 });

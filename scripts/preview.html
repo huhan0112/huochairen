@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>画中行 · 整合预览</title>
+<style>
+@font-face{font-family:brush;src:url(data:font/woff2;base64,__BRUSH__) format('woff2')}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;color:#233a36;font:17px/1.65 KaiTi,STKaiti,serif;
+  background:linear-gradient(90deg,#f5f1e2ed,#f5f1e276 80%),url(data:image/png;base64,__CLOUDS__) center/cover fixed #efe9d8}
+main{width:min(1100px,88vw);padding:5vh 0}
+header,footer{display:flex;align-items:center;gap:22px}
+h1,h2,b{font-family:brush,KaiTi,serif;font-weight:400;margin:0}
+h1{font-size:clamp(68px,7.2vw,100px);line-height:1.2;letter-spacing:.08em}
+header span{color:#a33828;border:2px solid;padding:7px 4px;writing-mode:vertical-rl;letter-spacing:.15em;font-weight:bold}
+header small{margin-left:auto;color:#515c50;letter-spacing:.09em}
+section{margin-top:26px}
+h2{font-size:27px;letter-spacing:.12em;display:flex;align-items:center;gap:16px}
+h2:after{content:'';height:1px;background:#52675c73;flex:1}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:10px}
+a{position:relative;padding:18px 24px 22px 21px;background:#fffcf1cd;color:inherit;text-decoration:none;border-left:3px solid #7a9082;box-shadow:0 4px 14px #173b3410}
+a:hover,a:focus-visible{background:#fffdf4;outline:2px solid #a33828;outline-offset:2px}
+a:first-child{border-color:#a33828}
+b{display:block;font-size:clamp(28px,2.45vw,36px)}
+b:after{content:'›';color:#a33828;position:absolute;right:18px}
+p{margin:3px 0 0;font-size:16px;color:#4f594c}
+footer{margin-top:32px;font-size:15px;color:#515c50}
+footer strong{color:#a33828}
+</style></head>
+<body><main>
+<header><h1>画中行</h1><span>整合预览</span><small>电脑键鼠　·　离线版　__VERSION__</small></header>
+<section><h2>山野与修习</h2><nav>
+<a href="Inkbound.html"><b>山野拾遗</b><p>开卷闯江湖，或从首页试游五地据点。</p></a>
+<a href="Practice.html"><b>练剑场</b><p>试三把剑、六式招法，逐帧练习弹剑。</p></a>
+<a href="MapleSeal.html"><b>丹枫谷守印</b><p>独立挑战三重守印，与山魈过招。</p></a>
+</nav></section>
+<section><h2>破境试打与动作研究</h2><nav>
+<a href="RealmDuo.html"><b>破境双卷</b><p>用示例角色试打断风崖、烬炉关六战。</p></a>
+<a href="YanBoss.html"><b>止马台</b><p>直达守崖将燕回，拆解三阶段枪法。</p></a>
+<a href="Yan.html"><b>燕回演武</b><p>单人动作研究，查看姿势与落脚。</p></a>
+</nav></section>
+<footer><strong>存档说明</strong>山野使用预览档位。双卷试打单独记录进度，信物与奖励不会写入画卷。</footer>
+</main></body></html>

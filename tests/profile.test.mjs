@@ -4,7 +4,7 @@ import {Game,NEUTRAL} from '../src/game.js';
 import {SWORDS} from '../src/weapons.js';
 import {Journey} from '../src/growth.js';
 import {characterData,profileLayout,inside} from '../src/character-stats.js';
-import {portraitPose,portraitPoint} from '../src/portrait-rig.js';
+import {portraitPose,portraitPoint,portraitRise} from '../src/portrait-rig.js';
 import {eachAttachment,SLOTS,equipped} from '../src/outfit.js';
 import {hypot,sub,STEP} from '../src/math.js';
 import {snapshot,restore} from '../src/archive.js';
@@ -68,7 +68,7 @@ test('idle portraits keep feet planted, linked heavy grips and two independent s
         assert.equal(q.offBlade.hand,q.left[2]);
         close(dist(q.offBlade.guard,q.offBlade.tip),w.length*q.scale);
         const [ox,oy]=portraitPoint(q.offBlade.tip);
-        assert.ok(ox>530&&ox<700&&oy>500&&oy<645);
+        assert.ok(ox>530&&ox<700&&oy>500-portraitRise&&oy<645);
       }
       high=Math.min(high,y);low=Math.max(low,y);
       if(last){
@@ -77,7 +77,7 @@ test('idle portraits keep feet planted, linked heavy grips and two independent s
       }
       last=q;
     }
-    assert.ok(high>530&&low-high>1&&low-high<35&&low<645,JSON.stringify({high,low}));
+    assert.ok(high>530-portraitRise&&low-high>1&&low-high<35&&low<645,JSON.stringify({high,low}));
     assert.deepEqual(portraitPose(5,w,true,narrow),portraitPose(13,w,true,narrow));
   }
 });

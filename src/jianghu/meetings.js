@@ -48,7 +48,7 @@ export class Meeting{
     if(j.done(s))return this.summary(j.notes.get(s.id).code,true);
     if(isGuard(s)&&!j.clears.has(s.id)&&s.kind!=='raid'){
       const rule=GUARDS[s.zone],rank=j.rank(s);
-      return this.set('choice',rankName(rank)+' · '+rule[2],'守卫拦在宝箱前。留意「'+rule[3]+'」的起手，避开朱色预警，再绕到侧后方出剑。',[act('enter','迎战','清场后回到宝箱旁'),leave],
+      return this.set('choice',rankName(rank)+' · '+rule[2],'守卫拦在宝箱前。留意「'+rule[3]+'」的起手，等守卫出招后，绕到侧后方出剑。',[act('enter','迎战','清场后回到宝箱旁'),leave],
         {icon:'rank-'+rank,aside:'挑战不限时。暂退或失手可重试，山野画卷保留。'});
     }
     if(isTreasure(s)&&(s.kind!=='raid'||j.clears.has(s.id))){

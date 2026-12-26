@@ -6,7 +6,7 @@ const root=new URL('./',import.meta.url);
 const read=name=>readFile(new URL(name,root),'utf8');
 const [page,style,notices]=await Promise.all(['../../src/seal/screen.html','../../src/seal/screen.css','../../LICENSES.txt'].map(read));
 const result=await build({absWorkingDir:fileURLToPath(root),entryPoints:['守印.js'],format:'iife',bundle:true,
-  write:false,charset:'utf8',minify:true,logLevel:'warning',target:'es2022',legalComments:'none',
+  write:false,charset:'utf8',minify:true,logLevel:'warning',target:'es2020',legalComments:'none',
   loader:{'.png':'dataurl','.woff2':'dataurl'},treeShaking:true});
 const js=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
 const {version}=JSON.parse(await read('../../package.json'));

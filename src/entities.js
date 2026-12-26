@@ -87,24 +87,6 @@ export function prop(c,e,g,art){
   if(e.hp<e.maxHp)fracture(c,e);
   c.restore();
 }
-// Ground telegraphs use a narrowing brush line and its endpoint. The mask pulls
-// back first, then lunges along the direction frozen in the last 220 ms.
-export function warning(c,e,g){
-  if(e.state!=='wind'||e.dead||e.move)return;
-  const t=clamp(1-e.timer/e.windup),l=e.dur*e.power;
-  c.save();c.translate(e.x,e.y*DEPTH);c.scale(1,DEPTH);c.rotate(e.a);
-  c.globalAlpha=.25+.65*t;
-  const r=e.elite?61:20;
-  if(e.kind>0){
-    poly(c,[[0,-12],[l,-r*.6],[l+12,0],[l,r*.6],[0,12]],'#d9391b38');
-    spear(c,0,0,l+17,0,3.1,'#c13420');
-    spear(c,1,0,l*t,0,1.43,'#fff1be');
-  }
-  const x=e.kind>0?l:24,size=r*(1.48-.49*t);
-  c.beginPath();c.ellipse(x,0,size,size,0,.2,TAU*t+.21);
-  c.strokeStyle='#be351d';c.lineWidth=2.52;c.stroke();
-  c.restore();
-}
 function maskPieces(c,mask,w,h,e,fade){
   if(!e.dead||e.finish!=='split'||fade<.12){
     sprite(c,mask,w,h);return;

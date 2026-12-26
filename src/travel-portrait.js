@@ -3,6 +3,7 @@
 import {portraitPoint as xy} from './portrait-rig.js';
 import {portraitInk} from './portrait.js';
 import {dyes} from './attire.js';
+import {HEAD_SCALE} from './proportions.js';
 import {headwear} from './headwear.js';
 import {backPiece} from './mechanism.js';
 import {oval,line,spear} from './paint.js';
@@ -269,7 +270,7 @@ export function dressFigure(c,p,q,t,span,reduced){
   arm(q.right,-1);
   c.restore();
   if(o.head){
-    c.save();c.translate(...xy(q.head));c.rotate(q.tip*.19);
+    c.save();c.translate(...xy(q.head));c.rotate(q.tip*.19);c.scale(HEAD_SCALE,HEAD_SCALE);
     oval(c,0,0,52.3,52.8,wash(c,-32,-39,38,43,'#202020','#0e0e10','#181617'));
     seam(c,'M-46 19 Q-41 34 -25 43 M46 -12 Q51 0 48 9','#342f2e',1.3);
     c.save();c.scale(1.43,1.62);gaze(c,q,t,reduced,style(0)<=4);c.restore();

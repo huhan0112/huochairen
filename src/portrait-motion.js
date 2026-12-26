@@ -1,5 +1,6 @@
 // Timelines are in actor time. A hidden tab, a resize or a static preview
 // never needs a timer, an input lock, or writes to the actual loadout.
+import {HEAD_SCALE} from './proportions.js';
 import {ease,keyframe,mix,PI,sin} from './math.js';
 
 export const gestures=['整巾','扶笠','拈枫','放燕','引鹤','听月','警风','接叶','扶狮','试翼','拨潮','牵刃','摘星'];
@@ -106,7 +107,10 @@ export function gestureChannels(action){
     id===7?.11*look+.27*sin((u-.36)*11)*look:id===8?.31*bob:look*.13;
   const twist=change?14*look-22*flick:look*(id===6?-9:6)+flick*(id===9?8:3);
   const bridge=action.swap?windowed(u,.05,.43,.49,.98):0;
-  const result={reach,brace,look,flick,bob,dip,twist,x,y,turn,open,bridge};
+  // These gestures touch the brim, ear or lion mask. Keep the free hand
+  // on its prop after refitting the head. The rest still use arm space.
+  const fitHat=id===1||id===5||id===8?HEAD_SCALE:1;
+  const result={reach,brace,look,flick,bob,dip,twist,x:x*fitHat,y:y*fitHat,turn,open,bridge};
   if(action.entry){
     const blend=ease(u,0,.36);
     for(const k in result)result[k]=mix(action.entry[k],result[k],blend);

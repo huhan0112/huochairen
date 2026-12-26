@@ -2,9 +2,10 @@ import {piece} from '../catalogue.js';
 import {dressAppearance} from '../glamour.js';
 import {mountIdle} from '../rig.js';
 // A single-room, opt-in encounter. Reuses the live combat step, poses, sword
-// curves, enemy behaviour, hit stop, warning footprints and camera effects.
+// curves, enemy behaviour, hit stop, attack timing and camera effects.
 import {Game,NEUTRAL} from '../game.js';
-import {DEPTH,STEP,TAU} from '../math.js';
+import {followArena} from '../arena.js';
+import {STEP} from '../math.js';
 import {Journey} from '../growth.js';
 import {SWORDS} from '../weapons.js';
 import {setLook} from '../drape.js';
@@ -12,7 +13,7 @@ import {advanceFootfalls} from './footfalls.js';
 import {player} from '../equipment.js';
 import {plainSeries,schoolOf,dressed,empty,trials,settle} from './loot.js';
 
-import {SealWaves,tickHazards,RADIUS,PRACTICE_RADIUS} from './duel.js';
+import {SealWaves,tickHazards,RADIUS} from './duel.js';
 export {RADIUS};
 const {cos,sin,hypot}=Math;
 const tierHistory=[1,0,2,1,4,3,1,0,4,2,3,0,1,4,3,2,0,1,2,3];
@@ -25,7 +26,7 @@ class Clearing{
   seed='red-maple';props=[];animals=[];
   constructor(radius){
     this.radius=radius;
-    this.limitSight=radius>PRACTICE_RADIUS;
+    this.limitSight=true;
   }
   // The circle, not the rectangular illustration, defines playable space.
   // Far landmarks are outside it and are never selected by auto-aim.
@@ -76,18 +77,8 @@ export class SealTrial extends Game{
   grant(){}
   // A full XP bar belongs to the overworld. Trials never present level-up cards.
   advanceLevel(){return false}
-  followArena(){
-    // Preserve the old screen offset at the rim. The extra ground becomes
-    // camera travel, leaving the projected size of every fighter unchanged.
-    const k=PRACTICE_RADIUS/this.ring;
-    this.cam.x=this.p.x*(1-.905*k);
-    this.cam.y=this.p.y*(1-.903*k)-39/DEPTH;
-    // Keep the maple shrine in the opening shot. Release the offset towards
-    // either rim, leaving the same escape space for north and south dodges.
-    if(this.waves instanceof SealWaves){
-      this.cam.y-=(this.ring-PRACTICE_RADIUS)*.56*(1-(this.p.y/this.ring)**2);
-    }
-  }
+  // Rectangular guard sites override this hook and keep their own bounds.
+  followArena(snap=false){followArena(this,snap)}
   step(input=NEUTRAL){
     if(this.status!=='fighting')return;
     if(input.sword===3&&this.gear[5]>=0)this.p.swap=this.steel;

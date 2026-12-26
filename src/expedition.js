@@ -10,7 +10,7 @@ import {FerryView} from './tide-stage.js';
 import {skillKey,collectSkill,skillHelp,clearCombatInput} from './skills.js';
 import {need} from './growth.js';
 import {materialGuide} from './passage-guide.js';
-import {DEPTH,HERO_SCALE} from './math.js';
+import {DEPTH,AIM_LIFT} from './math.js';
 import {area} from './ecology.js';
 
 const compass='<svg class="north" viewBox="-41 -58 82 104"><circle cy="4" r="32" stroke="#696a52" fill="#f9f5e3aa"/><circle cy="4" r="26" stroke="#958768" stroke-dasharray="1 4" fill="none"/><path d="M0 -32L7 4 0 38 -7 4Z" fill="#263f3d"/><path d="M0 -32L7 4H-7Z" fill="#a63d22"/><path d="M-38 4L0 0 38 4 0 8Z" fill="#967a4f"/><text y="-37" font-family="KaiTi,serif" font-size="19" fill="#273a31" text-anchor="middle">北</text></svg>';
@@ -19,7 +19,8 @@ const btn=(id,title,primary=false,disabled=false)=>'<button data-do="'+id+'" cla
 const nSteps=(a,b)=>Math.ceil(distance(a,b)/10)+' 步';
 const note=['三片残铜合拢，断开的浪纹恰好接成一圈。','珠中封着一道白浪，两珠靠近时，浪尖转向彼此。','古铜钟舌系着未褪色的朱绳。轻轻提起，掌心仍有余震。'];
 const cmd=(id,label,cls='')=>'<button class="'+cls+'" data-do="'+id+'">'+label+'</button>';
-const notices=['绕到盾后，或用重剑破盾','避开箭线，击破两处青色潮眼','横锤可弹反　·　震地要闪避'];
+const guardHints={wolf:'伏身时横闪',ape:'举拳时退开',chief:'举盾时侧绕',scorpion:'翘尾时侧闪',bamboo:'蓄势时横闪'};
+const notices=['绕到盾后，或用重剑破盾','侧身避箭，击破两处青色潮眼','横锤可弹反　·　震地要闪避'];
 
 export class Expedition{
   constructor({sound,save,leave}){
@@ -315,7 +316,7 @@ export class Expedition{
     if(this.mouse){
       const focus=g.feedback.focusView(g);
       const ax=((this.mouse[0]-innerWidth*.5)/this.view.scale+focus.dx)/focus.zoom+g.cam.x-g.p.x;
-      const ay=(((this.mouse[1]-innerHeight*.5)/this.view.scale+focus.dy)/focus.zoom+37*HERO_SCALE)/DEPTH+g.cam.y-g.p.y;
+      const ay=(((this.mouse[1]-innerHeight*.5)/this.view.scale+focus.dy)/focus.zoom+AIM_LIFT)/DEPTH+g.cam.y-g.p.y;
       if(Math.hypot(ax,ay)>10)aim=Math.atan2(ay,ax);
     }
     const input={mx:x/len,my:y/len,aim,fire:this.left||this.keys.has('KeyJ'),skill:this.skill,click:this.click,guard:this.guard,sword:this.sword,evade:this.evade};
@@ -326,7 +327,7 @@ export class Expedition{
     const game=this.game,s=this.guardSite,j=this.field.jianghu;
     if(game.status!=='won'){
       this.scene='lost';
-      this.dialog('暂退山野','<p>守卫已经回防。留意朱色预警，沿着石柱侧绕，再回身出剑。</p><p>本次失手不扣除画卷中的生命与物品。</p>',btn('leave','返回山野')+btn('retry','再战一次',true),game.rule.name);
+      this.dialog('暂退山野','<p>守卫已经回防。看准守卫起手，沿着石柱侧绕，再回身出剑。</p><p>本次失手不扣除画卷中的生命与物品。</p>',btn('leave','返回山野')+btn('retry','再战一次',true),game.rule.name);
     }else if(!j.clear(this.field,s,this.save)){
       this.scene='unwritten';
       this.dialog('胜负暂未记下','<p>本地存储写入失败。重试写入后才会解锁宝箱，若直接离开需再次挑战。</p>',btn('leave','放弃本次胜利')+btn('record','重试写入',true),game.rule.name);
@@ -372,7 +373,7 @@ export class Expedition{
     this.view.draw();
     const guard=this.guardSite;
     const message=guard?(b.dead?'清理余敌':b.name)+'　·　余 '+w.remaining+' 人':g.index===0?'渡卫　'+w.remaining+' / 3':g.index===1?'潮眼　'+w.remaining+' / 2':'守钟人'+(b&&b.hp<=b.maxHp*.5?'　·　回响':'');
-    const hint=guard?(!w.alert?'向北靠近，留意守卫':b?.move&&!b.dead?b.skillName+'　·　避开朱色预警':'绕过山石，回身出剑'):g.index===2&&b?.move?(b.move.kind==='quake'?'震地　·　闪出红圈':'横锤　·　右键弹反'):notices[g.index];
+    const hint=guard?(!w.alert?'向北靠近，留意守卫':b?.move&&!b.dead?b.skillName+'　·　'+(guardHints[b.actor]||'看准起手再侧闪'):'绕过山石，回身出剑'):g.index===2&&b?.move?(b.move.kind==='quake'?'震地　·　抬锤时退开':'横锤　·　右键弹反'):notices[g.index];
     const hp=Math.ceil(p.hp),max=Math.ceil(p.maxHP);
     const id=[message,hint,hp,max,p.weapon.id,b?.hp].join('/');
     if(this.hudText===id)return;

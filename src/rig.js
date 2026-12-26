@@ -1,10 +1,14 @@
-import {PI, TAU, RAD, add, sub, mul, unit, offset, blend, local, lift, v3, aim3, mix, clamp, norm, smooth, ease, sin, cos, abs, keyframe, twoBone, frac, angleMix, decay, hypot, wrap} from './math.js';
+import {PI, TAU, RAD, HERO_SCALE, add, sub, mul, unit, offset, blend, local, lift, v3, aim3, mix, clamp, norm, smooth, ease, sin, cos, abs, keyframe, twoBone, frac, angleMix, decay, hypot, wrap} from './math.js';
 
 import {swingFrame,resistance} from './inertia.js';
 import {actingControls} from './motion.js';
 import {mountSword} from './outfit.js';
 import {leftCut} from './technique.js';
 import {UPPER,FORE,ARM,release} from './release.js';
+import {LEG,UPPER_SCALE,HEAD,THIGH,SHIN} from './proportions.js';
+
+const upper=v=>mul(v,UPPER_SCALE);
+const armIK=(a,b,pole)=>twoBone(a,b,pole,UPPER*UPPER_SCALE,FORE*UPPER_SCALE);
 // Coordinates in this file are relative to the player's ground position.
 // All positions used for rendering and damage come from this same rig.
 // Solve the core as a chain. Interpolating each absolute yaw via its own
@@ -191,10 +195,14 @@ function foot(p,c,sign,visibleStep=false) {
   const a=c.feet,side=abs(c.side),back=c.back;
   const split=sign*(16+c.stance*6);
   const stride=mix(144,p.strideLength||144,c.guard);
-  const swing=along*r*stride/144;
-  const widen=(11.5+3*c.stance)*(1-.31*r)+side*6+back*2.9;
-  const offsetF=split*(1-r)+sign*(side*11+back*3.8);
-  const lift=r*height*(1-.48*back-.5*side);
+  // Root motion and the lock are world distances. Ankles are local to
+  // drawHero's scaled rig, including the recovery into the next step.
+  const swing=along*r*stride/(144*HERO_SCALE);
+  // Widen the planted stance, but keep the measured forward stride and the
+  // world-space foot lock at the original running speed.
+  const widen=((11.5+3*c.stance)*(1-.31*r)+side*6+back*2.9)*LEG;
+  const offsetF=(split*(1-r)+sign*(side*11+back*3.8))*LEG;
+  const lift=r*height*(1-.48*back-.5*side)*UPPER_SCALE;
   let pos=local(a,offsetF,sign*widen,3.2+lift);
   pos[0]+=cos(p.moveA)*swing+c.shiftX*.49;
   pos[1]+=sin(p.moveA)*swing+c.shiftY*.49;
@@ -241,7 +249,7 @@ function foot(p,c,sign,visibleStep=false) {
     const heavy=p.weapon.art==='weight'&&ac.cut.drop;
     const reach=lead?6+clamp(ac.cut.advance/9,0,7)+5.4*c.open:-(2+clamp(ac.travel||0,0,heavy?16:10));
     if(heavy&&!lead&&!visibleStep)pos[2]+=standing*ease(u,.26,.45)*ease(u,.7,.54)*4.8;
-    pos[2]+=weight*lift*(turn?13:lead?6:5);
+    pos[2]+=weight*lift*(turn?13:lead?6:5)*UPPER_SCALE;
     let bias=turn?0:standing*push*reach;
     if(ac.cut.slot&&ac.cut.twin&&!turn){
       const second=ease(u,.343,.631)*ease(u,.934,.758);
@@ -251,45 +259,45 @@ function foot(p,c,sign,visibleStep=false) {
     pos[0]+=cos(a)*bias;pos[1]+=sin(a)*bias;
   }
   if(visibleStep)return pos; // read-only, never update a running foot lock twice
-  if(c.dash>0)return blend(pos,local(a,sign===1?23:-38,sign*8,sign===1?12:7),c.dash);
-  if(c.crouch>0)return blend(pos,local(a,-8+sign*4,sign*10,13+sign*4),c.crouch);
+  if(c.dash>0)return blend(pos,local(a,(sign===1?23:-38)*LEG,sign*8*LEG,(sign===1?12:7)*LEG),c.dash);
+  if(c.crouch>0)return blend(pos,local(a,(-8+sign*4)*LEG,sign*10*LEG,(13+sign*4)*LEG),c.crouch);
   // Hold the support ankle in world space while the root and chest rotate.
   const id=sign<0?'plantL':'plantR',foot=p[id];
   if(t<contact && r>.58){
-    if(!foot||foot.t>t)p[id]={x:p.x+pos[0],y:p.y+pos[1],t,a:p.moveA};
+    if(!foot||foot.t>t)p[id]={x:p.x+pos[0]*HERO_SCALE,y:p.y+pos[1]*HERO_SCALE,t,a:p.moveA};
     const lock=p[id],k=ease(r,.58,.87)*ease(abs(wrap(p.moveA-lock.a)),1,.28);
-    pos=blend(pos,[lock.x-p.x,lock.y-p.y,3.2],k);
+    pos=blend(pos,[(lock.x-p.x)/HERO_SCALE,(lock.y-p.y)/HERO_SCALE,3.2],k);
     lock.t=t;
   }else if(foot&&f<.14&&t>=contact&&r>.58){
-    pos=blend(pos,[foot.x-p.x,foot.y-p.y,pos[2]],(1-ease(f,0,.14))*ease(abs(wrap(p.moveA-foot.a)),1,.28));
+    pos=blend(pos,[(foot.x-p.x)/HERO_SCALE,(foot.y-p.y)/HERO_SCALE,pos[2]],(1-ease(f,0,.14))*ease(abs(wrap(p.moveA-foot.a)),1,.28));
   }else p[id]=null;
   return pos;
 }
 function leg(p,c,hip,sign,target) {
-  const joint=add(hip,local(c.hip,0,sign*4));
+  const joint=add(hip,local(c.hip,0,sign*4*LEG));
   const kneeA=c.feet+sin(c.hip-c.feet)*(.61-.44*p.run)+sign*(.09*c.back+.12*abs(c.side));
   const pole=local(kneeA,1,sign*.36,-.15);
-  const leg=twoBone(joint,target,pole,25,26);
+  const leg=twoBone(joint,target,pole,THIGH,SHIN);
   const flat=clamp(1-leg[2][2]*.044);
-  leg.push(add(leg[2],local(kneeA+sign*.12,6.5+flat*2,sign*1.6,-2-flat*.3)));
+  leg.push(add(leg[2],local(kneeA+sign*.12,(6.5+flat*2)*UPPER_SCALE,sign*1.6*UPPER_SCALE,-2-flat*.3)));
   return leg;
 }
 function arm(c,neck,sign,braced) {
   // On a long grip both shoulders follow the chest instead of protracting
   // the sword-side shoulder alone. The trailing wrist can then stay seated.
-  const shoulder=add(neck,local(c.chest,0,sign*(braced?6:6.4+1.1*c.open),-1.8));
+  // A two-handed downswing brings the shoulders in. Keep their span
+  // relative to the unchanged hilt, even with longer arms.
+  const span=mix((6.4+1.1*c.open)*UPPER_SCALE,6,braced?1:c.grip);
+  const shoulder=add(neck,local(c.chest,0,sign*span,-1.8*UPPER_SCALE));
   if(sign>0&&!braced){
-    shoulder[0]+=cos(c.arm)*c.open*3.4;
-    shoulder[1]+=sin(c.arm)*c.open*3.4;
-    shoulder[2]+=c.open*1.05;
+    shoulder[0]+=cos(c.arm)*c.open*3.4*UPPER_SCALE;
+    shoulder[1]+=sin(c.arm)*c.open*3.4*UPPER_SCALE;
+    shoulder[2]+=c.open*1.05*UPPER_SCALE;
   }
   let pole=local(c.chest,-.68,sign*.91,-1.02);
   let target;
   if(sign>0){
     target=add(shoulder,local(c.arm,c.reach,0,c.handZ));
-    // The longer pommel needs wrist clearance as the player rises from a slam.
-    // Apply it before IK, so grip, hand and sword remain a single chain.
-    if(c.grip>0)target[2]=Math.max(target[2],5.2*c.grip);
     // Keep wrist turns from flipping the elbow during cross-body cuts.
     pole=add(pole,local(c.arm,-.48,.16,-.38));
   } else {
@@ -315,7 +323,10 @@ function arm(c,neck,sign,braced) {
       pole=blend(pole,local(c.chest,1,-14,-17),tuck);
     }
   }
-  return twoBone(shoulder,target,pole,UPPER,FORE);
+  target=add(shoulder,upper(sub(target,shoulder)));
+  // Give the pommel floor clearance in final rig units before solving IK.
+  if(c.grip>0)target[2]=Math.max(target[2],5.2*c.grip);
+  return armIK(shoulder,target,pole);
 }
 // The sabres have independent grips. Bring the guarding forearm in towards
 // the ribs while the other sweeps through. The first diagonal of 双飞 comes
@@ -341,16 +352,16 @@ function pairPose(p,pose){
   const carry=cross?ease(t,.54,.68)*ease(t,.94,.75):0;
   const guardYaw=lateral-.78*fan+.39*carry-1.08-.8*run-.14*gait*run-.28*c.crouch-.57*chamber+1.32*bind;
   const guardPitch=-.245+.76*fan+curl-.31*carry+.052*sin(p.clock*3.35)-.09*run+.17*c.crouch+.42*chamber+1.03*bind;
-  const shoulder=add(pose.left[0],local(c.arm,3.4*c.open*lead,0,1.05*c.open*lead));
+  const shoulder=add(pose.left[0],upper(local(c.arm,3.4*c.open*lead,0,1.05*c.open*lead)));
   const hold=local(lateral,13-21*run+3.5*run*gait-9*chamber+10*bind+7*carry,-14-5*run-7*fan,-21+4*run*gait+6*c.crouch+10*chamber+8*bind+13*fan-7*carry);
   const strike=local(c.arm,c.reach,0,c.handZ);
-  const target=add(shoulder,blend(hold,strike,lead));
+  const target=add(shoulder,upper(blend(hold,strike,lead)));
   const pole=local(lateral,-1,-1.34,-1.26);
-  pose.left=twoBone(shoulder,target,pole,UPPER,FORE);
+  pose.left=armIK(shoulder,target,pole);
   if(cover>0){
     const right=pose.right;
-    const guard=add(right[0],local(c.chest,12,16,-16+3*cover));
-    pose.right=twoBone(right[0],blend(right[2],guard,cover),local(c.chest,-1,1.2,-1.35),UPPER,FORE);
+    const guard=add(right[0],upper(local(c.chest,12,16,-16+3*cover)));
+    pose.right=armIK(right[0],blend(right[2],guard,cover),local(c.chest,-1,1.2,-1.35));
   }
   return {
     left:leftCut(cut,t),
@@ -362,7 +373,7 @@ function pairPose(p,pose){
 // only enough to clear the drawn head/shoulder/knee envelope.
 function roll(pose,a,phi,q){
   const co=cos(phi),si=sin(phi),cx=cos(a),cy=sin(a);
-  const pivot=[cx*5,cy*5,35];
+  const pivot=[cx*5,cy*5,35*UPPER_SCALE];
   const groups=[pose.L,pose.R,pose.left,pose.right,[pose.hip,pose.neck,pose.head]];
   let lowest=Infinity;
   for(const group of groups){
@@ -372,7 +383,7 @@ function roll(pose,a,phi,q){
       const delta=along*(co-1)+z*si;
       pt[0]+=delta*cx; pt[1]+=delta*cy;
       pt[2]=pivot[2]+z*co-along*si;
-      lowest=Math.min(lowest,pt[2]-(pt===pose.head?13:3));
+      lowest=Math.min(lowest,pt[2]-(pt===pose.head?HEAD:3));
     }
   }
   const adjust=q*(-lowest+2.6*sin(phi*.5));
@@ -385,12 +396,12 @@ export function poseAt(p) {
   if(p.feet)for(let i=0;i<2;i++){
     const d=sub(feet[i],p.feet[i]),l=hypot(...d);
     const planted=i?p.plantR:p.plantL;
-    const limit=Math.max(7.4,planted?p.travel||0:0)/(p.substeps||1);
+    const limit=Math.max(7.4,planted?(p.travel||0)/HERO_SCALE:0)/(p.substeps||1);
     if(l>limit){
       feet[i]=offset(p.feet[i],d,limit/l);
       // Plant where the ankle could actually land after the turn.
       if(planted&&p.run>.87){
-        planted.x=p.x+feet[i][0];planted.y=p.y+feet[i][1];
+        planted.x=p.x+feet[i][0]*HERO_SCALE;planted.y=p.y+feet[i][1]*HERO_SCALE;
       }
     }
   }
@@ -408,17 +419,17 @@ export function poseAt(p) {
   return pose;
 }
 function solve(p,c,feet,ankles){
-  const hip=v3(c.shiftX,c.shiftY,49-c.drop);
+  const hip=v3(c.shiftX,c.shiftY,3.2+(49-c.drop-3.2)*LEG);
   for(let i=0;i<2;i++){
-    const base=add(hip,local(c.hip,0,i===0?-4:4)),goal=feet[i];
+    const base=add(hip,local(c.hip,0,(i===0?-4:4)*LEG)),goal=feet[i];
     const d=hypot(goal[0]-base[0],goal[1]-base[1]);
-    const cap=goal[2]+Math.sqrt(Math.max(28*28,50.88**2-d*d));
+    const cap=goal[2]+Math.sqrt(Math.max(1,(50.88*LEG)**2-d*d));
     hip[2]=Math.min(hip[2],cap);
   }
   const leanLen=Math.min(31,hypot(c.leanX,c.leanY)),spine=33-6*c.crouch;
-  const neck=add(hip,v3(c.leanX,c.leanY,Math.sqrt(Math.max(9,spine*spine-leanLen*leanLen))));
+  const neck=add(hip,upper(v3(c.leanX,c.leanY,Math.sqrt(Math.max(9,spine*spine-leanLen*leanLen)))));
   const nod=c.nod||0;
-  const head=add(neck,local(c.face,3+10*c.crouch+4*nod,0,16-14*c.crouch-3.8*nod));
+  const head=add(neck,local(c.face,2.75+10*c.crouch+4*nod,0,14.5-12.5*c.crouch-3.8*nod));
   const pose={hip,neck,head,c,L:leg(p,c,hip,-1,ankles[0]),R:leg(p,c,hip,1,ankles[1]),
     left:arm(c,neck,-1,p.weapon.twoHanded),right:arm(c,neck,1,p.weapon.twoHanded)};
   const pair=p.weapon.dual?pairPose(p,pose):null;
@@ -446,11 +457,11 @@ function solve(p,c,feet,ankles){
       // Lifting the edge off the floor changes the second grip's target.
       // Reproject until both reach spheres and the ground limit agree.
       for(let i=0;i<6;i++){
-        const delta=sub(lower,left[0]),excess=hypot(...delta)-(ARM-.06);
+        const delta=sub(lower,left[0]),excess=hypot(...delta)-(ARM*UPPER_SCALE-.06);
         if(excess<=.0001)break;
         const target=offset(hand,unit(delta),-excess*ease(c.grip,.8,1));
         target[2]=Math.max(target[2],5.2*c.grip);
-        pose.right=twoBone(right[0],target,pole,UPPER,FORE);
+        pose.right=armIK(right[0],target,pole);
         hand=pose.right[2];
         c.pitch=Math.max(c.pitch,Math.asin(clamp((Math.min(2.3,hand[2])-hand[2])/(6.9+w.length),-1,0)));
         dir=aim3(c.sword,c.pitch);lower=offset(hand,dir,-gap);
@@ -460,7 +471,7 @@ function solve(p,c,feet,ankles){
     const target=blend(left[2],lower,c.grip);
     const free=unit(sub(left[1],left[0]));
     const pole=blend(free,unit(local(c.chest,-.38,-1.27,-1.04)),ease(c.grip,0,.76));
-    pose.left=twoBone(left[0],target,pole,UPPER,FORE);
+    pose.left=armIK(left[0],target,pole);
   }
   pose.blade=mountSword(hand,dir,w,p.action?.cut?.thrust?1.58:1);
   if(pair){

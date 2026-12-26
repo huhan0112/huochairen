@@ -1,13 +1,12 @@
 import alea from 'alea';
 import {Renderer} from '../render.js';
-import {glow,oval,poly,sprite,gleam} from '../paint.js';
-import {DEPTH,TAU,PI,clamp,ease} from '../math.js';
-import {pigment,vermilion} from '../brush-pigment.js';
+import {glow,poly,gleam} from '../paint.js';
+import {DEPTH,TAU,PI,ease} from '../math.js';
 import {FLOATER} from '../feedback.js';
 import {mountain,mountainApe} from './mountain.js';
 export {loadStage} from './mountain.js';
 import {paintFootfalls} from './footfalls.js';
-const {sin,cos,min,max}=Math;
+const {sin,cos,min}=Math;
 // Keep the archive's combat timings and trigger ranks. Only this clearing
 // uses the heavier ink keyline against the pale stone terrace.
 const valleyInk={
@@ -34,7 +33,7 @@ function runes(c,g){
     .28+.72*(1-g.waves.boss.hp/g.waves.boss.maxHp):.28*(1-g.waves.guards/(g.tier===2?3:2));
   c.save();c.lineCap='round';
   // A muted gilt thread and broken inner line identify the ward even in
-  // grayscale. The bright, continuous cinnabar lip belongs to hazards.
+  // grayscale.
   ovalPath(c,0,0,radius,'#fff1c578',5.3);
   ovalPath(c,0,0,radius,'#74603894',1.42);
   c.setLineDash([6,8]);
@@ -59,42 +58,6 @@ function runes(c,g){
   }
   c.restore();
 }
-// The outer edge stays locked to the hit radius. A band of ink breathes
-// inwards only, starting at the boundary and closing exactly on release.
-function warning(c,g,m,front){
-  const u=clamp((g.time-m.at)/(m.hit-m.at)),hot=ease(u,.62,1);
-  const reduced=g.fx.reduced,r=m.r,pulse=reduced?0:sin(PI*u)**2;
-  c.save();c.translate(m.x,m.y*DEPTH);
-  if(!front){
-    c.globalAlpha=.095+.12*hot+.026*pulse;
-    oval(c,0,0,r,r*DEPTH,pigment(c,'#b5230e'));
-    oval(c,0,0,r,r*DEPTH,'#d42a1280');
-    const inner=r*(1-u);
-    c.beginPath();c.ellipse(0,0,r,r*DEPTH,0,0,TAU);
-    c.ellipse(0,0,inner,inner*DEPTH,0,0,TAU);
-    c.fillStyle=pigment(c,'#ae160f');c.fill('evenodd');
-    if(!reduced){
-      ovalPath(c,0,0,inner,'#bb2616',8+5*pulse);
-      c.globalAlpha=.76;
-      ovalPath(c,0,0,inner,'#b82510',2.15);
-      ovalPath(c,0,0,inner+1.7,'#ffe3a5',1.2);
-    }
-  }else{
-    // Over the sword wash and impact flashes, under the fighter's silhouette.
-    const angle=reduced?0:.66*u;
-    if(!reduced){
-      c.save();c.scale(1,DEPTH);vermilion(c,m,r);c.restore();
-    }
-    ovalPath(c,0,0,r,'#fff5ce9c',4.9);
-    ovalPath(c,0,0,r,'#97170c',3.4);
-    ovalPath(c,0,0,r,'#f03a15',2.05+hot*.7,u*TAU,0);
-    for(let i=0;i<5;i++){
-      const a=i*TAU/5+angle,dx=cos(a),dy=sin(a)*DEPTH;
-      leaf(c,dx*r,dy*r,6.4,a-.3,'#9d2011');
-    }
-  }
-  c.restore();
-}
 // Screen effects never alter the playable radius or the trial clock.
 class ValleyPaper{
   constructor(stage,art,land){
@@ -111,29 +74,14 @@ class ValleyPaper{
     mountain(c,g,this.art,this.stage,w,h);
     paintFootfalls(c,g,leaf);
     runes(c,g);
-    if(g.mark)warning(c,g,g.mark,false);
     c.restore();
-  }
-  telegraph(c,g){
-    if(g.mark)warning(c,g,g.mark,true);
-    if(!g.crack)return;
-    const spent=g.crack.spent;
-    const u=clamp((g.time-g.crack.at)/.55);
-    for(const m of g.crack.arms){
-      c.save();c.translate(m.x,m.y*DEPTH);c.scale(1,DEPTH);c.rotate(m.a);
-      c.beginPath();c.moveTo(0,0);c.lineTo(m.length,0);
-      c.lineCap='round';c.lineWidth=m.radius*2;c.strokeStyle=spent?'#715f4d25':'#b7281666';c.stroke();
-      c.lineWidth=5;c.strokeStyle=spent?'#6a574c83':'#992719';c.stroke();
-      c.beginPath();c.moveTo(0,0);c.lineTo(m.length*u,0);
-      c.strokeStyle=spent?'#e3d4b7':'#ffdb7c';c.lineWidth=2.5;c.stroke();
-      c.restore();
-    }
   }
   scatter(){}
   airPass(c,g,w,h,front){
     if(g.fx.reduced)return;
     const t=g.time;
     c.save();
+    c.translate(g.cam.x,g.cam.y*DEPTH);
     for(let i=front?0:1;i<this.drift.length;i+=2){
       const [a,b,v,s]=this.drift[i],u=(a+t*(.055+.084*v))%1;
       const x=(b-.5)*w+sin(t*.8+32*b)*35-90*u;
@@ -152,12 +100,12 @@ export class SealView extends Renderer{
   resize(){
     super.resize();
     this.battleInk={...valleyInk,ratio:this.ratio,scaleCap:1.64};
-    // Keep the original actor scale. The camera follows across the new rim.
+    // Camera pulls back only when fighters separate.
     const s=min(innerWidth/864,innerHeight/790);
     this.zoom=this.goalZoom=s/this.baseScale;
     this.scale=s;this.w=innerWidth/s;this.h=innerHeight/s;
     this.game.cam.halfW=this.w/2;this.game.cam.halfH=this.h/2/DEPTH;
     // The intro draws once before the first simulation step.
-    this.game.followArena();
+    this.game.followArena(true);
   }
 }

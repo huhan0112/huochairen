@@ -1,3 +1,4 @@
+import {STAGE_SCALE} from '../arena.js';
 import {clamp,DEPTH,ease,sin,cos,TAU} from '../math.js';
 import {glow,oval,gleam} from '../paint.js';
 import {compression} from '../feedback.js';
@@ -6,7 +7,6 @@ import terrace from '../../art/sky-terrace.png';
 import ape from '../../art/mandrill.png';
 import arts from '../../art/mountain-arts.png';
 import {bough} from './grove.js';
-import {PRACTICE_RADIUS} from './duel.js';
 
 // Keep these assets out of the overworld's image decode path. Once decoded,
 // the same source sheets serve all three colour keys and every retry.
@@ -74,13 +74,13 @@ export function mountain(c,g,art,stage,w,h){
   const {cam,tier}=g,t=g.fx.reduced?0:g.time;
   const home=g.waves.readyAt!=null?ease(g.time,g.waves.readyAt-1.34,g.waves.readyAt+.3)*(g.waves.defeated?0:1):0;
   const dx=cam.x*.81+sin(t*.113)*11,dy=cam.y*DEPTH*.81+cos(t*.16)*6;
-  const skyScale=max((w+140)/1672,(h+154)/941);
+  const skyScale=max((w+330)/1672,(h+270)/941);
   c.save();
   c.drawImage(stage.clouds,dx-836*skyScale,dy-470.5*skyScale,1672*skyScale,941*skyScale);
   // Soft cloud streaks drifting below the rim.
   for(let i=0;i<8;i++){
     const x=(((.618*i+.009*t)%1)-.5)*1.42*w;
-    glow(c,x,dy+sin(i*8.17)*.45*h,251,'#fffdf1',.61,.21);
+    glow(c,dx+x,dy+sin(i*8.17)*.45*h,251,'#fffdf1',.61,.21);
   }
   if(tier){
     const wash=c.createLinearGradient(0,dy-h*.55,0,dy+h*.55);
@@ -92,23 +92,20 @@ export function mountain(c,g,art,stage,w,h){
     c.globalCompositeOperation='source-over';
     if(tier===2)glow(c,dx+w*.22,dy-h*.35,h*.56,'#9ccdfe',.44,.77);
   }
-  // Only the stone surface expands. The tree, lamps and rocks move with
-  // their footing but keep their original dimensions in world space.
-  const k=g.ring/PRACTICE_RADIUS;
-  const width=k===1?clamp(w*.967,940,1388):g.ring*3.02;
-  // The southern lip has two raised stones painted into the texture. Leave
-  // them beyond the gold line, including on the south-west diagonal.
-  const apron=(g.ring-PRACTICE_RADIUS)*.52;
-  c.drawImage(stage.terrace,-width*.503,-427*k,width,789*k+apron);
-  const rootX=-127*k,rootY=-260*k;
-  c.drawImage(art.relics,520,13,828,686,rootX-131,rootY-218,262,218);
+  // Keep painted stones stationary as the camera widens with distance.
+  c.save();c.scale(STAGE_SCALE,STAGE_SCALE);
+  const width=1320;
+  c.drawImage(stage.terrace,-width*.503,-427,width,789);
+  // The roots grip the back stones above the actual playable boundary.
+  c.drawImage(art.relics,520,13,828,686,-258,-478,262,218);
   const intensity=.48+home*.49+.075*sin(t*3.7);
-  glow(c,rootX+25,rootY-101,51,'#ff7a17',intensity);
-  lamp(c,art,-269*k,-269*k,intensity);lamp(c,art,122*k,-296*k,intensity);
-  c.drawImage(art.rocks.base,-width*.385,-198*k-54,97,54);
-  c.drawImage(art.fern.base,-width*.341,-203*k-39,48,39);
-  c.drawImage(art.rock.base,width*.328,-193*k-45,64,45);
-  c.drawImage(art.plume.base,width*.36,-196*k-39,42,39);
+  glow(c,-102,-361,51,'#ff7a17',intensity);
+  lamp(c,art,-269,-269,intensity);lamp(c,art,122,-296,intensity);
+  c.drawImage(art.rocks.base,-width*.385,-252,97,54);
+  c.drawImage(art.fern.base,-width*.341,-242,48,39);
+  c.drawImage(art.rock.base,width*.328,-238,64,45);
+  c.drawImage(art.plume.base,width*.36,-235,42,39);
+  c.restore();
   if(tier||home>0){
     c.globalAlpha=[0,.13,.27][tier]+home*(tier===2?.095:.16);
     c.fillStyle=['#462139','#bd4a2f','#122751'][tier];c.fillRect(dx-w,dy-h,w*2,h*2);
@@ -117,16 +114,16 @@ export function mountain(c,g,art,stage,w,h){
   if(tier===2){
     // Embers ride the updraught outside the playable circle. Use isolated
     // warm motes only, so they can never be read as a warning outline.
-    c.save();c.globalCompositeOperation='screen';
+    c.save();c.scale(STAGE_SCALE,STAGE_SCALE);c.globalCompositeOperation='screen';
     const flicker=.9+.1*sin(4*t);
-    glow(c,rootX+25,rootY-101,89,'#ee671b',.84*flicker);
-    for(const [x,y] of [[-269*k,-269*k-32],[122*k,-296*k-32]]){
+    glow(c,-102,-361,89,'#ee671b',.84*flicker);
+    for(const [x,y] of [[-269,-301],[122,-328]]){
       glow(c,x,y,89,'#fa9a26',.69*flicker);
       glow(c,x,y,24,'#ffd16b',.88);
     }
     for(let i=0;i<34;i++){
       const angle=.15+i*2.39996,u=(i*.617+t*(.116+.027*cos(i*9)))%1;
-      const r=g.ring+56+96*(.5+.5*sin(i*14.78)),heat=sin(u*Math.PI);
+      const r=392+96*(.5+.5*sin(i*14.78)),heat=sin(u*Math.PI);
       const x=cos(angle)*r+sin(u*6+i)*13,y=sin(angle)*r*DEPTH+16-u*57;
       if(i%4===0)glow(c,x,y,28,'#f25819',heat*.57);
       oval(c,x,y,1.2*heat,2.5*heat,'#ffbc58');

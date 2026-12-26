@@ -1,6 +1,6 @@
 """Headless, offline desktop regression for the ten guard rooms.
 
-python tests/guard-desktop.py chrome dist/preview-0.14.0/Inkbound.html dist/checks/guards/chrome
+python tests/guard-desktop.py chrome dist/preview-integration/Inkbound.html dist/checks/guards/chrome
 Use msedge as the first argument to run the Edge channel. The temporary gallery
 tour never opens a real save. All combat goes through the game's input method.
 """

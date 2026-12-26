@@ -12,7 +12,7 @@ import {spawn} from '../src/spirits.js';
 import {foeVisible} from '../src/encounter.js';
 import {openAttack} from '../src/duel.js';
 
-const radii=[536,536,536,496,552,520];
+const RADIUS=672;
 function room(i){
   if(i<3)return new SealTrial(i);
   const field=new Game({quiet:true,wide:true,seed:'arena-walk'});
@@ -32,18 +32,21 @@ function cross(g,axis){
   near(-start,g.ring-16*HERO_SCALE*.68);
   return {width:-2*start,frames};
 }
-test('both axes expand at unchanged movement speed, while practice keeps the original boundary',t=>{
-  const old=cross(new Practice(),'x');
+test('practice and the six trials expand on both axes without accelerating the player',t=>{
+  // Keep the original collision and acceleration reference independent of Practice.
+  const old=cross(new SealTrial(0,{radius:336}),'x');
   near(old.width,655.68);assert.equal(old.frames,244);
-  for(const [i,radius] of radii.entries()){
-    const x=room(i),y=room(i);
-    assert.equal(x.ring,radius);
+  for(let i=0;i<=6;i++){
+    const create=()=>i===6?new Practice():room(i);
+    const x=create(),y=create();
+    assert.equal(x.ring,RADIUS);assert.equal(y.ring,RADIUS);
     const outcome=cross(x,'x');
     assert.deepEqual(cross(y,'y'),outcome);
-    assert.ok(outcome.width>old.width*1.45);
-    // The new camera moves across the extra ground, without changing zoom.
-    assert.ok(x.cam.x>150&&y.cam.y+39/DEPTH>150);
-    assert.ok(x.p.x-x.cam.x<310&&y.p.y-y.cam.y<365);
+    near(outcome.width,1327.68);
+    // The camera may widen to keep a dummy in frame. Check projected offsets.
+    assert.ok(x.cam.x>150&&y.cam.y>150);
+    assert.ok(Math.abs(x.p.x-x.cam.x)*x.cam.arenaZoom<=310+1e-5);
+    assert.ok(Math.abs((y.p.y-y.cam.y)*DEPTH-53)*y.cam.arenaZoom<=230+1e-5);
     // Both runs accelerate from rest. Their difference must be traversed
     // at the original 329 units per second, allowing one simulation tick.
     const extra=(outcome.frames-old.frames)*STEP*329;
@@ -79,9 +82,11 @@ test('a distant mountain ape approaches before winding up and stops its original
   const b=w.boss;g.time=1;b.state='chase';g.p.x=480;g.followArena();
   g.cam.halfW=800;
   assert.ok(foeVisible(g,b));assert.equal(w.direct(g,b,dist(g.p,b)),false);
-  g.cam.halfW=432;b.x=-180;
+  // Isolate the sight gate before automatic framing catches up.
+  g.cam.halfW=432;g.cam.x=g.p.x;b.x=8;
   assert.ok(dist(g.p,b)<695);assert.equal(foeVisible(g,b),false);
   assert.equal(w.direct(g,b,dist(g.p,b)),false);
+  g.followArena(true);
   for(let j=0;j<240&&!b.move;j++)g.step();
   assert.equal(b.move?.kind,'charge');assert.ok(foeVisible(g,b));
   assert.equal(b.move.radius,55);assert.ok(b.move.length<=695);

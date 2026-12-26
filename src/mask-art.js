@@ -1,4 +1,4 @@
-import {cos,sin,clamp,ease,DEPTH,TAU,PI,max} from './math.js';
+import {cos,sin,clamp,ease,DEPTH,PI,max} from './math.js';
 import {glow,oval,line,spear,gleam} from './paint.js';
 import {compression} from './feedback.js';
 import {canBlock} from './encounter.js';
@@ -50,13 +50,7 @@ export function maskSpirit(c,e,g,art){
     glow(c,0,-1,23,'#fe5430',v*.72);
     gleam(c,facing*-4,0,9*v,.66,'#fff3a5');
   }
-  if(guard){
-    // The shield only protects the illuminated front 110 degrees.
-    c.save();c.translate(0,-yAnchor-3);c.scale(1,DEPTH);c.rotate(e.a);
-    c.lineCap='round';
-    c.beginPath();c.arc(0,0,e.r+7,-.959931,.959931);
-    c.strokeStyle='#4a2d1c';c.lineWidth=5;c.stroke();c.strokeStyle='#ffcf6e';c.lineWidth=2.4;c.stroke();c.restore();
-  }
+  if(guard)gleam(c,-facing*e.r*.46,-3,5,.6,'#ffcf6e');
   if(e.flash>.02){glow(c,0,0,32,'#fff7bc',e.flash*5);gleam(c,0,-2,15,.41,'#ffebc5')}
   if(k===4&&t-e.blockAt<.24){
     const x=cos(e.a)*e.r,y=sin(e.a)*e.r*DEPTH;
@@ -64,27 +58,13 @@ export function maskSpirit(c,e,g,art){
   }
   c.restore();
 }
-export function arrowTell(c,e,g,front){
-  const m=e.move,u=clamp(1-e.timer/m.wind),r=m.radius;
+// A released arrow has one short shaft. Never draw its track or endpoint.
+export function drawArrow(c,m){
   c.save();c.translate(m.x,m.y*DEPTH);c.scale(1,DEPTH);c.rotate(m.a);
-  if(e.state==='wind'){
-    if(front){
-      c.setLineDash([14,7]);c.lineDashOffset=g.fx.reduced?0:-u*46;
-      line(c,[[0,0],[m.length,0]],'#fff7de',5.7);
-      line(c,[[0,0],[m.length,0]],'#972b1c',3);c.setLineDash([]);
-      for(const y of [-r,r]){
-        line(c,[[0,y],[u*m.length,y]],'#af331d',1.65);
-        line(c,[[m.length-14,y],[m.length,0]],'#923119',2);
-      }
-    }else{
-      c.fillStyle='#ba2c2138';c.fillRect(0,-r,m.length,r*2);
-    }
-  }else if(front){
-    const x=m.tip||0;c.translate(x,0);c.lineCap='round';
-    spear(c,0,0,-75,0,7.5,'#f4dd984d');line(c,[[-34,0],[0,0]],'#291919',4.3);
-    line(c,[[-29,0],[0,0]],'#ffdf9a',1.8);
-    for(const j of [-1,1])line(c,[[-23,0],[-35,j*6]],'#1d6c67',3.4);
-    spear(c,2,0,-13,0,7,'#ac2b21');gleam(c,1,0,5,.56,'#fffeef');
-  }
+  const x=m.tip||0;c.translate(x,0);c.lineCap='round';
+  line(c,[[-34,0],[0,0]],'#291919',4.3);
+  line(c,[[-29,0],[0,0]],'#ffdf9a',1.8);
+  for(const j of [-1,1])line(c,[[-23,0],[-35,j*6]],'#1d6c67',3.4);
+  spear(c,2,0,-13,0,7,'#ac2b21');gleam(c,1,0,5,.56,'#fffeef');
   c.restore();
 }

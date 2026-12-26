@@ -1,7 +1,7 @@
 import {cos,sin,abs,hypot,atan2,min,max,clamp,wrap,PI,TAU,HERO_SCALE} from './math.js';
 import {encounterLevel,foeVisible} from './encounter.js';
 
-// Every red shape is in world coordinates, and is shared by AI, hit tests and art.
+// Attack geometry stays in world coordinates for AI and collision only.
 // Aim is locked once committed. Solid cover is retested for travelling shafts.
 export function laneLimit(g,m,radius){
   let end=m.length;

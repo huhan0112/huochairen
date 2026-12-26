@@ -1,7 +1,7 @@
 // A separate, storage-free entry point. The regular game never imports this
 // room, its dummy director, its gear or the three experimental comparisons.
 import {SealTrial} from '../seal/trial.js';
-import {SealWaves,PRACTICE_RADIUS} from '../seal/duel.js';
+import {SealWaves} from '../seal/duel.js';
 import {spawn} from '../spirits.js';
 import {SWORDS} from '../weapons.js';
 import {NEUTRAL} from '../game.js';
@@ -9,7 +9,7 @@ import {SERIES,SCHOOL} from '../catalogue.js';
 import {PARRY} from '../riposte.js';
 import {STEP} from '../math.js';
 import {skillPhase} from '../skills.js';
-export const subjects=['静止靶','举盾靶','移动靶','圆面短刀','双尾狐影','弓盾合击','山魈预警','弹剑拆招'];
+export const subjects=['静止靶','举盾靶','移动靶','圆面短刀','双尾狐影','弓盾合击','山魈拆招','弹剑拆招'];
 export const experiments=['中性','青竹','丹枫',...SCHOOL.map((s,i)=>SERIES[i]+' · '+s.name)];
 export const experimentNotes=[
   '不带专长。连击积满金条，破势后再出剑处决。',
@@ -29,7 +29,7 @@ export function lesson(g,touch=false){
   if(p.action?.kind==='guard'&&!p.action.used)return '架剑中 · 等待刀锋相接';
   if(e?.state==='wind'&&e.move?.kind==='knife'){
     if(Math.ceil(e.timer/STEP)*STEP<=PARRY)return '现在'+parry+'！';
-    return '短刀起势 · 等金线合拢再'+parry;
+    return '短刀起势 · 等它落刀再'+parry;
   }
   if(p.wound>0)return '受击 · 试试慢放，看准刀锋';
   return '近身等短刀，临击'+parry+'，再出剑反击';
@@ -73,7 +73,7 @@ export class Practice extends SealTrial{
   constructor({kind=0,group=0,style=1,weapon=0,reduced=false,speed=0}={}){
     if(!subjects[kind]||!experiments[group])throw Error('无效的练习项目');
     const formal=group>=3;
-    super(kind===6?2:1,{radius:PRACTICE_RADIUS,gear:[0,0,0,0,0,-1],style:formal?0:style,
+    super(kind===6?2:1,{gear:[0,0,0,0,0,-1],style:formal?0:style,
       series:Array(6).fill(formal?group-3:0),reduced,sword:weapon});
     this.p.weapon=SWORDS[weapon];this.waves=new DrillWaves(kind);
     this.practice={kind,group,hits:0,damage:0,blocks:0,guards:0,stop:0,last:'等候出招'};
