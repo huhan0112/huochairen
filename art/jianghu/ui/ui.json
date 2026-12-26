@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "origin": "top-left",
+  "units": "source px",
+  "rect": "x,y,width,height in texture",
+  "pivot": "x,y in frame, center of visible bounds",
+  "bounds": "left,top,right,bottom in frame, inclusive at alpha >= 32",
+  "textures": [
+    {
+      "id": 0,
+      "file": "textures/01-目击三态.png",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "id": 1,
+      "file": "textures/02-人物八态.png",
+      "size": [
+        1774,
+        887
+      ]
+    },
+    {
+      "id": 2,
+      "file": "textures/03-宣纸与墨刷.png",
+      "size": [
+        1536,
+        1024
+      ]
+    }
+  ],
+  "frames": [
+    {
+      "id": "unseen",
+      "name": "无人目击",
+      "description": "此刻无人看见你的动作。",
+      "group": "witness",
+      "textureId": 0,
+      "rect": [
+        14,
+        17,
+        682,
+        688
+      ],
+      "pivot": [
+        341,
+        344
+      ],
+      "bounds": [
+        6,
+        6,
+        675,
+        681
+      ]
+    },
+    {
+      "id": "watched",
+      "name": "有人注视",
+      "description": "动手前提醒，目击者可在画面外。",
+      "group": "witness",
+      "textureId": 0,
+      "rect": [
+        741,
+        18,
+        685,
+        687
+      ],
+      "pivot": [
+        343,
+        344
+      ],
+      "bounds": [
+        6,
+        6,
+        678,
+        680
+      ]
+    },
+    {
+      "id": "exposed",
+      "name": "已被目击",
+      "description": "动作已经发生，且有人亲眼看见。",
+      "group": "witness",
+      "textureId": 0,
+      "rect": [
+        1469,
+        16,
+        686,
+        690
+      ],
+      "pivot": [
+        343,
+        345
+      ],
+      "bounds": [
+        6,
+        6,
+        679,
+        683
+      ]
+    },
+    {
+      "id": "help",
+      "name": "求助",
+      "description": "有人需要帮忙。",
+      "group": "npc",
+      "textureId": 1,
+      "rect": [
+        22,
+        23,
+        398,
+        399
+      ],
+      "pivot": [
+        199,
+        200
+      ],
+      "bounds": [
+        6,
+        6,
+        391,
+        392
+      ]
+    },
+    {
+      "id": "alert",
+      "name": "警戒",
+      "description": "对方已起疑，正留意动静。",
+      "group": "npc",
+      "textureId": 1,
+      "rect": [
+        465,
+        23,
+        399,
+        399
+      ],
+      "pivot": [
+        200,
+        200
+      ],
+      "bounds": [
+        6,
+        6,
+        392,
+        392
+      ]
+    },
+    {
+      "id": "hostile",
+      "name": "敌对",
+      "description": "对方有意攻击。",
+      "group": "npc",
+      "textureId": 1,
+      "rect": [
+        909,
+        23,
+        398,
+        399
+      ],
+      "pivot": [
+        199,
+        200
+      ],
+      "bounds": [
+        6,
+        6,
+        391,
+        392
+      ]
+    },
+    {
+      "id": "flee",
+      "name": "逃离",
+      "description": "对方正逃离现场。",
+      "group": "npc",
+      "textureId": 1,
+      "rect": [
+        1352,
+        23,
+        399,
+        399
+      ],
+      "pivot": [
+        200,
+        200
+      ],
+      "bounds": [
+        6,
+        6,
+        392,
+        392
+      ]
+    },
+    {
+      "id": "trade",
+      "name": "交易",
+      "description": "可以查看随身货物。",
+      "group": "npc",
+      "textureId": 1,
+      "rect": [
+        22,
+        467,
+        398,
+        400
+      ],
+      "pivot": [
+        199,
+        200
+      ],
+      "bounds": [
+        6,
+        6,
+        391,
+        393
+      ]
+    },
+    {
+      "id": "talk",
+      "name": "交谈",
+      "description": "可以上前攀谈。",
+      "group": "npc",
+      "textureId": 1,
+      "rect": [
+        466,
+        467,
+        398,
+        400
+      ],
+      "pivot": [
+        199,
+        200
+      ],
+      "bounds": [
+        6,
+        6,
+        391,
+        393
+      ]
+    },
+    {
+      "id": "heal",
+      "name": "疗伤",
+      "description": "可以求医问药。",
+      "group": "npc",
+      "textureId": 1,
+      "rect": [
+        909,
+        467,
+        399,
+        400
+      ],
+      "pivot": [
+        200,
+        200
+      ],
+      "bounds": [
+        6,
+        6,
+        392,
+        393
+      ]
+    },
+    {
+      "id": "guide",
+      "name": "引路",
+      "description": "可以问路或跟随。",
+      "group": "npc",
+      "textureId": 1,
+      "rect": [
+        1353,
+        467,
+        399,
+        400
+      ],
+      "pivot": [
+        200,
+        200
+      ],
+      "bounds": [
+        6,
+        6,
+        392,
+        393
+      ]
+    },
+    {
+      "id": "paper",
+      "name": "宣纸底板",
+      "description": "可叠加标题、正文和选项。",
+      "group": "ui",
+      "textureId": 2,
+      "rect": [
+        21,
+        103,
+        1491,
+        566
+      ],
+      "pivot": [
+        746,
+        283
+      ],
+      "bounds": [
+        6,
+        6,
+        1484,
+        559
+      ]
+    },
+    {
+      "id": "jade",
+      "name": "青墨笔触",
+      "description": "用于常规或返回操作。",
+      "group": "ui",
+      "textureId": 2,
+      "rect": [
+        18,
+        774,
+        730,
+        172
+      ],
+      "pivot": [
+        365,
+        86
+      ],
+      "bounds": [
+        6,
+        6,
+        723,
+        165
+      ]
+    },
+    {
+      "id": "red",
+      "name": "朱砂笔触",
+      "description": "用于需要确认的风险操作。",
+      "group": "ui",
+      "textureId": 2,
+      "rect": [
+        780,
+        778,
+        737,
+        168
+      ],
+      "pivot": [
+        369,
+        84
+      ],
+      "bounds": [
+        6,
+        6,
+        730,
+        161
+      ]
+    }
+  ]
+}

@@ -1,4 +1,7 @@
 import {init,GameLoop} from 'kontra';
+import {Wanderings} from './jianghu/field.js';
+import {loadBook} from './jianghu/atlas.js';
+import {JourneyUI} from './jianghu/journey.js';
 import {loadLandscape,drawFerry} from './landscape.js';
 import {Passage,landmarkKey} from './passage.js';
 import {need} from './growth.js';
@@ -28,7 +31,7 @@ async function boot(){
   const {canvas,context}=init('scroll');
   const q=new URLSearchParams(location.search),manual=q.has('probe');
   const sound=new AudioBus();
-  let [art,shards,landscape]=await Promise.all([loadArt(),loadShards(),loadLandscape(),prepare()]);
+  let [art,shards,landscape]=await Promise.all([loadArt(),loadShards(),loadLandscape(),prepare(),loadBook()]);
   art.landscape=landscape;art.drawFerry=drawFerry;
   let g=null,renderer=null,ceremony=null;
   let interrupted=false,revision=0,retry=0;
@@ -71,6 +74,13 @@ async function boot(){
     road.enter(g,art,{type,numbers,where:pause?'暂停':'山野',guest:book.slot===null});
   }
   const menu=gallery(book,play,sound,preview);
+  const journey=new JourneyUI({game:()=>g,save,flush,draw,sound,toast:(...args)=>menu.toast(...args),
+    battle(site){
+      if(g.p.down||g.run.choices||pause||interrupted||!g.jianghu||g.jianghu.done(site))return;
+      flush();menu.dismiss();canvas.inert=true;
+      expedition.openGuard(g,art,site,{fromBag:false,guest:book.slot===null,paused:false});
+    }
+  });
   const touch=fieldTouch(command=>{
     if(!g||interrupted||pause||ceremony||road.active||expedition.active||g.p.down)return;
     sound.unlock();
@@ -151,10 +161,16 @@ async function boot(){
     }
     const seed=seedFor(file.data);
     const next=file.data?restore(file.data,playSound):
-      new Game({seed,sound:playSound,wide:true,quiet:manual&&q.has('quiet')});
+      new Game({seed,sound:playSound,wide:true,quiet:!!file.jianghu||manual&&q.has('quiet')});
+    if(file.jianghu){
+      next.run=example(0);next.p.hp=next.p.maxHP=next.run.stats.life;
+    }
     if(!next.travel)new FieldKit().attach(next);
     next.passage??=new Passage(next);
     if(!next.travel.fitted)next.travel.restyle(next.p);
+    if(!next.jianghu&&!file.visit&&!file.ferry&&!file.showcase){
+      next.jianghu=new Wanderings(next,null,{demo:!!file.jianghu});
+    }
     next.showcase=!!file.showcase;
     if(file.visit||next.showcase){
       const tree={...nearest(next),kind:'maple'};
@@ -173,6 +189,7 @@ async function boot(){
     lastSave=g.time;draw();
     if(next.showcase)browse('bag');
     if(file.ferry)openBook('gate');
+    if(file.jianghu)journey.openLedger(true);
   }
   // Rebuild resource objects and captured frames only. Restarting the Game
   // here would lose queued choices, the current combo and unsaved world edits.
@@ -247,7 +264,7 @@ async function boot(){
     if(g)clearCombatInput(g.p);
   }
   function pointer(e){
-    if(interrupted||road.active||expedition.active)return;
+    if(interrupted||road.active||expedition.active||journey.active)return;
     mx=e.clientX;my=e.clientY;
     if(ceremony){
       ceremony.hover=ceremony.at(mx,my);
@@ -257,7 +274,7 @@ async function boot(){
   canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('pointermove',pointer);
   canvas.addEventListener('pointerdown',e=>{
-    if(interrupted||road.active||expedition.active)return;
+    if(interrupted||road.active||expedition.active||journey.active)return;
     if(e.pointerType==='touch')canvas.setPointerCapture(e.pointerId);
     if(!g||pause)return;
     // Cancelled mouse pointerdown suppresses the compatibility events used
@@ -273,13 +290,13 @@ async function boot(){
   });
   // Chorded mouse buttons only fire pointerdown for the first button.
   canvas.addEventListener('mousedown',e=>{
-    if(!g||interrupted||road.active||expedition.active||pause||ceremony)return;
+    if(!g||interrupted||road.active||expedition.active||journey.active||pause||ceremony)return;
     if(e.button===2&&(e.buttons&1)){e.preventDefault();pointer(e);guard=true}
     if(e.button===0&&(e.buttons&2)){pointer(e);left=click=true}
   });
   window.addEventListener('mouseup',e=>{if(e.button===0)left=false});
   window.addEventListener('pointerup',e=>{
-    if(interrupted||road.active||expedition.active||e.composedPath()[0]!==canvas&&e.pointerType==='touch')return;
+    if(interrupted||road.active||expedition.active||journey.active||e.composedPath()[0]!==canvas&&e.pointerType==='touch')return;
     if(e.button!==0)return;
     left=false;
     if(ceremony&&heldCard>=0&&ceremony.at(e.clientX,e.clientY)===heldCard)choose(heldCard);
@@ -294,6 +311,7 @@ async function boot(){
     if(interrupted||e.ctrlKey||e.altKey||e.metaKey)return;
     if(expedition.active){expedition.key(e);return}
     if(road.active){road.key(e);return}
+    if(journey.active){journey.key(e);return}
     const k=e.code;
     if(g&&k==='Tab')e.preventDefault();
     if(e.repeat)return;
@@ -310,9 +328,11 @@ async function boot(){
       back(e.shiftKey&&saveFailed);return;
     }
     if(k==='KeyM'){sound.mute();return}
+    if(k==='KeyL'&&!pause&&!ceremony&&!g.p.down&&g.jianghu){e.preventDefault();journey.openLedger();return}
     if(k==='KeyF'){
       if(!pause&&!ceremony&&!g.p.down&&g.passage.atGate(g)){e.preventDefault();openBook('gate');return}
       if(!pause&&!ceremony&&!g.p.down&&atShrine(g)){e.preventDefault();browse();return}
+      if(!pause&&!ceremony&&!g.p.down&&journey.interact()){e.preventDefault();return}
       if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
       else if(document.documentElement.requestFullscreen){
         document.documentElement.requestFullscreen().catch(()=>menu.toast('浏览器未允许全屏，可按 F11 切换'));
@@ -348,7 +368,7 @@ async function boot(){
     if(/^Digit[1-9]$/.test(k)&&SWORDS[+k[5]-1])sword=+k[5]-1;
   });
   canvas.addEventListener('wheel',e=>{
-    if(interrupted||road.active||expedition.active||e.ctrlKey||e.metaKey||!g||pause||ceremony)return;
+    if(interrupted||road.active||expedition.active||journey.active||e.ctrlKey||e.metaKey||!g||pause||ceremony)return;
     e.preventDefault();renderer.setZoom(e.deltaY*(e.deltaMode===1?26:1));
   },{passive:false});
   window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -359,6 +379,7 @@ async function boot(){
   function step(dt,controls=null){
     if(!g||road.active||interrupted||document.hidden)return;
     if(expedition.active){expedition.step(dt,controls);return}
+    if(journey.active){journey.update(dt);return}
     if(pause)return;
     if(ceremony){
       const ready=ceremony.ready();
@@ -372,6 +393,7 @@ async function boot(){
     const before=g.stats.downs,finds=g.travel.book.fieldDrops,epoch=g.passage.epoch;
     const action=controls||input();
     g.tick(dt,action);
+    if(g.jianghu?.message){menu.toast(g.jianghu.message);g.jianghu.message='';save()}
     if(!g.run.choices&&g.notedLevel!==g.run.level){
       g.notedLevel=g.run.level;
       if(g.run.level===5)menu.toast('丹枫谷初印已开 · T 查看山河图');
@@ -390,7 +412,12 @@ async function boot(){
     if(!g||road.active||interrupted)return;
     if(expedition.active){expedition.paint();return}
     if(ceremony)ceremony.draw();
-    else {renderer.draw();progress(context,g,pause,!!touch);if(!pause){waymark(context,g,!!g.passage.focus,!!touch);drawFind(context,g,!!touch);drawSwap(context,g,!!touch)}}
+    else {
+      renderer.draw();
+      if(journey.active)return;
+      progress(context,g,pause,!!touch);
+      if(!pause){waymark(context,g,!!g.passage.focus,!!touch);drawFind(context,g,!!touch);drawSwap(context,g,!!touch);journey.paint(context,g,renderer)}
+    }
   }
   // High-refresh monitors can request several renders per 120 Hz tick.
   // A repeated frame contains no new animation, contacts or input.
@@ -406,7 +433,7 @@ async function boot(){
     }
   });
   if(manual||q.has('inspect')){
-    window.ink={get expedition(){return expedition},get shrine(){return g&&nearest(g)},get valley(){return road.screen},get tracking(){return tracking()},forms:FORMS,get g(){return g},get renderer(){return renderer},get ceremony(){return ceremony},sound,input,loop,draw,
+    window.ink={journey,get expedition(){return expedition},get shrine(){return g&&nearest(g)},get valley(){return road.screen},get tracking(){return tracking()},forms:FORMS,get g(){return g},get renderer(){return renderer},get ceremony(){return ceremony},sound,input,loop,draw,
       step(n,controls=null,render=true){
         for(let i=0;i<n;i++)step(STEP,controls===null?null:{...NEUTRAL,...controls,skill:i===0?controls.skill:null,evade:i===0?controls.evade:null,guard:i===0&&controls.guard,click:i===0?controls.click:false});
         if(render)draw();

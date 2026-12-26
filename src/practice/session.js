@@ -1,7 +1,7 @@
 // A separate, storage-free entry point. The regular game never imports this
 // room, its dummy director, its gear or the three experimental comparisons.
 import {SealTrial} from '../seal/trial.js';
-import {SealWaves} from '../seal/duel.js';
+import {SealWaves,PRACTICE_RADIUS} from '../seal/duel.js';
 import {spawn} from '../spirits.js';
 import {SWORDS} from '../weapons.js';
 import {NEUTRAL} from '../game.js';
@@ -73,7 +73,7 @@ export class Practice extends SealTrial{
   constructor({kind=0,group=0,style=1,weapon=0,reduced=false,speed=0}={}){
     if(!subjects[kind]||!experiments[group])throw Error('无效的练习项目');
     const formal=group>=3;
-    super(kind===6?2:1,{gear:[0,0,0,0,0,-1],style:formal?0:style,
+    super(kind===6?2:1,{radius:PRACTICE_RADIUS,gear:[0,0,0,0,0,-1],style:formal?0:style,
       series:Array(6).fill(formal?group-3:0),reduced,sword:weapon});
     this.p.weapon=SWORDS[weapon];this.waves=new DrillWaves(kind);
     this.practice={kind,group,hits:0,damage:0,blocks:0,guards:0,stop:0,last:'等候出招'};

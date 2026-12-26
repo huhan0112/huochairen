@@ -1,0 +1,604 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "id": "rank-1",
+      "name": "初阶·独峰",
+      "texture": "textures/ranks.png",
+      "rect": [
+        63,
+        52,
+        512,
+        519
+      ],
+      "pivot": [
+        256,
+        259
+      ],
+      "bounds": [
+        14,
+        14,
+        497,
+        504
+      ],
+      "referenceWidth": 484,
+      "role": "首领状态标识",
+      "layer": "界面",
+      "facing": "none",
+      "displaySize": 30
+    },
+    {
+      "id": "rank-2",
+      "name": "二阶·双峦",
+      "texture": "textures/ranks.png",
+      "rect": [
+        672,
+        52,
+        512,
+        519
+      ],
+      "pivot": [
+        256,
+        259
+      ],
+      "bounds": [
+        14,
+        14,
+        497,
+        504
+      ],
+      "referenceWidth": 484,
+      "role": "首领状态标识",
+      "layer": "界面",
+      "facing": "none",
+      "displaySize": 30
+    },
+    {
+      "id": "rank-3",
+      "name": "三阶·赤岫",
+      "texture": "textures/ranks.png",
+      "rect": [
+        61,
+        674,
+        515,
+        525
+      ],
+      "pivot": [
+        257,
+        262
+      ],
+      "bounds": [
+        14,
+        14,
+        500,
+        510
+      ],
+      "referenceWidth": 487,
+      "role": "首领状态标识",
+      "layer": "界面",
+      "facing": "none",
+      "displaySize": 30
+    },
+    {
+      "id": "rank-4",
+      "name": "四阶·月照群山",
+      "texture": "textures/ranks.png",
+      "rect": [
+        667,
+        673,
+        520,
+        528
+      ],
+      "pivot": [
+        260,
+        264
+      ],
+      "bounds": [
+        14,
+        14,
+        505,
+        513
+      ],
+      "referenceWidth": 492,
+      "role": "首领状态标识",
+      "layer": "界面",
+      "facing": "none",
+      "displaySize": 30
+    },
+    {
+      "id": "rise-1",
+      "name": "起势",
+      "texture": "textures/rise.png",
+      "rect": [
+        30,
+        284,
+        564,
+        213
+      ],
+      "pivot": [
+        283,
+        174
+      ],
+      "bounds": [
+        18,
+        18,
+        545,
+        194
+      ],
+      "referenceWidth": 574,
+      "role": "五地首领通用晋升",
+      "layer": "首领身后",
+      "facing": "none",
+      "displaySize": 200,
+      "order": 1
+    },
+    {
+      "id": "rise-2",
+      "name": "聚气",
+      "texture": "textures/rise.png",
+      "rect": [
+        646,
+        97,
+        578,
+        417
+      ],
+      "pivot": [
+        288,
+        365
+      ],
+      "bounds": [
+        18,
+        18,
+        559,
+        398
+      ],
+      "referenceWidth": 574,
+      "role": "五地首领通用晋升",
+      "layer": "首领身后",
+      "facing": "none",
+      "displaySize": 200,
+      "order": 2
+    },
+    {
+      "id": "rise-3",
+      "name": "晋升",
+      "texture": "textures/rise.png",
+      "rect": [
+        9,
+        616,
+        609,
+        548
+      ],
+      "pivot": [
+        305,
+        492
+      ],
+      "bounds": [
+        18,
+        18,
+        590,
+        529
+      ],
+      "referenceWidth": 574,
+      "role": "五地首领通用晋升",
+      "layer": "首领身后",
+      "facing": "none",
+      "displaySize": 200,
+      "order": 3
+    },
+    {
+      "id": "rise-4",
+      "name": "消散",
+      "texture": "textures/rise.png",
+      "rect": [
+        627,
+        692,
+        627,
+        453
+      ],
+      "pivot": [
+        311,
+        403
+      ],
+      "bounds": [
+        15,
+        18,
+        614,
+        434
+      ],
+      "referenceWidth": 574,
+      "role": "五地首领通用晋升",
+      "layer": "首领身后",
+      "facing": "none",
+      "displaySize": 200,
+      "order": 4
+    },
+    {
+      "id": "item-1",
+      "name": "药包",
+      "texture": "textures/finds.png",
+      "rect": [
+        34,
+        51,
+        482,
+        434
+      ],
+      "pivot": [
+        241,
+        217
+      ],
+      "bounds": [
+        14,
+        14,
+        467,
+        419
+      ],
+      "referenceWidth": 454,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        241,
+        419
+      ]
+    },
+    {
+      "id": "item-2",
+      "name": "封口药瓶",
+      "texture": "textures/finds.png",
+      "rect": [
+        574,
+        25,
+        386,
+        460
+      ],
+      "pivot": [
+        193,
+        230
+      ],
+      "bounds": [
+        14,
+        14,
+        371,
+        445
+      ],
+      "referenceWidth": 358,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        193,
+        445
+      ]
+    },
+    {
+      "id": "item-3",
+      "name": "家书",
+      "texture": "textures/finds.png",
+      "rect": [
+        1021,
+        79,
+        498,
+        362
+      ],
+      "pivot": [
+        249,
+        181
+      ],
+      "bounds": [
+        14,
+        14,
+        483,
+        347
+      ],
+      "referenceWidth": 470,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        249,
+        347
+      ]
+    },
+    {
+      "id": "item-4",
+      "name": "残页",
+      "texture": "textures/finds.png",
+      "rect": [
+        61,
+        525,
+        400,
+        480
+      ],
+      "pivot": [
+        200,
+        240
+      ],
+      "bounds": [
+        14,
+        14,
+        385,
+        465
+      ],
+      "referenceWidth": 372,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        200,
+        465
+      ]
+    },
+    {
+      "id": "item-5",
+      "name": "钱袋",
+      "texture": "textures/finds.png",
+      "rect": [
+        516,
+        539,
+        460,
+        475
+      ],
+      "pivot": [
+        230,
+        237
+      ],
+      "bounds": [
+        14,
+        14,
+        445,
+        460
+      ],
+      "referenceWidth": 432,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        230,
+        460
+      ]
+    },
+    {
+      "id": "item-6",
+      "name": "令牌",
+      "texture": "textures/finds.png",
+      "rect": [
+        1078,
+        499,
+        354,
+        512
+      ],
+      "pivot": [
+        177,
+        256
+      ],
+      "bounds": [
+        14,
+        14,
+        339,
+        497
+      ],
+      "referenceWidth": 326,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        177,
+        497
+      ]
+    },
+    {
+      "id": "item-7",
+      "name": "路引",
+      "texture": "textures/keepsakes.png",
+      "rect": [
+        85,
+        56,
+        370,
+        432
+      ],
+      "pivot": [
+        185,
+        216
+      ],
+      "bounds": [
+        14,
+        14,
+        355,
+        417
+      ],
+      "referenceWidth": 342,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        185,
+        417
+      ]
+    },
+    {
+      "id": "item-8",
+      "name": "残图",
+      "texture": "textures/keepsakes.png",
+      "rect": [
+        515,
+        61,
+        485,
+        398
+      ],
+      "pivot": [
+        239,
+        199
+      ],
+      "bounds": [
+        7,
+        14,
+        470,
+        383
+      ],
+      "referenceWidth": 464,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        239,
+        383
+      ]
+    },
+    {
+      "id": "item-9",
+      "name": "信物",
+      "texture": "textures/keepsakes.png",
+      "rect": [
+        1068,
+        52,
+        421,
+        408
+      ],
+      "pivot": [
+        210,
+        204
+      ],
+      "bounds": [
+        14,
+        14,
+        406,
+        393
+      ],
+      "referenceWidth": 393,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        210,
+        393
+      ]
+    },
+    {
+      "id": "item-10",
+      "name": "纸鸢",
+      "texture": "textures/keepsakes.png",
+      "rect": [
+        18,
+        525,
+        507,
+        435
+      ],
+      "pivot": [
+        253,
+        217
+      ],
+      "bounds": [
+        14,
+        14,
+        492,
+        420
+      ],
+      "referenceWidth": 479,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        253,
+        420
+      ]
+    },
+    {
+      "id": "item-11",
+      "name": "拓片",
+      "texture": "textures/keepsakes.png",
+      "rect": [
+        549,
+        509,
+        395,
+        471
+      ],
+      "pivot": [
+        197,
+        235
+      ],
+      "bounds": [
+        14,
+        14,
+        380,
+        456
+      ],
+      "referenceWidth": 367,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        197,
+        456
+      ]
+    },
+    {
+      "id": "item-12",
+      "name": "油灯",
+      "texture": "textures/keepsakes.png",
+      "rect": [
+        1018,
+        613,
+        492,
+        317
+      ],
+      "pivot": [
+        246,
+        158
+      ],
+      "bounds": [
+        14,
+        14,
+        477,
+        302
+      ],
+      "referenceWidth": 464,
+      "role": "事件交互物",
+      "layer": "交互面板",
+      "facing": "none",
+      "displaySize": 64,
+      "groundPivot": [
+        246,
+        302
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "file": "textures/ranks.png",
+      "width": 1254,
+      "height": 1254,
+      "sha256": "3b4435b65d87e00c47389bc004cec3895f72489e3c0682491509913d39b280c9"
+    },
+    {
+      "file": "textures/rise.png",
+      "width": 1254,
+      "height": 1254,
+      "sha256": "43b615fddfb354571bb80c7d06d48b321cbeba09f50f90f0cc16b717fc3c9b1f"
+    },
+    {
+      "file": "textures/finds.png",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "5b7641a253ee74b8bb4687474ad48e7d4f6691230b420b90f703cfa9b30014b0"
+    },
+    {
+      "file": "textures/keepsakes.png",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "5d1dc9459d0058d179785029df6d0317edd45c582b373d1fccbd4876c5f3a056"
+    }
+  ],
+  "note": "原图为真透明 PNG。rect 为图集中的像素矩形。pivot 为格内相对像素落点，阶位与道具取图标中心，升阶云气取脚下。bounds 是格内可见范围，含端点，阈值为 16/255。"
+}

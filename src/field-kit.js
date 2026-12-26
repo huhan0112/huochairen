@@ -67,7 +67,10 @@ function readKit(t,schema){
   const elapsed=schema===4&&t.fieldTime===undefined?0:t.fieldTime;
   check(count(wild)&&Number.isFinite(elapsed)&&elapsed>=0&&elapsed<=DROUGHT);
   b.fieldDrops=wild;b.fieldTime=elapsed;
-  check(sum(b.earned)===b.total+b.gifts+wild&&b.herbs<=b.total+wild);
+  const found=t.foundHerbs??0;
+  check(count(found)&&found<=40000);
+  if(found)b.foundHerbs=found;
+  check(sum(b.earned)===b.total+b.gifts+wild&&b.herbs<=b.total+wild+found);
   if(b.total)check(b.earned[0]>0&&b.best.filter(q=>q>=0).length>=2);
   else check(!t.repeat&&!t.rest?.length);
   for(const key of ['repeat','dry','rarePity','forced']){check(count(t[key]));b[key]=t[key]}
@@ -91,10 +94,10 @@ export class FieldKit {
   snapshot(){
     const {herbs,runs,repeat,dry,rarePity,forced,total,fieldTime,fieldDrops}=this.book;
     const workshop=workshopSnapshot(this.book),glamour=this.book.glamour?.slice();
-    if(!total&&!fieldDrops&&!fieldTime&&!this.lastTier&&!workshop&&!glamour)return null;
+    if(!total&&!this.book.foundHerbs&&!fieldDrops&&!fieldTime&&!this.lastTier&&!workshop&&!glamour)return null;
     const stacks=CATALOGUE.filter(x=>owned(this.book,x)).map(x=>[x.id,owned(this.book,x)]);
     const worn=this.gear.map((q,i)=>q<0?null:piece(this.series[i],q,i).id);
-    return {...(workshop?{workshop}:{}),...(glamour?{glamour}:{}),...(this.lastTier?{lastTier:this.lastTier}:{}),stacks,worn,materials:herbs?[[HERB.id,herbs]]:[],
+    return {...(this.book.foundHerbs?{foundHerbs:this.book.foundHerbs}:{}),...(workshop?{workshop}:{}),...(glamour?{glamour}:{}),...(this.lastTier?{lastTier:this.lastTier}:{}),stacks,worn,materials:herbs?[[HERB.id,herbs]]:[],
       ...(this.blade&&!worn[5]?{blade:this.blade.id}:{}),runs:runs.slice(),repeat,dry,rarePity,forced,fieldTime,fieldDrops,
       fitted:this.fitted,rest:[...this.rest]};
   }

@@ -1,3 +1,4 @@
+import {queueField,vignette,person,stone} from './jianghu/world-art.js';
 import {DEPTH,WIDE_ZOOM,HERO_SCALE,clamp,max,min,cos,sin,abs,PI,TAU,ease} from './math.js';
 import {glow,oval,offscreen} from './paint.js';
 import {Paper} from './ground.js';
@@ -103,10 +104,11 @@ export class Renderer{
       if(culled(e)||abs(e.x-cam.x)>cam.halfW+e.w||abs(e.y-cam.y)>cam.halfH+e.h/DEPTH+15)continue;
       props.push(e);if(!e.dead&&(!e.germ||g.time-e.germ>e.span*.81))this.ground.scatter(c,e);
     }
-    for(const e of props)propShadow(c,e,g,art);
+    for(const e of props)if(!stone(c,g,e,true))propShadow(c,e,g,art);
     for(const e of props){
       if(e.kind==='pit'||e.kind==='lotus')prop(c,e,g,art);else queue.push(e);
     }
+    if(g.jianghu)queueField(c,g,queue);
     if(g.passage)art.drawFerry?.(c,g,art,g.passage.gate);
     groundFx(c,g,art);skillFloor(c,g);
     for(const e of g.land.animals)if(!culled(e)&&abs(e.x-cam.x)<cam.halfW+86&&abs(e.y-cam.y)<cam.halfH+118)queue.push(e);
@@ -122,11 +124,13 @@ export class Renderer{
     queue.sort((a,b)=>a.y-b.y);
     for(const e of queue){
       if(e.shrine)drawShrine(c,g,art,e.shrine,g.travel.remaining(e.shrine.id));
+      else if(e.encounter)vignette(c,g,e.encounter);
+      else if(e.person)person(c,g,e.person);
       else if(e.animal)animal(c,e,g,art);
       else if(e.mat==='shade'){if(!this.ground.actor?.(c,g,e)){
         if(e.elite)spirit(c,e,g,art,impacts);else maskSpirit(c,e,g,art);
       }}
-      else prop(c,e,g,art);
+      else if(!stone(c,g,e))prop(c,e,g,art);
     }
     for(const e of g.foes)if(e.kind>0)warning(c,e,g);
     let crowd=0;
@@ -173,6 +177,6 @@ export class Renderer{
     }
     c.setTransform(matrix);chargeEdges(c,g,this.ratio);
     floaters(c,g,view,this.battleInk);combatSigns(c,g,this.ratio);c.resetTransform();
-    skillDeck(c,g);
+    if(!g.jianghu?.dialog)skillDeck(c,g);
   }
 }

@@ -1,0 +1,193 @@
+import style from './event-panel.css';
+import {definition,drawSprite,paintSprite} from './atlas.js';
+
+const eyes={
+  unseen:['无人目击','此刻无人看见你的动作。'],
+  watched:['有人注视','附近有人看得见你。'],
+  exposed:['已被目击','有人亲眼看见了这次行动。']
+};
+const phases={talk:'交谈',choice:'抉择',warning:'慎行',result:'见闻'};
+const write=(node,value)=>{if(node.textContent!==(value||''))node.textContent=value||''};
+const focus=button=>button?.focus({preventScroll:true});
+
+// Paint only when the frame changes. The HTML handles the final display size,
+// so a moving observer changes two small stamps, not the entire paper panel.
+function paint(canvas,id,portrait=false){
+  const key=(portrait?'face:':'')+(id||'');
+  if(canvas.dataset.frame===key)return;
+  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  c.clearRect(0,0,w,h);
+  let ok=false;
+  if(portrait&&id){
+    const actor=definition(id);
+    const idle=(actor?.actorId||actor?.actor||id.split('-')[0])+'-idle';
+    const f=definition(idle);
+    if(f?.portrait){
+      const [x,y,size]=f.portrait;
+      ok=drawSprite(c,idle,0,0,{pivot:[x-f.rect[0],y-f.rect[1]],scale:w/size});
+    }
+  }
+  if(!ok&&id)ok=paintSprite(c,id,0,0,w,h);
+  canvas.hidden=!ok;
+  canvas.dataset.frame=ok||!id?key:'';
+}
+
+// A modal view over the running field. It never reads or modifies game state.
+// The owner resolves actions and supplies the witness state at commit time.
+export class EventPanel{
+  constructor({choose}){
+    this.choose=choose;
+    this.host=document.createElement('section');
+    this.host.id='jianghu-event';this.host.hidden=true;
+    this.root=this.host.attachShadow({mode:'open'});
+    this.root.innerHTML='<style>'+style+'</style>'+
+      '<section class="scene" role="dialog" aria-modal="true" aria-labelledby="event-title" aria-describedby="story" tabindex="-1">'+
+        '<header><span class="seal">偶遇</span><div><h1 id="event-title"></h1><div class="place"></div></div></header>'+
+        '<div class="witness" role="status" aria-live="polite" aria-atomic="true" hidden>'+
+          '<canvas width="126" height="126" aria-hidden="true"></canvas><div><b></b><div></div></div></div>'+
+        '<section class="sheet">'+
+          '<canvas class="paper" width="1491" height="566" aria-hidden="true"></canvas>'+
+          '<div class="art"><canvas class="figure" width="384" height="384" aria-hidden="true"></canvas>'+
+            '<canvas class="badge" width="110" height="110" aria-hidden="true"></canvas></div>'+
+          '<div class="copy"><h2></h2><p id="story"></p>'+
+            '<div class="aside"><canvas width="76" height="76" aria-hidden="true"></canvas><strong></strong><span></span></div></div>'+
+          '<nav aria-label="可选行动"></nav>'+
+        '</section>'+
+        '<button class="back" data-do="cancel" type="button"><kbd>Esc</kbd> <span>离开</span></button>'+
+      '</section>';
+    document.body.append(this.host);
+    const q=s=>this.root.querySelector(s);
+    this.scene=q('.scene');this.nav=q('nav');this.heading=q('h1');this.place=q('.place');
+    this.witness=q('.witness');this.eye=q('.witness canvas');this.eyeTitle=q('.witness b');this.eyeNote=q('.witness div div');
+    this.figure=q('.figure');this.art=q('.art');this.badge=q('.badge');this.caption=q('h2');
+    this.story=q('#story');this.aside=q('.aside');this.asideEye=q('.aside canvas');
+    this.asideTitle=q('.aside strong');this.asideText=q('.aside span');this.back=q('.back');
+    this.back.onclick=()=>this.dispatch('cancel');
+    this.buttons=[];this.revision=0;
+    this.host.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+  get active(){return !this.host.hidden}
+  button(i){
+    if(!this.buttons[i]){
+      const b=document.createElement('button');b.type='button';
+      b.innerHTML='<canvas width="730" height="172" aria-hidden="true"></canvas>'+
+        '<kbd></kbd><span><b></b><small></small></span>';
+      b.onpointerdown=()=>{b.pressed=this.revision};
+      b.onclick=e=>{
+        if(e.detail&&b.pressed!==this.revision)return;
+        this.activate(i);
+      };
+      this.buttons.push(b);this.nav.append(b);
+    }
+    return this.buttons[i];
+  }
+  show(model){
+    const fresh=!this.active,phase=model.phase,actions=model.actions||[];
+    const signature=JSON.stringify([phase,model.event,model.place,model.who,model.title,model.body,
+      model.aside,model.actor,model.icon,model.status,model.witness,actions]);
+    if(!fresh&&signature===this.signature)return;
+    this.signature=signature;
+    const state=eyes[model.witness]?model.witness:'';
+    const witness=eyes[state];
+    const ids=actions.map(a=>a.id).join('|');
+    const changed=fresh||phase!==this.phase||this.ids!==ids||model.event!==this.event;
+    const updated=changed||this.state!==state;
+    if(fresh){
+      this.previous=document.activeElement;
+      this.host.hidden=false;this.eventTitle=model.event||model.title||'江湖见闻';
+      paint(this.root.querySelector('.paper'),'paper');
+    }
+    if(updated)this.revision++;
+    this.phase=phase;this.state=state;this.actions=actions;this.ids=ids;this.event=model.event;
+    this.scene.dataset.phase=phase;this.scene.dataset.eye=state;
+    write(this.heading,model.event||this.eventTitle);
+    write(this.place,model.place||phases[phase]);
+    write(this.caption,phase==='talk'&&model.who?model.who:model.title||model.who||phases[phase]);
+    write(this.story,model.body);
+    write(this.back.querySelector('span'),phase==='warning'?'收手':phase==='result'?'合卷':'离开');
+    this.witness.hidden=!witness;
+    if(witness){
+      paint(this.eye,state);
+      write(this.eyeTitle,witness[0]);write(this.eyeNote,witness[1]);
+    }
+    const stamp=(phase==='warning'||phase==='result')&&state;
+    const face=!stamp&&!!model.actor&&(phase==='talk'||!model.icon);
+    const sprite=stamp||(face?model.actor:model.icon)||model.status;
+    this.art.classList.toggle('portrait',face);
+    paint(this.figure,sprite,face);
+    paint(this.badge,face?model.status:null);
+    this.art.hidden=this.figure.hidden;
+    this.scene.classList.toggle('plain',this.art.hidden);
+    const risk=phase==='choice'&&witness;
+    this.aside.hidden=!model.aside&&!risk;
+    paint(this.asideEye,risk?state:null);
+    write(this.asideTitle,risk?witness[0]:'');
+    write(this.asideText,model.aside||(risk?witness[1]:''));
+    if(changed)this.story.parentNode.scrollTop=0;
+    // A refreshed sight line invalidates an in-flight pointer press. Keep
+    // the safe action immediately available during the brief rearm delay.
+    if(updated){
+      clearTimeout(this.timer);
+      this.locked=phase==='warning'&&actions.some(a=>a.danger);
+      if(this.locked)this.timer=setTimeout(()=>{
+        this.locked=false;this.refreshButtons();
+      },420);
+    }
+    this.refreshButtons();
+    if(changed||this.locked&&updated||this.root.activeElement?.disabled){
+      const safe=this.buttons.find((b,i)=>!b.hidden&&!b.disabled&&!actions[i]?.danger);
+      focus(safe||this.back);
+    }
+  }
+  refreshButtons(){
+    if(!this.active)return;
+    const a=this.actions;
+    for(let i=0;i<Math.max(this.buttons.length,a.length);i++){
+      const b=this.button(i),action=a[i];b.hidden=!action;
+      if(!action)continue;
+      b.dataset.do=action.id;
+      const quiet=!action.danger&&(action.id==='cancel'||action.id==='leave')&&a.length>=3;
+      b.className=quiet?'quiet':action.danger?'danger':'';
+      b.disabled=!!(action.disabled||action.danger&&this.locked);
+      b.setAttribute('aria-keyshortcuts',String(i+1));
+      paint(b.querySelector('canvas'),quiet?null:action.danger?'red':'jade');
+      write(b.querySelector('kbd'),String(i+1));write(b.querySelector('b'),action.label);
+      const note=b.querySelector('small');note.hidden=!action.note;write(note,action.note);
+    }
+  }
+  activate(i){
+    const action=this.actions[i];
+    if(!this.active||!action||action.disabled||action.danger&&this.locked||this.buttons[i].disabled)return;
+    this.dispatch(action.id);
+  }
+  dispatch(id){
+    if(!this.active||this.sending)return;
+    this.sending=true;
+    try{this.choose(id)}finally{this.sending=false}
+  }
+  key(e){
+    if(!this.active||e.ctrlKey||e.altKey||e.metaKey)return;
+    const code=e.code;
+    e.preventDefault();
+    if(e.repeat||e.isComposing)return;
+    if(code==='Escape'){this.dispatch('cancel');return}
+    if(/^(Digit|Numpad)[1-9]$/.test(code)){this.activate(+code.slice(-1)-1);return}
+    const candidates=this.buttons.filter(b=>!b.hidden&&!b.disabled);
+    candidates.push(this.back);
+    const index=candidates.indexOf(this.root.activeElement);
+    if(code==='Enter'||code==='NumpadEnter'||code==='Space'){
+      if(index>=0)candidates[index].click();
+      return;
+    }
+    const delta=code==='Tab'?(e.shiftKey?-1:1):
+      code==='ArrowDown'||code==='ArrowRight'?1:code==='ArrowUp'||code==='ArrowLeft'?-1:0;
+    if(delta)focus(candidates[(Math.max(0,index)+delta+candidates.length)%candidates.length]);
+  }
+  hide(){
+    if(!this.active)return;
+    clearTimeout(this.timer);this.revision++;
+    this.host.hidden=true;this.actions=[];
+    if(this.previous?.isConnected)focus(this.previous);
+    this.previous=null;
+  }
+}

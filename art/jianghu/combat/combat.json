@@ -1,0 +1,1428 @@
+{
+  "version": 1,
+  "units": "source pixels",
+  "origin": "top-left",
+  "rect": "[x,y,width,height] in PNG, may include neighbouring drawings. Use parts when present.",
+  "parts": "Optional list of [x,y,width,height] relative to rect. Draw each at its matching local offset. The union is one pose.",
+  "pivot": "[x,y] local ground reference. Aerial poses can extend below the frame.",
+  "bounds": "[left,top,right,bottom] inclusive in frame at alpha >= 12",
+  "actors": [
+    {
+      "id": "outlaw",
+      "name": "拦路山贼",
+      "key": "N01",
+      "kind": "npc",
+      "weapon": "缺口砍刀",
+      "texture": "textures/N01-拦路山贼.png",
+      "size": [
+        2172,
+        724
+      ],
+      "facing": "left",
+      "frames": [
+        {
+          "id": "outlaw_ready",
+          "name": "待战",
+          "rect": [
+            8,
+            237,
+            397,
+            444
+          ],
+          "bounds": [
+            6,
+            6,
+            390,
+            437
+          ],
+          "pivot": [
+            215,
+            438
+          ],
+          "airborne": false
+        },
+        {
+          "id": "outlaw_windup",
+          "name": "蓄力",
+          "rect": [
+            461,
+            113,
+            304,
+            569
+          ],
+          "bounds": [
+            6,
+            6,
+            297,
+            562
+          ],
+          "pivot": [
+            146,
+            563
+          ],
+          "airborne": false
+        },
+        {
+          "id": "outlaw_strike",
+          "name": "攻击",
+          "rect": [
+            763,
+            273,
+            553,
+            411
+          ],
+          "bounds": [
+            6,
+            6,
+            546,
+            404
+          ],
+          "pivot": [
+            307,
+            405
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              0,
+              0,
+              524,
+              337
+            ],
+            [
+              0,
+              337,
+              553,
+              74
+            ]
+          ]
+        },
+        {
+          "id": "outlaw_hurt",
+          "name": "受击",
+          "rect": [
+            1283,
+            138,
+            434,
+            542
+          ],
+          "bounds": [
+            6,
+            6,
+            427,
+            535
+          ],
+          "pivot": [
+            207,
+            536
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              5,
+              0,
+              429,
+              467
+            ],
+            [
+              30,
+              467,
+              404,
+              75
+            ]
+          ]
+        },
+        {
+          "id": "outlaw_down",
+          "name": "倒地",
+          "rect": [
+            1727,
+            439,
+            438,
+            237
+          ],
+          "bounds": [
+            6,
+            6,
+            431,
+            230
+          ],
+          "pivot": [
+            209,
+            231
+          ],
+          "airborne": false
+        }
+      ],
+      "referenceHeight": 432
+    },
+    {
+      "id": "wanderer",
+      "name": "流浪侠客",
+      "key": "N02",
+      "kind": "npc",
+      "weapon": "随身长剑",
+      "texture": "textures/N02-流浪侠客.png",
+      "size": [
+        2172,
+        724
+      ],
+      "facing": "left",
+      "frames": [
+        {
+          "id": "wanderer_ready",
+          "name": "待战",
+          "rect": [
+            4,
+            120,
+            404,
+            563
+          ],
+          "bounds": [
+            6,
+            6,
+            397,
+            556
+          ],
+          "pivot": [
+            237,
+            557
+          ],
+          "airborne": false
+        },
+        {
+          "id": "wanderer_windup",
+          "name": "蓄力",
+          "rect": [
+            452,
+            49,
+            362,
+            632
+          ],
+          "bounds": [
+            6,
+            6,
+            355,
+            625
+          ],
+          "pivot": [
+            179,
+            626
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              0,
+              0,
+              328,
+              383
+            ],
+            [
+              0,
+              383,
+              296,
+              82
+            ],
+            [
+              0,
+              465,
+              362,
+              167
+            ]
+          ]
+        },
+        {
+          "id": "wanderer_strike",
+          "name": "攻击",
+          "rect": [
+            744,
+            177,
+            598,
+            500
+          ],
+          "bounds": [
+            6,
+            6,
+            591,
+            493
+          ],
+          "pivot": [
+            359,
+            494
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              38,
+              0,
+              560,
+              260
+            ],
+            [
+              5,
+              260,
+              593,
+              72
+            ],
+            [
+              67,
+              332,
+              524,
+              145
+            ],
+            [
+              67,
+              477,
+              531,
+              23
+            ]
+          ]
+        },
+        {
+          "id": "wanderer_hurt",
+          "name": "受击",
+          "rect": [
+            1331,
+            130,
+            405,
+            548
+          ],
+          "bounds": [
+            6,
+            6,
+            398,
+            541
+          ],
+          "pivot": [
+            189,
+            542
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              0,
+              0,
+              405,
+              448
+            ],
+            [
+              8,
+              448,
+              313,
+              100
+            ]
+          ]
+        },
+        {
+          "id": "wanderer_down",
+          "name": "倒地",
+          "rect": [
+            1649,
+            443,
+            521,
+            225
+          ],
+          "bounds": [
+            6,
+            6,
+            514,
+            218
+          ],
+          "pivot": [
+            278,
+            219
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              36,
+              0,
+              485,
+              160
+            ],
+            [
+              0,
+              160,
+              521,
+              65
+            ]
+          ]
+        }
+      ],
+      "referenceHeight": 551
+    },
+    {
+      "id": "disciple",
+      "name": "正派侠客",
+      "key": "N03",
+      "kind": "npc",
+      "weapon": "长剑",
+      "texture": "textures/N03-正派侠客.png",
+      "size": [
+        2172,
+        724
+      ],
+      "facing": "left",
+      "frames": [
+        {
+          "id": "disciple_ready",
+          "name": "待战",
+          "rect": [
+            16,
+            85,
+            329,
+            537
+          ],
+          "bounds": [
+            6,
+            6,
+            322,
+            530
+          ],
+          "pivot": [
+            157,
+            531
+          ],
+          "airborne": false
+        },
+        {
+          "id": "disciple_windup",
+          "name": "蓄力",
+          "rect": [
+            378,
+            101,
+            382,
+            521
+          ],
+          "bounds": [
+            6,
+            6,
+            375,
+            514
+          ],
+          "pivot": [
+            179,
+            515
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              0,
+              0,
+              368,
+              479
+            ],
+            [
+              0,
+              479,
+              382,
+              42
+            ]
+          ]
+        },
+        {
+          "id": "disciple_strike",
+          "name": "攻击",
+          "rect": [
+            742,
+            95,
+            561,
+            529
+          ],
+          "bounds": [
+            6,
+            6,
+            554,
+            522
+          ],
+          "pivot": [
+            309,
+            523
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              5,
+              0,
+              556,
+              480
+            ],
+            [
+              15,
+              480,
+              546,
+              49
+            ]
+          ]
+        },
+        {
+          "id": "disciple_hurt",
+          "name": "受击",
+          "rect": [
+            1304,
+            140,
+            481,
+            483
+          ],
+          "bounds": [
+            6,
+            6,
+            474,
+            476
+          ],
+          "pivot": [
+            219,
+            477
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              0,
+              0,
+              476,
+              297
+            ],
+            [
+              0,
+              297,
+              383,
+              186
+            ]
+          ]
+        },
+        {
+          "id": "disciple_down",
+          "name": "倒地",
+          "rect": [
+            1684,
+            427,
+            478,
+            192
+          ],
+          "bounds": [
+            6,
+            6,
+            471,
+            185
+          ],
+          "pivot": [
+            262,
+            186
+          ],
+          "airborne": false
+        }
+      ],
+      "referenceHeight": 525
+    },
+    {
+      "id": "renegade",
+      "name": "邪派高手",
+      "key": "N04",
+      "kind": "npc",
+      "weapon": "双弯刃",
+      "texture": "textures/N04-邪派高手.png",
+      "size": [
+        2172,
+        724
+      ],
+      "facing": "left",
+      "frames": [
+        {
+          "id": "renegade_ready",
+          "name": "待战",
+          "rect": [
+            33,
+            134,
+            366,
+            531
+          ],
+          "bounds": [
+            6,
+            6,
+            359,
+            524
+          ],
+          "pivot": [
+            180,
+            525
+          ],
+          "airborne": false
+        },
+        {
+          "id": "renegade_windup",
+          "name": "蓄力",
+          "rect": [
+            408,
+            191,
+            423,
+            476
+          ],
+          "bounds": [
+            6,
+            6,
+            416,
+            469
+          ],
+          "pivot": [
+            195,
+            470
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              0,
+              0,
+              423,
+              92
+            ],
+            [
+              0,
+              92,
+              313,
+              198
+            ],
+            [
+              0,
+              290,
+              423,
+              186
+            ]
+          ]
+        },
+        {
+          "id": "renegade_strike",
+          "name": "攻击",
+          "rect": [
+            718,
+            170,
+            630,
+            498
+          ],
+          "bounds": [
+            6,
+            6,
+            623,
+            491
+          ],
+          "pivot": [
+            378,
+            492
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              17,
+              0,
+              579,
+              118
+            ],
+            [
+              0,
+              118,
+              597,
+              98
+            ],
+            [
+              110,
+              216,
+              520,
+              282
+            ]
+          ]
+        },
+        {
+          "id": "renegade_hurt",
+          "name": "受击",
+          "rect": [
+            1311,
+            148,
+            453,
+            518
+          ],
+          "bounds": [
+            6,
+            6,
+            446,
+            511
+          ],
+          "pivot": [
+            204,
+            512
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              5,
+              0,
+              448,
+              233
+            ],
+            [
+              24,
+              233,
+              406,
+              172
+            ],
+            [
+              34,
+              405,
+              355,
+              113
+            ]
+          ]
+        },
+        {
+          "id": "renegade_down",
+          "name": "倒地",
+          "rect": [
+            1697,
+            422,
+            474,
+            240
+          ],
+          "bounds": [
+            6,
+            6,
+            467,
+            233
+          ],
+          "pivot": [
+            239,
+            234
+          ],
+          "airborne": false,
+          "parts": [
+            [
+              45,
+              0,
+              429,
+              136
+            ],
+            [
+              0,
+              136,
+              474,
+              104
+            ]
+          ]
+        }
+      ],
+      "referenceHeight": 519
+    },
+    {
+      "id": "wolf",
+      "name": "白鬃狼王",
+      "key": "B01",
+      "kind": "boss",
+      "region": "芦花原",
+      "move": "猎杀扑击",
+      "texture": "textures/B01-白鬃狼王.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "facing": "left",
+      "frames": [
+        {
+          "id": "wolf_ready",
+          "name": "窥伺",
+          "rect": [
+            106,
+            151,
+            324,
+            245
+          ],
+          "bounds": [
+            6,
+            6,
+            317,
+            238
+          ],
+          "pivot": [
+            172,
+            239
+          ],
+          "airborne": false
+        },
+        {
+          "id": "wolf_windup",
+          "name": "伏身",
+          "rect": [
+            594,
+            130,
+            340,
+            260
+          ],
+          "bounds": [
+            6,
+            6,
+            333,
+            253
+          ],
+          "pivot": [
+            180,
+            254
+          ],
+          "airborne": false
+        },
+        {
+          "id": "wolf_advance",
+          "name": "飞扑",
+          "rect": [
+            1076,
+            168,
+            395,
+            162
+          ],
+          "bounds": [
+            6,
+            6,
+            388,
+            155
+          ],
+          "pivot": [
+            186,
+            222
+          ],
+          "airborne": true
+        },
+        {
+          "id": "wolf_strike",
+          "name": "扑落",
+          "rect": [
+            85,
+            636,
+            346,
+            249
+          ],
+          "bounds": [
+            6,
+            6,
+            339,
+            242
+          ],
+          "pivot": [
+            125,
+            243
+          ],
+          "airborne": false
+        },
+        {
+          "id": "wolf_recover",
+          "name": "滑停",
+          "rect": [
+            593,
+            606,
+            319,
+            279
+          ],
+          "bounds": [
+            6,
+            6,
+            312,
+            272
+          ],
+          "pivot": [
+            179,
+            273
+          ],
+          "airborne": false
+        },
+        {
+          "id": "wolf_reset",
+          "name": "回稳",
+          "rect": [
+            1111,
+            631,
+            341,
+            254
+          ],
+          "bounds": [
+            6,
+            6,
+            334,
+            247
+          ],
+          "pivot": [
+            158,
+            248
+          ],
+          "airborne": false
+        }
+      ],
+      "referenceHeight": 233
+    },
+    {
+      "id": "ape",
+      "name": "撼山石猿",
+      "key": "B02",
+      "kind": "boss",
+      "region": "千叠岭",
+      "move": "沉拳震地",
+      "texture": "textures/B02-撼山石猿.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "facing": "left",
+      "frames": [
+        {
+          "id": "ape_ready",
+          "name": "踞守",
+          "rect": [
+            48,
+            105,
+            484,
+            388
+          ],
+          "bounds": [
+            6,
+            6,
+            477,
+            381
+          ],
+          "pivot": [
+            231,
+            382
+          ],
+          "airborne": false
+        },
+        {
+          "id": "ape_windup",
+          "name": "沉腰",
+          "rect": [
+            575,
+            67,
+            422,
+            423
+          ],
+          "bounds": [
+            6,
+            6,
+            415,
+            416
+          ],
+          "pivot": [
+            200,
+            417
+          ],
+          "airborne": false
+        },
+        {
+          "id": "ape_advance",
+          "name": "举拳",
+          "rect": [
+            1081,
+            4,
+            390,
+            498
+          ],
+          "bounds": [
+            6,
+            6,
+            383,
+            491
+          ],
+          "pivot": [
+            182,
+            492
+          ],
+          "airborne": false
+        },
+        {
+          "id": "ape_strike",
+          "name": "震地",
+          "rect": [
+            59,
+            529,
+            457,
+            425
+          ],
+          "bounds": [
+            6,
+            6,
+            450,
+            418
+          ],
+          "pivot": [
+            199,
+            419
+          ],
+          "airborne": false
+        },
+        {
+          "id": "ape_recover",
+          "name": "陷拳",
+          "rect": [
+            532,
+            560,
+            484,
+            395
+          ],
+          "bounds": [
+            6,
+            6,
+            477,
+            388
+          ],
+          "pivot": [
+            226,
+            389
+          ],
+          "airborne": false
+        },
+        {
+          "id": "ape_reset",
+          "name": "起身",
+          "rect": [
+            1024,
+            531,
+            499,
+            439
+          ],
+          "bounds": [
+            6,
+            6,
+            492,
+            432
+          ],
+          "pivot": [
+            239,
+            433
+          ],
+          "airborne": false
+        }
+      ],
+      "referenceHeight": 376
+    },
+    {
+      "id": "chief",
+      "name": "披甲山匪",
+      "key": "B03",
+      "kind": "boss",
+      "region": "松风林",
+      "move": "抢步盾撞",
+      "texture": "textures/B03-披甲山匪.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "facing": "left",
+      "frames": [
+        {
+          "id": "chief_ready",
+          "name": "巡守",
+          "rect": [
+            35,
+            57,
+            457,
+            382
+          ],
+          "bounds": [
+            6,
+            6,
+            450,
+            375
+          ],
+          "pivot": [
+            271,
+            376
+          ],
+          "airborne": false
+        },
+        {
+          "id": "chief_windup",
+          "name": "架盾",
+          "rect": [
+            604,
+            93,
+            378,
+            336
+          ],
+          "bounds": [
+            6,
+            6,
+            371,
+            329
+          ],
+          "pivot": [
+            172,
+            330
+          ],
+          "airborne": false
+        },
+        {
+          "id": "chief_advance",
+          "name": "抢步",
+          "rect": [
+            1008,
+            69,
+            497,
+            321
+          ],
+          "bounds": [
+            6,
+            6,
+            490,
+            314
+          ],
+          "pivot": [
+            202,
+            361
+          ],
+          "airborne": true
+        },
+        {
+          "id": "chief_strike",
+          "name": "盾撞",
+          "rect": [
+            31,
+            550,
+            493,
+            365
+          ],
+          "bounds": [
+            6,
+            6,
+            486,
+            358
+          ],
+          "pivot": [
+            242,
+            359
+          ],
+          "airborne": false
+        },
+        {
+          "id": "chief_recover",
+          "name": "失衡",
+          "rect": [
+            546,
+            583,
+            457,
+            327
+          ],
+          "bounds": [
+            6,
+            6,
+            450,
+            320
+          ],
+          "pivot": [
+            183,
+            321
+          ],
+          "airborne": false
+        },
+        {
+          "id": "chief_reset",
+          "name": "重整",
+          "rect": [
+            1086,
+            515,
+            371,
+            407
+          ],
+          "bounds": [
+            6,
+            6,
+            364,
+            400
+          ],
+          "pivot": [
+            177,
+            401
+          ],
+          "airborne": false
+        }
+      ],
+      "referenceHeight": 370
+    },
+    {
+      "id": "scorpion",
+      "name": "赤焰巨蝎",
+      "key": "B04",
+      "kind": "boss",
+      "region": "落霞盆地",
+      "move": "钩尾穿刺",
+      "texture": "textures/B04-赤焰巨蝎.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "facing": "left",
+      "frames": [
+        {
+          "id": "scorpion_ready",
+          "name": "巡游",
+          "rect": [
+            26,
+            74,
+            504,
+            364
+          ],
+          "bounds": [
+            6,
+            6,
+            497,
+            357
+          ],
+          "pivot": [
+            292,
+            358
+          ],
+          "airborne": false
+        },
+        {
+          "id": "scorpion_windup",
+          "name": "伏甲",
+          "rect": [
+            576,
+            137,
+            381,
+            286
+          ],
+          "bounds": [
+            6,
+            6,
+            374,
+            279
+          ],
+          "pivot": [
+            193,
+            280
+          ],
+          "airborne": false
+        },
+        {
+          "id": "scorpion_advance",
+          "name": "扬尾",
+          "rect": [
+            1010,
+            18,
+            482,
+            443
+          ],
+          "bounds": [
+            6,
+            6,
+            475,
+            436
+          ],
+          "pivot": [
+            279,
+            437
+          ],
+          "airborne": false
+        },
+        {
+          "id": "scorpion_strike",
+          "name": "穿刺",
+          "rect": [
+            39,
+            546,
+            475,
+            398
+          ],
+          "bounds": [
+            6,
+            6,
+            468,
+            391
+          ],
+          "pivot": [
+            267,
+            392
+          ],
+          "airborne": false
+        },
+        {
+          "id": "scorpion_recover",
+          "name": "滞针",
+          "rect": [
+            531,
+            646,
+            482,
+            299
+          ],
+          "bounds": [
+            6,
+            6,
+            475,
+            292
+          ],
+          "pivot": [
+            264,
+            293
+          ],
+          "airborne": false
+        },
+        {
+          "id": "scorpion_reset",
+          "name": "收尾",
+          "rect": [
+            1036,
+            559,
+            474,
+            364
+          ],
+          "bounds": [
+            6,
+            6,
+            467,
+            357
+          ],
+          "pivot": [
+            239,
+            358
+          ],
+          "airborne": false
+        }
+      ],
+      "referenceHeight": 352
+    },
+    {
+      "id": "bamboo",
+      "name": "青竹剑客",
+      "key": "B05",
+      "kind": "boss",
+      "region": "听雨竹海",
+      "move": "听雨一刺",
+      "texture": "textures/B05-青竹剑客.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "facing": "left",
+      "frames": [
+        {
+          "id": "bamboo_ready",
+          "name": "候雨",
+          "rect": [
+            62,
+            21,
+            427,
+            443
+          ],
+          "bounds": [
+            6,
+            6,
+            420,
+            436
+          ],
+          "pivot": [
+            243,
+            437
+          ],
+          "airborne": false
+        },
+        {
+          "id": "bamboo_windup",
+          "name": "引锋",
+          "rect": [
+            508,
+            89,
+            489,
+            363
+          ],
+          "bounds": [
+            6,
+            6,
+            482,
+            356
+          ],
+          "pivot": [
+            272,
+            357
+          ],
+          "airborne": false
+        },
+        {
+          "id": "bamboo_advance",
+          "name": "踏水",
+          "rect": [
+            1030,
+            78,
+            449,
+            374
+          ],
+          "bounds": [
+            6,
+            6,
+            442,
+            367
+          ],
+          "pivot": [
+            259,
+            368
+          ],
+          "airborne": false
+        },
+        {
+          "id": "bamboo_strike",
+          "name": "贯刺",
+          "rect": [
+            17,
+            616,
+            526,
+            328
+          ],
+          "bounds": [
+            6,
+            6,
+            519,
+            321
+          ],
+          "pivot": [
+            315,
+            322
+          ],
+          "airborne": false
+        },
+        {
+          "id": "bamboo_recover",
+          "name": "卸势",
+          "rect": [
+            562,
+            574,
+            422,
+            375
+          ],
+          "bounds": [
+            6,
+            6,
+            415,
+            368
+          ],
+          "pivot": [
+            237,
+            369
+          ],
+          "airborne": false
+        },
+        {
+          "id": "bamboo_reset",
+          "name": "归剑",
+          "rect": [
+            1166,
+            507,
+            297,
+            460
+          ],
+          "bounds": [
+            6,
+            6,
+            290,
+            453
+          ],
+          "pivot": [
+            112,
+            454
+          ],
+          "airborne": false
+        }
+      ],
+      "referenceHeight": 431
+    }
+  ]
+}

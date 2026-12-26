@@ -1,4 +1,7 @@
 import style from './expedition.css';
+import {GuardTrial} from './jianghu/guard-trial.js';
+import {GuardView} from './jianghu/guard-stage.js';
+import {regionName,rankName} from './jianghu/routes.js';
 import {Chart} from './cartography.js';
 import {tidePainting,tideLoot} from './landscape.js';
 import {GOODS,distance,fmtTime,titleOf,rankOf,landmarkKey,CYCLE} from './passage.js';
@@ -42,8 +45,12 @@ export class Expedition{
   q(s){return this.el.querySelector(s)}
   clear(){this.keys.clear();this.guard=this.left=this.click=false;this.mouse=this.skill=this.evade=this.sword=null;if(this.game)clearCombatInput(this.game.p)}
   blur(){this.clear();if(this.fighting)this.pause()}
-  open(g,assets,type,settings){
+  openGuard(g,assets,site,settings){
     this.field=g;this.assets=assets;this.options=settings;
+    this.host.hidden=false;this.guardSite=site;this.start(false);
+  }
+  open(g,assets,type,settings){
+    this.field=g;this.assets=assets;this.options=settings;this.guardSite=null;
     this.host.hidden=false;this.selected=this.pass.focus;
     this.homeView=null;this.game=null;this.view=null;this.entered=false;
     this.clear();this.sound.pause(true);
@@ -51,6 +58,7 @@ export class Expedition{
     this.show(type);
   }
   exit(ascended=false){
+    if(this.guardSite){this.game?.recall();this.guardSite=null}
     this.chart?.destroy();this.chart=null;this.clear();
     this.host.hidden=true;this.scene='away';this.el.replaceChildren();
     if(this.entered)this.field.p.immune=Math.max(this.field.p.immune,1.25);
@@ -63,6 +71,10 @@ export class Expedition{
   }
   show(type){
     const p=this.pass,g=this.field;
+    if(this.guardSite){
+      if(id==='retry'&&this.scene==='lost'){this.start(false);return}
+      if(id==='record'&&this.scene==='unwritten'){this.finishGuard();return}
+    }
     if(this.chart){
       this.homeView=[this.chart.x,this.chart.y,this.chart.zoom];
       this.chart.destroy();this.chart=null;
@@ -214,13 +226,17 @@ export class Expedition{
   }
   start(continuing){
     const g=this.field,sound=(...a)=>this.sound.play(...a);
-    const game=continuing?new TideTrial(this.pass.stage,g,sound):challenge(g,sound);
+    const site=this.guardSite;
+    const game=site?new GuardTrial(g,site,sound):continuing?new TideTrial(this.pass.stage,g,sound):challenge(g,sound);
     if(!game)return;
     this.chart?.destroy();this.chart=null;
     this.entered=true;this.options.fromBag=false;this.options.paused=false;this.game=game;this.scene='battle';this.clear();this.sound.unlock();this.sound.pause(false);
-    this.el.innerHTML='<div class="arena"><canvas aria-label="沉钟渡战斗"></canvas><div class="hud"><div class="row"><div class="panel"><small>沉钟渡　/　'+['壹','贰','叁'][game.index]+'</small><h3>'+GOODS[game.index].phase+'</h3></div><div class="panel objective"><b></b><div class="hp" hidden><i></i></div><small></small></div><div class="panel player"><div class="row2"></div><div class="hp"><i></i></div><small></small>　'+cmd('pause','暂停')+'</div></div><div class="panel info">WASD 移动　左键挥剑　右键弹反　Shift 闪避　1–'+(game.gear[5]===-1?'3':'4')+' 换剑　Q 突击　E 解围</div></div></div>';
+    const info=site?(site.kind==='raid'?'山路相逢':regionName(site.zone)+'　/　'+rankName(site.rank)):'沉钟渡　/　'+['壹','贰','叁'][game.index];
+    const heading=site?game.rule.name:GOODS[game.index].phase;
+    const View=site?GuardView:FerryView;
+    this.el.innerHTML='<div class="arena"><canvas aria-label="'+heading+'战斗"></canvas><div class="hud"><div class="row"><div class="panel"><small>'+info+'</small><h3>'+heading+'</h3></div><div class="panel objective"><b></b><div class="hp" hidden><i></i></div><small></small></div><div class="panel player"><div class="row2"></div><div class="hp"><i></i></div><small></small>　'+cmd('pause','暂停')+'</div></div><div class="panel info">WASD 移动　左键挥剑　右键弹反　Shift 闪避　1–'+(game.gear[5]===-1?'3':'4')+' 换剑　Q 突击　E 解围</div></div></div>';
     const canvas=this.q('canvas');
-    this.canvas=canvas;this.view=new FerryView(canvas.getContext('2d'),this.assets,game);
+    this.canvas=canvas;this.view=new View(canvas.getContext('2d'),this.assets,game);
     canvas.oncontextmenu=e=>e.preventDefault();
     canvas.onmousemove=e=>{if(this.fighting)this.mouse=[e.clientX,e.clientY]};
     canvas.onmousedown=e=>{
@@ -230,12 +246,15 @@ export class Expedition{
       if(e.button===2)this.guard=true;
     };
     canvas.oncontextlost=()=>{if(this.fighting)this.pause()};
-    canvas.oncontextrestored=()=>{if(this.canvas===canvas&&this.game===game){this.view=new FerryView(canvas.getContext('2d'),this.assets,game);this.paint(true)}};
+    canvas.oncontextrestored=()=>{if(this.canvas===canvas&&this.game===game){this.view=new View(canvas.getContext('2d'),this.assets,game);this.paint(true)}};
     this.hudText='';this.paint();
   }
   pause(){
     if(!this.fighting)return;
     this.scene='paused';this.clear();this.sound.pause(true);
+    if(this.guardSite){
+      this.dialog('暂歇片刻','<p>侧绕石柱可以拉开距离。离开后守卫回防，下次可从头挑战。</p><p>'+skillHelp(this.game.p.weapon)+'</p>',btn('leave','返回山野')+btn('resume','继续挑战',true),this.game.rule.name);return;
+    }
     this.dialog('暂歇片刻','<p>挑战不限时。退出后已结算的材料保留，未完成的一关须在下一次入场时重试。</p><p>左键挥剑　·　右键弹反　·　Shift 闪避</p><p>'+skillHelp(this.game.p.weapon)+'</p>',btn('leave','离开秘境')+btn('resume','继续挑战',true));
   }
   key(e){
@@ -253,6 +272,11 @@ export class Expedition{
       return;
     }
     if(this.q('.shade')){
+      if(this.guardSite&&this.scene!=='paused'){
+        if(k==='Escape')this.exit();
+        else if(k==='Enter'||k==='KeyF')this.act(this.scene==='lost'?'retry':this.scene==='unwritten'?'record':'leave');
+        return;
+      }
       if(this.scene==='paused'&&['Escape','KeyP','Tab','Enter'].includes(k))this.act('resume');
       else if(this.scene==='won'||this.scene==='lost'){
         if(k==='Escape')this.exit();
@@ -298,6 +322,20 @@ export class Expedition{
     this.guard=this.click=false;this.skill=this.sword=this.evade=null;
     return input;
   }
+  finishGuard(){
+    const game=this.game,s=this.guardSite,j=this.field.jianghu;
+    if(game.status!=='won'){
+      this.scene='lost';
+      this.dialog('暂退山野','<p>守卫已经回防。留意朱色预警，沿着石柱侧绕，再回身出剑。</p><p>本次失手不扣除画卷中的生命与物品。</p>',btn('leave','返回山野')+btn('retry','再战一次',true),game.rule.name);
+    }else if(!j.clear(this.field,s,this.save)){
+      this.scene='unwritten';
+      this.dialog('胜负暂未记下','<p>本地存储写入失败。重试写入后才会解锁宝箱，若直接离开需再次挑战。</p>',btn('leave','放弃本次胜利')+btn('record','重试写入',true),game.rule.name);
+    }else{
+      this.scene='won';
+      const rising=s.kind!=='raid'&&s.rank<4?'<p>'+regionName(s.zone)+'的下一位首领将晋至'+rankName(s.rank+1)+'。</p>':'';
+      this.dialog('前路已清','<p>返回山野，靠近原地的宝箱按 F 开启。离开后仍可回来领取。</p>'+rising,btn('leave','返回宝箱旁　F',true),game.rule.name+'　·　已得胜');
+    }
+  }
   step(dt,commands){
     if(this.scene==='gate'&&this.pass.tide>=0&&this.pass.stage<3&&!this.el.lastElementChild?.classList.contains('shade')&&!this.options.paused){
       const p=this.pass,was=p.open,before=Math.ceil(p.remaining);
@@ -313,9 +351,10 @@ export class Expedition{
     }
     if(!this.fighting)return;
     const game=this.game;
-    game.step(commands||this.input());this.pass.advance(dt);
+    game.step(commands||this.input());if(!this.guardSite)this.pass.advance(dt);
     if(game.status==='fighting')return;
     this.paint();this.clear();this.sound.pause(true);
+    if(this.guardSite){this.finishGuard();return}
     const m=GOODS[game.index];
     if(game.status==='won'&&completeRoom(this.field,game)){
       this.scene='won';const saved=this.save();
@@ -331,8 +370,9 @@ export class Expedition{
     if(!this.view||!this.fighting&&!force)return;
     const g=this.game,w=g.waves,p=g.p,b=w.boss;
     this.view.draw();
-    const message=g.index===0?'渡卫　'+w.remaining+' / 3':g.index===1?'潮眼　'+w.remaining+' / 2':'守钟人'+(b&&b.hp<=b.maxHp*.5?'　·　回响':'');
-    const hint=g.index===2&&b?.move?(b.move.kind==='quake'?'震地　·　闪出红圈':'横锤　·　右键弹反'):notices[g.index];
+    const guard=this.guardSite;
+    const message=guard?(b.dead?'清理余敌':b.name)+'　·　余 '+w.remaining+' 人':g.index===0?'渡卫　'+w.remaining+' / 3':g.index===1?'潮眼　'+w.remaining+' / 2':'守钟人'+(b&&b.hp<=b.maxHp*.5?'　·　回响':'');
+    const hint=guard?(!w.alert?'向北靠近，留意守卫':b?.move&&!b.dead?b.skillName+'　·　避开朱色预警':'绕过山石，回身出剑'):g.index===2&&b?.move?(b.move.kind==='quake'?'震地　·　闪出红圈':'横锤　·　右键弹反'):notices[g.index];
     const hp=Math.ceil(p.hp),max=Math.ceil(p.maxHP);
     const id=[message,hint,hp,max,p.weapon.id,b?.hp].join('/');
     if(this.hudText===id)return;
@@ -341,7 +381,7 @@ export class Expedition{
     if(b){this.q('.objective .hp').hidden=false;this.q('.objective .hp i').style.width=maxZero(100*b.hp/b.maxHp)+'%'}
     this.q('.player .row2').textContent=p.weapon.name+'　'+hp+' / '+max;
     this.q('.player .hp i').style.width=maxZero(100*p.hp/p.maxHP)+'%';
-    this.q('.player small').textContent='入渡后不限时';
+    this.q('.player small').textContent=guard?'P 暂停 · Esc 可暂退':'入渡后不限时';
   }
 
 }

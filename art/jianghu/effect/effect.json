@@ -1,0 +1,568 @@
+{
+  "version": 1,
+  "title": "五境初阶首领招式特效",
+  "textures": [
+    {
+      "id": "wolf",
+      "texture": "textures/wolf.png",
+      "size": [
+        2172,
+        724
+      ],
+      "actor": "wolf",
+      "skill": "猎杀扑击"
+    },
+    {
+      "id": "ape",
+      "texture": "textures/ape.png",
+      "size": [
+        2172,
+        724
+      ],
+      "actor": "ape",
+      "skill": "沉拳震地"
+    },
+    {
+      "id": "bandit",
+      "texture": "textures/bandit.png",
+      "size": [
+        2172,
+        724
+      ],
+      "actor": "chief",
+      "skill": "抢步盾撞"
+    },
+    {
+      "id": "scorpion",
+      "texture": "textures/scorpion.png",
+      "size": [
+        2172,
+        724
+      ],
+      "actor": "scorpion",
+      "skill": "钩尾穿刺"
+    },
+    {
+      "id": "bamboo",
+      "texture": "textures/bamboo.png",
+      "size": [
+        2172,
+        724
+      ],
+      "actor": "bamboo",
+      "skill": "听雨一刺"
+    }
+  ],
+  "frames": [
+    {
+      "id": "wolf-wind",
+      "name": "伏身聚风",
+      "texture": "textures/wolf.png",
+      "rect": [
+        25,
+        199,
+        671,
+        343
+      ],
+      "pivot": [
+        340,
+        303
+      ],
+      "bounds": [
+        8,
+        8,
+        662,
+        334
+      ],
+      "actor": "wolf",
+      "skill": "猎杀扑击",
+      "phase": "wind",
+      "sourcePose": "wolf_windup",
+      "facing": "left",
+      "layer": "rear",
+      "anchor": "paws",
+      "offset": [
+        -82,
+        -9
+      ],
+      "referenceHeight": 233,
+      "relativeWidth": 1.85
+    },
+    {
+      "id": "wolf-hit",
+      "name": "飞扑爪痕",
+      "texture": "textures/wolf.png",
+      "rect": [
+        780,
+        112,
+        626,
+        512
+      ],
+      "pivot": [
+        296,
+        278
+      ],
+      "bounds": [
+        8,
+        8,
+        617,
+        503
+      ],
+      "actor": "wolf",
+      "skill": "猎杀扑击",
+      "phase": "hit",
+      "sourcePose": "wolf_advance",
+      "facing": "left",
+      "layer": "front",
+      "anchor": "claws",
+      "offset": [
+        -168,
+        -92
+      ],
+      "referenceHeight": 233,
+      "relativeWidth": 1.17
+    },
+    {
+      "id": "wolf-fade",
+      "name": "落地草屑",
+      "texture": "textures/wolf.png",
+      "rect": [
+        1466,
+        218,
+        681,
+        313
+      ],
+      "pivot": [
+        353,
+        286
+      ],
+      "bounds": [
+        8,
+        8,
+        672,
+        304
+      ],
+      "actor": "wolf",
+      "skill": "猎杀扑击",
+      "phase": "fade",
+      "sourcePose": "wolf_strike",
+      "facing": "left",
+      "layer": "ground",
+      "anchor": "landing",
+      "offset": [
+        -50,
+        -6
+      ],
+      "referenceHeight": 233,
+      "relativeWidth": 1.74
+    },
+    {
+      "id": "ape-wind",
+      "name": "拳缘聚尘",
+      "texture": "textures/ape.png",
+      "rect": [
+        54,
+        65,
+        572,
+        600
+      ],
+      "pivot": [
+        306,
+        300
+      ],
+      "bounds": [
+        8,
+        8,
+        563,
+        591
+      ],
+      "actor": "ape",
+      "skill": "沉拳震地",
+      "phase": "wind",
+      "sourcePose": "ape_advance",
+      "facing": "left",
+      "layer": "rear",
+      "anchor": "fists",
+      "offset": [
+        13,
+        -436
+      ],
+      "referenceHeight": 376,
+      "relativeWidth": 0.79
+    },
+    {
+      "id": "ape-hit",
+      "name": "砸地裂纹",
+      "texture": "textures/ape.png",
+      "rect": [
+        741,
+        232,
+        688,
+        320
+      ],
+      "pivot": [
+        341,
+        163
+      ],
+      "bounds": [
+        8,
+        8,
+        679,
+        311
+      ],
+      "actor": "ape",
+      "skill": "沉拳震地",
+      "phase": "hit",
+      "sourcePose": "ape_strike",
+      "facing": "left",
+      "layer": "ground",
+      "anchor": "impact",
+      "offset": [
+        -69,
+        -4
+      ],
+      "referenceHeight": 376,
+      "relativeWidth": 2.15
+    },
+    {
+      "id": "ape-fade",
+      "name": "碎石余震",
+      "texture": "textures/ape.png",
+      "rect": [
+        1496,
+        135,
+        625,
+        433
+      ],
+      "pivot": [
+        288,
+        415
+      ],
+      "bounds": [
+        8,
+        8,
+        616,
+        424
+      ],
+      "actor": "ape",
+      "skill": "沉拳震地",
+      "phase": "fade",
+      "sourcePose": "ape_recover",
+      "facing": "left",
+      "layer": "front",
+      "anchor": "impact",
+      "offset": [
+        -75,
+        -7
+      ],
+      "referenceHeight": 376,
+      "relativeWidth": 1.54
+    },
+    {
+      "id": "bandit-wind",
+      "name": "蹬地扬尘",
+      "texture": "textures/bandit.png",
+      "rect": [
+        68,
+        152,
+        603,
+        416
+      ],
+      "pivot": [
+        56,
+        393
+      ],
+      "bounds": [
+        8,
+        8,
+        594,
+        407
+      ],
+      "actor": "chief",
+      "skill": "抢步盾撞",
+      "phase": "wind",
+      "sourcePose": "chief_windup",
+      "facing": "left",
+      "layer": "rear",
+      "anchor": "heel",
+      "offset": [
+        164,
+        -22
+      ],
+      "referenceHeight": 370,
+      "relativeWidth": 0.78
+    },
+    {
+      "id": "bandit-hit",
+      "name": "盾沿撞击",
+      "texture": "textures/bandit.png",
+      "rect": [
+        780,
+        128,
+        521,
+        449
+      ],
+      "pivot": [
+        192,
+        223
+      ],
+      "bounds": [
+        8,
+        8,
+        512,
+        440
+      ],
+      "actor": "chief",
+      "skill": "抢步盾撞",
+      "phase": "hit",
+      "sourcePose": "chief_strike",
+      "facing": "left",
+      "layer": "front",
+      "anchor": "shield",
+      "offset": [
+        -231,
+        -189
+      ],
+      "referenceHeight": 370,
+      "relativeWidth": 0.74
+    },
+    {
+      "id": "bandit-fade",
+      "name": "滑停尘痕",
+      "texture": "textures/bandit.png",
+      "rect": [
+        1466,
+        242,
+        651,
+        276
+      ],
+      "pivot": [
+        90,
+        239
+      ],
+      "bounds": [
+        8,
+        8,
+        642,
+        267
+      ],
+      "actor": "chief",
+      "skill": "抢步盾撞",
+      "phase": "fade",
+      "sourcePose": "chief_recover",
+      "facing": "left",
+      "layer": "ground",
+      "anchor": "landing",
+      "offset": [
+        -72,
+        -6
+      ],
+      "referenceHeight": 370,
+      "relativeWidth": 1.14
+    },
+    {
+      "id": "scorpion-wind",
+      "name": "尾针蓄火",
+      "texture": "textures/scorpion.png",
+      "rect": [
+        174,
+        131,
+        411,
+        433
+      ],
+      "pivot": [
+        209,
+        249
+      ],
+      "bounds": [
+        8,
+        8,
+        402,
+        424
+      ],
+      "actor": "scorpion",
+      "skill": "钩尾穿刺",
+      "phase": "wind",
+      "sourcePose": "scorpion_advance",
+      "facing": "left",
+      "layer": "front",
+      "anchor": "stinger",
+      "offset": [
+        -2,
+        -375
+      ],
+      "referenceHeight": 352,
+      "relativeWidth": 0.52
+    },
+    {
+      "id": "scorpion-hit",
+      "name": "下刺火星",
+      "texture": "textures/scorpion.png",
+      "rect": [
+        797,
+        51,
+        569,
+        572
+      ],
+      "pivot": [
+        103,
+        535
+      ],
+      "bounds": [
+        8,
+        8,
+        560,
+        563
+      ],
+      "actor": "scorpion",
+      "skill": "钩尾穿刺",
+      "phase": "hit",
+      "sourcePose": "scorpion_strike",
+      "facing": "left",
+      "layer": "front",
+      "anchor": "impact",
+      "offset": [
+        -241,
+        -55
+      ],
+      "referenceHeight": 352,
+      "relativeWidth": 0.74
+    },
+    {
+      "id": "scorpion-fade",
+      "name": "余烬散沙",
+      "texture": "textures/scorpion.png",
+      "rect": [
+        1509,
+        235,
+        606,
+        254
+      ],
+      "pivot": [
+        68,
+        217
+      ],
+      "bounds": [
+        8,
+        8,
+        597,
+        245
+      ],
+      "actor": "scorpion",
+      "skill": "钩尾穿刺",
+      "phase": "fade",
+      "sourcePose": "scorpion_recover",
+      "facing": "left",
+      "layer": "ground",
+      "anchor": "impact",
+      "offset": [
+        -242,
+        -51
+      ],
+      "referenceHeight": 352,
+      "relativeWidth": 0.96
+    },
+    {
+      "id": "bamboo-wind",
+      "name": "剑尖凝雨",
+      "texture": "textures/bamboo.png",
+      "rect": [
+        154,
+        146,
+        462,
+        429
+      ],
+      "pivot": [
+        233,
+        215
+      ],
+      "bounds": [
+        8,
+        8,
+        453,
+        420
+      ],
+      "actor": "bamboo",
+      "skill": "听雨一刺",
+      "phase": "wind",
+      "sourcePose": "bamboo_windup",
+      "facing": "left",
+      "layer": "front",
+      "anchor": "point",
+      "offset": [
+        -263,
+        -200
+      ],
+      "referenceHeight": 431,
+      "relativeWidth": 0.32
+    },
+    {
+      "id": "bamboo-hit",
+      "name": "直刺锋线",
+      "texture": "textures/bamboo.png",
+      "rect": [
+        758,
+        213,
+        654,
+        268
+      ],
+      "pivot": [
+        299,
+        154
+      ],
+      "bounds": [
+        8,
+        8,
+        645,
+        259
+      ],
+      "actor": "bamboo",
+      "skill": "听雨一刺",
+      "phase": "hit",
+      "sourcePose": "bamboo_strike",
+      "facing": "left",
+      "layer": "front",
+      "anchor": "point",
+      "offset": [
+        -309,
+        -202
+      ],
+      "referenceHeight": 431,
+      "relativeWidth": 0.79
+    },
+    {
+      "id": "bamboo-fade",
+      "name": "竹叶散落",
+      "texture": "textures/bamboo.png",
+      "rect": [
+        1503,
+        105,
+        576,
+        478
+      ],
+      "pivot": [
+        292,
+        305
+      ],
+      "bounds": [
+        8,
+        8,
+        567,
+        469
+      ],
+      "actor": "bamboo",
+      "skill": "听雨一刺",
+      "phase": "fade",
+      "sourcePose": "bamboo_recover",
+      "facing": "left",
+      "layer": "rear",
+      "anchor": "trail",
+      "offset": [
+        42,
+        -100
+      ],
+      "referenceHeight": 431,
+      "relativeWidth": 1.06
+    }
+  ]
+}

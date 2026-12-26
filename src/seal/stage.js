@@ -4,7 +4,6 @@ import {glow,oval,poly,sprite,gleam} from '../paint.js';
 import {DEPTH,TAU,PI,clamp,ease} from '../math.js';
 import {pigment,vermilion} from '../brush-pigment.js';
 import {FLOATER} from '../feedback.js';
-import {RADIUS} from './trial.js';
 import {mountain,mountainApe} from './mountain.js';
 export {loadStage} from './mountain.js';
 import {paintFootfalls} from './footfalls.js';
@@ -30,20 +29,21 @@ function ovalPath(c,x,y,r,col,w,end=TAU,j=.03){
   c.strokeStyle=col;c.lineWidth=w;c.stroke();
 }
 function runes(c,g){
+  const radius=g.ring;
   const k=g.fx.reduced?0:g.time,progress=g.waves.defeated?1:g.waves.boss?.maxHp?
     .28+.72*(1-g.waves.boss.hp/g.waves.boss.maxHp):.28*(1-g.waves.guards/(g.tier===2?3:2));
   c.save();c.lineCap='round';
   // A muted gilt thread and broken inner line identify the ward even in
   // grayscale. The bright, continuous cinnabar lip belongs to hazards.
-  ovalPath(c,0,0,RADIUS,'#fff1c578',5.3);
-  ovalPath(c,0,0,RADIUS,'#74603894',1.42);
+  ovalPath(c,0,0,radius,'#fff1c578',5.3);
+  ovalPath(c,0,0,radius,'#74603894',1.42);
   c.setLineDash([6,8]);
-  ovalPath(c,0,0,RADIUS-5,'#76613987',1.13);
+  ovalPath(c,0,0,radius-5,'#76613987',1.13);
   c.setLineDash([]);
-  ovalPath(c,0,0,RADIUS,'#8a6c36',2.2,TAU*progress,0);
-  ovalPath(c,0,0,RADIUS+1.6,'#ffe2a2c7',1.1,TAU*progress,0);
+  ovalPath(c,0,0,radius,'#8a6c36',2.2,TAU*progress,0);
+  ovalPath(c,0,0,radius+1.6,'#ffe2a2c7',1.1,TAU*progress,0);
   for(let i=0;i<24;i++){
-    const a=i*TAU/24-PI/2,x=cos(a)*RADIUS,y=sin(a)*RADIUS*DEPTH;
+    const a=i*TAU/24-PI/2,x=cos(a)*radius,y=sin(a)*radius*DEPTH;
     const on=i<=24*progress,major=i%3===0;
     if(major)glow(c,x,y,20,'#ffe4a4',on?.74:.27);
     c.save();c.translate(x,y);c.scale(1,DEPTH);c.rotate(a);
@@ -152,10 +152,12 @@ export class SealView extends Renderer{
   resize(){
     super.resize();
     this.battleInk={...valleyInk,ratio:this.ratio,scaleCap:1.64};
-    // Keep the complete ink circle on screen in wide and narrow windows.
+    // Keep the original actor scale. The camera follows across the new rim.
     const s=min(innerWidth/864,innerHeight/790);
     this.zoom=this.goalZoom=s/this.baseScale;
     this.scale=s;this.w=innerWidth/s;this.h=innerHeight/s;
     this.game.cam.halfW=this.w/2;this.game.cam.halfH=this.h/2/DEPTH;
+    // The intro draws once before the first simulation step.
+    this.game.followArena();
   }
 }

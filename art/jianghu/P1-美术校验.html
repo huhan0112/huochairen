@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>画中行 · P1 美术校验册</title>
+<style>
+:root{--jade:#164c44;--deep:#123d37;--seal:#a43723;--dust:#755e43;--line:#ad956954;--paper:#f9f3e4;--size:clamp(15px,1.09vw,19px);color:#253f39;font:var(--size)/1.55 KaiTi,STKaiti,"Songti SC",SimSun,serif;background:#ece5d5}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure,dl,dd{margin:0}
+body{min-width:930px;min-height:590px;background:radial-gradient(ellipse at 62% 0%,#faf5e7 0%,transparent 73%);padding:0 clamp(19px,3.5vw,88px)}
+[hidden]{display:none!important}
+header,#toolbar,.summary,.caption,.bar,footer,.group,.rail,.tools,.file,.scale,.chapters{display:flex;align-items:center}
+header,.summary,.caption,.bar,footer,.file{justify-content:space-between}
+header,main,footer,#toolbar{max-width:1870px;margin-inline:auto}
+header{padding:1.28em 0 1em;border-bottom:3px double #516e5e;gap:1em}
+h1{font-size:1.83em;font-weight:500;letter-spacing:.065em;display:flex;align-items:center;color:var(--deep);white-space:nowrap}
+h1 i{background:var(--seal);writing-mode:vertical-rl;border:3px double #fff2d3;color:#ffefcc;line-height:1.25;padding:.24em .12em;margin-right:.84em;font:normal .48em/1.2 KaiTi,serif;transform:rotate(-3deg);outline:1px solid var(--seal)}
+h1 small{font:normal .44em/1.3 Georgia,serif;color:#86674a;letter-spacing:.07em;margin:.49em 0 0 .7em}
+small,.hint,footer{font-size:.87em;color:var(--dust)}
+button,a,select,label{cursor:pointer;color:inherit;font:inherit}
+button,a,select{border:1px solid transparent;background:transparent;text-decoration:none;border-radius:2px}
+a{color:#82482c;border-bottom-color:#ac815c91}
+a:hover{color:var(--seal);border-color:var(--seal)}
+button:hover,button:focus-visible,select:focus-visible,a:focus-visible{outline:none;background:#eadab8a1;border-color:#8b663b}
+button[aria-pressed=true]{color:#fffae9;background:var(--jade);border-color:var(--jade)}
+button:disabled{cursor:default;opacity:.5}
+button{padding:.28em .76em;white-space:nowrap}
+nav button{letter-spacing:.045em}
+button em{font:normal .79em/1 Georgia,serif;margin-left:.68em;opacity:.78}
+.chapters{gap:.7em}
+.chapters button{padding:.55em 1.2em}
+.chapters button[aria-pressed=true]{position:relative}
+.chapters button[aria-pressed=true]::after{content:"";position:absolute;left:14%;right:14%;bottom:-.28em;height:1px;background:#b4814a}
+#toolbar{justify-content:space-between;gap:1em;padding:.83em 0}
+.tools{gap:.9em}
+.group{gap:1px;background:#f5efdf;border:1px solid #b4a4868c;border-radius:2px;overflow:hidden}
+.group button{font-size:.94em;padding:.27em .73em}
+label{display:flex;align-items:center;gap:.28em;white-space:nowrap}
+input{accent-color:var(--jade);width:1em;height:1em}
+select{border-color:#9879537a;padding:.15em .4em;background:#fcf7e9}
+main{display:grid;grid-template-columns:clamp(199px,17.3vw,290px) minmax(0,1fr);gap:clamp(16px,1.8vw,32px)}
+aside,.sheet{height:max(450px,calc(100vh - 13em));max-height:1140px}
+aside{display:flex;flex-direction:column;overflow:hidden;border-block:1px solid #907e586b}
+#catalogue,#stagebox,.rail,.sheet{scrollbar-width:thin;scrollbar-color:#a08864 transparent;overscroll-behavior:contain}
+#catalogue{overflow-y:auto;flex:1}
+#catalogue h3{font-size:.9em;font-weight:400;padding:.46em .6em;color:#87603c;border-bottom:1px solid var(--line);position:sticky;top:0;background:#efe8d8;z-index:2}
+#catalogue button{display:grid;grid-template-columns:3.46em minmax(0,1fr);width:100%;gap:.65em;align-items:center;white-space:normal;text-align:left;padding:.35em .55em;border-bottom:1px solid var(--line);border-radius:0}
+#catalogue button[aria-current]{background:#d8e0ce;border-left:3px solid var(--jade);padding-left:calc(.55em - 2px)}
+#catalogue button canvas{display:block;width:3.46em;height:3em}
+#catalogue small,.title small{display:block;font: .76em/1.4 Consolas,monospace;color:#82664b}
+#catalogue b{font-size:1em;font-weight:500}
+aside .hint{padding:.67em .32em;border-top:1px solid var(--line);text-align:center}
+.sheet{display:flex;flex-direction:column;padding:clamp(15px,1.7vw,32px);background:var(--paper);box-shadow:0 .25em 1.4em #3d2e1410;outline:1px solid #b6a68187;outline-offset:-5px;gap:1em;overflow:auto}
+h2{font-size:1.51em;font-weight:500;letter-spacing:.025em;line-height:1.4}
+.title small{font-size:.85em}
+h2 i{color:var(--seal);font-style:normal}
+.scale{gap:.5em}
+.scale button{border-color:#91713d69;padding:.15em .61em}
+#counter{font:1em/1 Georgia,serif;color:#734326;font-variant-numeric:tabular-nums;min-width:4.3em;text-align:center}
+.workspace{display:grid;grid-template-columns:minmax(0,1.29fr) minmax(0,1fr);gap:1.36em;min-height:17.5em;flex:1}
+.preview,.source{display:flex;flex-direction:column;min-width:0;min-height:0;gap:.5em}
+.bar{font-size:.92em;min-height:1.7em;color:#493d2b}
+.bar b{color:var(--jade);font-weight:500;letter-spacing:.08em}
+.bar small{font-size:.91em}
+#stagebox,.origin{position:relative;outline:1px solid #bca77a7d;outline-offset:-1px;overflow:auto}
+#stagebox{flex:1;min-height:12em}
+#stagebox canvas{display:block}
+.origin{flex:1;min-height:6.3em;overflow:hidden}
+.origin canvas{display:block;width:100%;height:100%;cursor:crosshair;position:absolute;inset:0}
+.surface{background:#fffdf4}
+[data-bg=ink] .surface{background:#142e30}
+[data-bg=checker] .surface{background:repeating-conic-gradient(#c7c5bc 0 25%,#eeeae3 0 50%) 50%/24px 24px}
+.caption{font-size:.87em;color:#6d5233;min-height:1.86em;gap:1em}
+.file{font-size:.87em;gap:1em}
+code{font:.93em/1.5 Consolas,monospace;color:#544732}
+#metrics{display:grid;grid-template-columns:auto 1fr;column-gap:.8em;row-gap:.15em;align-items:start;font-size:.88em}
+dt{color:var(--dust);white-space:nowrap}
+dd{overflow-wrap:anywhere}
+#layers{border-block:1px solid var(--line);display:flex;gap:1.1em;align-items:baseline;padding:.74em .15em;font-size:.93em}
+#layers b{font-weight:500;color:var(--seal);white-space:nowrap}
+#staging{font-size:1em;color:var(--deep)}
+#explain{font-size:.94em;color:#695031;margin-top:.17em;line-height:1.47}
+.rail{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:.62em}
+.rail button{min-width:0;padding:.23em .35em .4em;border:1px solid var(--line);white-space:normal;line-height:1.3;font-size:.89em;position:relative}
+.rail canvas{width:100%;height:clamp(54px,9vh,128px);display:block;margin-bottom:.35em}
+.rail button[aria-current]{border-color:var(--jade);background:#dce4d7;box-shadow:inset 0 -2px var(--jade)}
+footer{gap:1em;padding:1.12em 0;flex-wrap:wrap}
+footer div{display:flex;gap:1.08em;align-items:center}
+kbd{font: .92em/1.4 Georgia,"Segoe UI Symbol",serif;border:1px solid #ac936e99;padding:.01em .38em;border-radius:3px;background:#fcf7e790;color:#593d25}
+#message{color:#973622}
+@media(max-width:1180px),(max-height:760px){
+body{padding-inline:2vw}
+header{padding:.72em 0}
+h1{font-size:1.56em}
+.chapters{gap:.16em}
+.chapters button{padding:.4em .85em}
+#toolbar{padding:.61em 0}
+.tools{gap:.65em}
+.group button{padding:.2em .55em}
+main{gap:1em}
+aside,.sheet{height:max(455px,calc(100vh - 10.62em))}
+.sheet{gap:.68em;padding:1em 1.2em}
+.workspace{min-height:15.42em;gap:1em}
+.preview,.source{gap:.3em}
+#stagebox{min-height:10.5em}
+.origin{min-height:5.65em}
+#layers{padding:.46em 0;gap:.7em}
+h2{font-size:1.36em}
+.rail button{padding:.19em .26em .28em}
+.rail canvas{height:clamp(40px,7.4vh,68px)}
+footer{padding:.76em 0}
+}
+</style></head>
+<body data-bg="paper">
+<header><h1><i>画中行</i>美术校验册<small>P1  /  50</small></h1><nav class="chapters" aria-label="素材类别"></nav></header>
+<div id="toolbar">
+ <div class="tools">
+  <div class="group" id="themes" aria-label="预览底色"><button data-bg="paper" aria-pressed="true">宣纸</button><button data-bg="ink" aria-pressed="false">深墨</button><button data-bg="checker" aria-pressed="false">透明格</button></div>
+  <div class="group" id="zooms" aria-label="预览比例"><button data-zoom="1" aria-pressed="true">实用尺寸</button><button data-zoom="2" aria-pressed="false">2 倍</button><button data-zoom="fit" aria-pressed="false">适应</button></div>
+ </div>
+ <div class="tools">
+  <select id="boss" aria-label="对照首领" hidden></select>
+  <label id="overlayLabel"><input id="overlay" type="checkbox" checked>叠加姿态</label>
+  <label><input id="flip" type="checkbox">镜像</label>
+  <label><input id="anchor" type="checkbox">落点</label>
+ </div>
+</div>
+<main>
+ <aside><div id="catalogue" aria-label="本组素材目录"></div><div class="hint" id="range"></div></aside>
+ <section class="sheet">
+  <div class="summary">
+   <div class="title"><h2></h2><small id="code"></small></div>
+   <div class="scale"><button id="previous" aria-label="上一项">←</button><span id="counter"></span><button id="next" aria-label="下一项">→</button></div>
+  </div>
+  <div class="workspace">
+   <section class="preview"><div class="bar"><b>显示预览</b><small id="scale"></small></div>
+    <div id="stagebox" class="surface"><canvas id="stage"></canvas></div>
+    <div class="caption"><span id="base"></span><span id="applied"></span></div>
+   </section>
+   <section class="source">
+    <div class="bar"><b>原图选框</b><small id="size"></small></div>
+    <div class="origin surface"><canvas id="origin" title="单击图集内的其他画面可换帧"></canvas></div>
+    <div class="file"><a id="png" target="_blank" rel="noopener"></a><a id="pose" target="_blank" rel="noopener" hidden>姿态原图 ↗</a></div>
+    <dl id="metrics"><dt>选框</dt><dd><code id="rect"></code></dd><dt>框内落点</dt><dd><code id="pivot"></code></dd><dt>对齐方式</dt><dd id="attachment"></dd></dl>
+   </section>
+  </div>
+  <div id="layers"><b>分层说明</b><div><p id="staging"></p><p id="explain"></p></div></div>
+  <nav class="rail" aria-label="同图集画面"></nav>
+ </section>
+</main>
+<footer>
+ <div><span><kbd>←</kbd> <kbd>→</kbd> 逐项</span><span><kbd>↑</kbd> <kbd>↓</kbd> 换图集</span><span><kbd>B</kbd> 底色</span><span><kbd>M</kbd> 落点</span></div>
+ <span role="status" id="message">正在读取透明图集…</span>
+ <div><a id="readme" target="_blank" rel="noopener">取图说明</a><a id="manifest" target="_blank" rel="noopener">坐标数据</a><a id="viewer" target="_blank" rel="noopener">分组预览 ↗</a></div>
+</footer>
+<script>
+const {chapters,bosses}={"chapters":[{"name":"招式特效","id":"effect","meta":"effect/effect.json","frames":[{"id":"wolf-wind","name":"伏身聚风","texture":"effect/textures/wolf.png","rect":[25,199,671,343],"pivot":[340,303],"bounds":[8,8,662,334],"actor":"wolf","skill":"猎杀扑击","phase":"wind","sourcePose":"wolf_windup","facing":"left","layer":"rear","anchor":"paws","offset":[-82,-9],"referenceHeight":233,"relativeWidth":1.85},{"id":"wolf-hit","name":"飞扑爪痕","texture":"effect/textures/wolf.png","rect":[780,112,626,512],"pivot":[296,278],"bounds":[8,8,617,503],"actor":"wolf","skill":"猎杀扑击","phase":"hit","sourcePose":"wolf_advance","facing":"left","layer":"front","anchor":"claws","offset":[-168,-92],"referenceHeight":233,"relativeWidth":1.17},{"id":"wolf-fade","name":"落地草屑","texture":"effect/textures/wolf.png","rect":[1466,218,681,313],"pivot":[353,286],"bounds":[8,8,672,304],"actor":"wolf","skill":"猎杀扑击","phase":"fade","sourcePose":"wolf_strike","facing":"left","layer":"ground","anchor":"landing","offset":[-50,-6],"referenceHeight":233,"relativeWidth":1.74},{"id":"ape-wind","name":"拳缘聚尘","texture":"effect/textures/ape.png","rect":[54,65,572,600],"pivot":[306,300],"bounds":[8,8,563,591],"actor":"ape","skill":"沉拳震地","phase":"wind","sourcePose":"ape_advance","facing":"left","layer":"rear","anchor":"fists","offset":[13,-436],"referenceHeight":376,"relativeWidth":0.79},{"id":"ape-hit","name":"砸地裂纹","texture":"effect/textures/ape.png","rect":[741,232,688,320],"pivot":[341,163],"bounds":[8,8,679,311],"actor":"ape","skill":"沉拳震地","phase":"hit","sourcePose":"ape_strike","facing":"left","layer":"ground","anchor":"impact","offset":[-69,-4],"referenceHeight":376,"relativeWidth":2.15},{"id":"ape-fade","name":"碎石余震","texture":"effect/textures/ape.png","rect":[1496,135,625,433],"pivot":[288,415],"bounds":[8,8,616,424],"actor":"ape","skill":"沉拳震地","phase":"fade","sourcePose":"ape_recover","facing":"left","layer":"front","anchor":"impact","offset":[-75,-7],"referenceHeight":376,"relativeWidth":1.54},{"id":"bandit-wind","name":"蹬地扬尘","texture":"effect/textures/bandit.png","rect":[68,152,603,416],"pivot":[56,393],"bounds":[8,8,594,407],"actor":"chief","skill":"抢步盾撞","phase":"wind","sourcePose":"chief_windup","facing":"left","layer":"rear","anchor":"heel","offset":[164,-22],"referenceHeight":370,"relativeWidth":0.78},{"id":"bandit-hit","name":"盾沿撞击","texture":"effect/textures/bandit.png","rect":[780,128,521,449],"pivot":[192,223],"bounds":[8,8,512,440],"actor":"chief","skill":"抢步盾撞","phase":"hit","sourcePose":"chief_strike","facing":"left","layer":"front","anchor":"shield","offset":[-231,-189],"referenceHeight":370,"relativeWidth":0.74},{"id":"bandit-fade","name":"滑停尘痕","texture":"effect/textures/bandit.png","rect":[1466,242,651,276],"pivot":[90,239],"bounds":[8,8,642,267],"actor":"chief","skill":"抢步盾撞","phase":"fade","sourcePose":"chief_recover","facing":"left","layer":"ground","anchor":"landing","offset":[-72,-6],"referenceHeight":370,"relativeWidth":1.14},{"id":"scorpion-wind","name":"尾针蓄火","texture":"effect/textures/scorpion.png","rect":[174,131,411,433],"pivot":[209,249],"bounds":[8,8,402,424],"actor":"scorpion","skill":"钩尾穿刺","phase":"wind","sourcePose":"scorpion_advance","facing":"left","layer":"front","anchor":"stinger","offset":[-2,-375],"referenceHeight":352,"relativeWidth":0.52},{"id":"scorpion-hit","name":"下刺火星","texture":"effect/textures/scorpion.png","rect":[797,51,569,572],"pivot":[103,535],"bounds":[8,8,560,563],"actor":"scorpion","skill":"钩尾穿刺","phase":"hit","sourcePose":"scorpion_strike","facing":"left","layer":"front","anchor":"impact","offset":[-241,-55],"referenceHeight":352,"relativeWidth":0.74},{"id":"scorpion-fade","name":"余烬散沙","texture":"effect/textures/scorpion.png","rect":[1509,235,606,254],"pivot":[68,217],"bounds":[8,8,597,245],"actor":"scorpion","skill":"钩尾穿刺","phase":"fade","sourcePose":"scorpion_recover","facing":"left","layer":"ground","anchor":"impact","offset":[-242,-51],"referenceHeight":352,"relativeWidth":0.96},{"id":"bamboo-wind","name":"剑尖凝雨","texture":"effect/textures/bamboo.png","rect":[154,146,462,429],"pivot":[233,215],"bounds":[8,8,453,420],"actor":"bamboo","skill":"听雨一刺","phase":"wind","sourcePose":"bamboo_windup","facing":"left","layer":"front","anchor":"point","offset":[-263,-200],"referenceHeight":431,"relativeWidth":0.32},{"id":"bamboo-hit","name":"直刺锋线","texture":"effect/textures/bamboo.png","rect":[758,213,654,268],"pivot":[299,154],"bounds":[8,8,645,259],"actor":"bamboo","skill":"听雨一刺","phase":"hit","sourcePose":"bamboo_strike","facing":"left","layer":"front","anchor":"point","offset":[-309,-202],"referenceHeight":431,"relativeWidth":0.79},{"id":"bamboo-fade","name":"竹叶散落","texture":"effect/textures/bamboo.png","rect":[1503,105,576,478],"pivot":[292,305],"bounds":[8,8,567,469],"actor":"bamboo","skill":"听雨一刺","phase":"fade","sourcePose":"bamboo_recover","facing":"left","layer":"rear","anchor":"trail","offset":[42,-100],"referenceHeight":431,"relativeWidth":1.06}],"readme":"effect/交接说明.md","viewer":"effect/特效检阅.html"},{"name":"人物互动","id":"actors","meta":"actors/actors.json","frames":[{"id":"merchant-1","name":"俯身寻物","actorId":"merchant","actor":"行脚商人","texture":"actors/textures/merchant.png","rect":[0,0,691,793],"pivot":[388,764],"bounds":[107,116,579,763],"referenceHeight":745,"facing":"left","layer":"actor"},{"id":"merchant-2","name":"双手接囊","actorId":"merchant","actor":"行脚商人","texture":"actors/textures/merchant.png","rect":[691,0,620,793],"pivot":[257,765],"bounds":[112,20,500,764],"referenceHeight":745,"facing":"left","layer":"actor"},{"id":"merchant-3","name":"躬身作揖","actorId":"merchant","actor":"行脚商人","texture":"actors/textures/merchant.png","rect":[1311,0,672,793],"pivot":[345,767],"bounds":[120,91,553,766],"referenceHeight":745,"facing":"left","layer":"actor"},{"id":"folk-1","name":"惊退护篮","actorId":"villager","actor":"普通百姓","texture":"actors/textures/folk.png","rect":[0,0,590,793],"pivot":[279,769],"bounds":[80,67,558,768],"referenceHeight":747,"facing":"left","layer":"actor"},{"id":"folk-2","name":"伸手指认","actorId":"villager","actor":"普通百姓","texture":"actors/textures/folk.png","rect":[590,0,686,793],"pivot":[334,770],"bounds":[31,23,633,769],"referenceHeight":747,"facing":"left","layer":"actor"},{"id":"folk-3","name":"抱篮奔逃","actorId":"villager","actor":"普通百姓","texture":"actors/textures/folk.png","rect":[1276,0,707,793],"pivot":[543,772],"bounds":[52,60,627,771],"referenceHeight":747,"facing":"right","layer":"actor"},{"id":"wounded-1","name":"倚剑服药","actorId":"wounded","actor":"负伤剑客","texture":"actors/textures/wounded.png","rect":[0,0,637,793],"pivot":[375,782],"bounds":[142,21,561,781],"referenceHeight":778,"facing":"right","layer":"actor"},{"id":"wounded-2","name":"缠紧绷带","actorId":"wounded","actor":"负伤剑客","texture":"actors/textures/wounded.png","rect":[637,0,719,793],"pivot":[347,789],"bounds":[75,214,634,788],"referenceHeight":778,"facing":"left","layer":"actor"},{"id":"wounded-3","name":"抱剑致谢","actorId":"wounded","actor":"负伤剑客","texture":"actors/textures/wounded.png","rect":[1356,0,627,793],"pivot":[272,782],"bounds":[84,4,420,781],"referenceHeight":778,"facing":"left","layer":"actor"},{"id":"doctor-1","name":"蹲身采药","actorId":"healer","actor":"采药游医","texture":"actors/textures/doctor.png","rect":[0,0,696,793],"pivot":[416,775],"bounds":[157,231,598,774],"referenceHeight":754,"facing":"left","layer":"actor"},{"id":"doctor-2","name":"研磨草药","actorId":"healer","actor":"采药游医","texture":"actors/textures/doctor.png","rect":[696,0,575,793],"pivot":[257,776],"bounds":[97,22,467,775],"referenceHeight":754,"facing":"left","layer":"actor"},{"id":"doctor-3","name":"展开绷带","actorId":"healer","actor":"采药游医","texture":"actors/textures/doctor.png","rect":[1271,0,712,793],"pivot":[340,776],"bounds":[108,22,531,775],"referenceHeight":754,"facing":"left","layer":"actor"},{"id":"bandit-1","name":"招呼同伙","actorId":"outlaw","actor":"拦路山贼","texture":"actors/textures/bandit.png","rect":[0,0,589,793],"pivot":[281,754],"bounds":[65,67,517,753],"referenceHeight":687,"facing":"left","layer":"actor"},{"id":"bandit-2","name":"验看钱袋","actorId":"outlaw","actor":"拦路山贼","texture":"actors/textures/bandit.png","rect":[589,0,714,793],"pivot":[377,754],"bounds":[72,97,610,753],"referenceHeight":687,"facing":"left","layer":"actor"},{"id":"bandit-3","name":"举手告饶","actorId":"outlaw","actor":"拦路山贼","texture":"actors/textures/bandit.png","rect":[1303,0,680,793],"pivot":[288,710],"bounds":[104,124,596,761],"referenceHeight":687,"facing":"left","layer":"actor"}],"readme":"actors/取图说明.md","viewer":"actors/互动十五姿.html"},{"name":"晋升与道具","id":"items","meta":"items/items.json","frames":[{"id":"rank-1","name":"初阶·独峰","texture":"items/textures/ranks.png","rect":[63,52,512,519],"pivot":[256,259],"bounds":[14,14,497,504],"referenceWidth":484,"role":"首领状态标识","layer":"界面","facing":"none","displaySize":30},{"id":"rank-2","name":"二阶·双峦","texture":"items/textures/ranks.png","rect":[672,52,512,519],"pivot":[256,259],"bounds":[14,14,497,504],"referenceWidth":484,"role":"首领状态标识","layer":"界面","facing":"none","displaySize":30},{"id":"rank-3","name":"三阶·赤岫","texture":"items/textures/ranks.png","rect":[61,674,515,525],"pivot":[257,262],"bounds":[14,14,500,510],"referenceWidth":487,"role":"首领状态标识","layer":"界面","facing":"none","displaySize":30},{"id":"rank-4","name":"四阶·月照群山","texture":"items/textures/ranks.png","rect":[667,673,520,528],"pivot":[260,264],"bounds":[14,14,505,513],"referenceWidth":492,"role":"首领状态标识","layer":"界面","facing":"none","displaySize":30},{"id":"rise-1","name":"起势","texture":"items/textures/rise.png","rect":[30,284,564,213],"pivot":[283,174],"bounds":[18,18,545,194],"referenceWidth":574,"role":"五地首领通用晋升","layer":"首领身后","facing":"none","displaySize":200,"order":1},{"id":"rise-2","name":"聚气","texture":"items/textures/rise.png","rect":[646,97,578,417],"pivot":[288,365],"bounds":[18,18,559,398],"referenceWidth":574,"role":"五地首领通用晋升","layer":"首领身后","facing":"none","displaySize":200,"order":2},{"id":"rise-3","name":"晋升","texture":"items/textures/rise.png","rect":[9,616,609,548],"pivot":[305,492],"bounds":[18,18,590,529],"referenceWidth":574,"role":"五地首领通用晋升","layer":"首领身后","facing":"none","displaySize":200,"order":3},{"id":"rise-4","name":"消散","texture":"items/textures/rise.png","rect":[627,692,627,453],"pivot":[311,403],"bounds":[15,18,614,434],"referenceWidth":574,"role":"五地首领通用晋升","layer":"首领身后","facing":"none","displaySize":200,"order":4},{"id":"item-1","name":"药包","texture":"items/textures/finds.png","rect":[34,51,482,434],"pivot":[241,217],"bounds":[14,14,467,419],"referenceWidth":454,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[241,419]},{"id":"item-2","name":"封口药瓶","texture":"items/textures/finds.png","rect":[574,25,386,460],"pivot":[193,230],"bounds":[14,14,371,445],"referenceWidth":358,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[193,445]},{"id":"item-3","name":"家书","texture":"items/textures/finds.png","rect":[1021,79,498,362],"pivot":[249,181],"bounds":[14,14,483,347],"referenceWidth":470,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[249,347]},{"id":"item-4","name":"残页","texture":"items/textures/finds.png","rect":[61,525,400,480],"pivot":[200,240],"bounds":[14,14,385,465],"referenceWidth":372,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[200,465]},{"id":"item-5","name":"钱袋","texture":"items/textures/finds.png","rect":[516,539,460,475],"pivot":[230,237],"bounds":[14,14,445,460],"referenceWidth":432,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[230,460]},{"id":"item-6","name":"令牌","texture":"items/textures/finds.png","rect":[1078,499,354,512],"pivot":[177,256],"bounds":[14,14,339,497],"referenceWidth":326,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[177,497]},{"id":"item-7","name":"路引","texture":"items/textures/keepsakes.png","rect":[85,56,370,432],"pivot":[185,216],"bounds":[14,14,355,417],"referenceWidth":342,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[185,417]},{"id":"item-8","name":"残图","texture":"items/textures/keepsakes.png","rect":[515,61,485,398],"pivot":[239,199],"bounds":[7,14,470,383],"referenceWidth":464,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[239,383]},{"id":"item-9","name":"信物","texture":"items/textures/keepsakes.png","rect":[1068,52,421,408],"pivot":[210,204],"bounds":[14,14,406,393],"referenceWidth":393,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[210,393]},{"id":"item-10","name":"纸鸢","texture":"items/textures/keepsakes.png","rect":[18,525,507,435],"pivot":[253,217],"bounds":[14,14,492,420],"referenceWidth":479,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[253,420]},{"id":"item-11","name":"拓片","texture":"items/textures/keepsakes.png","rect":[549,509,395,471],"pivot":[197,235],"bounds":[14,14,380,456],"referenceWidth":367,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[197,456]},{"id":"item-12","name":"油灯","texture":"items/textures/keepsakes.png","rect":[1018,613,492,317],"pivot":[246,158],"bounds":[14,14,477,302],"referenceWidth":464,"role":"事件交互物","layer":"交互面板","facing":"none","displaySize":64,"groundPivot":[246,302]}],"readme":"items/交接说明.md","viewer":"items/晋升与道具图鉴.html"}],"bosses":[{"id":"wolf","name":"白鬃狼王","key":"B01","kind":"boss","region":"芦花原","move":"猎杀扑击","texture":"combat/textures/B01-白鬃狼王.png","size":[1536,1024],"facing":"left","frames":[{"id":"wolf_ready","name":"窥伺","rect":[106,151,324,245],"bounds":[6,6,317,238],"pivot":[172,239],"airborne":false},{"id":"wolf_windup","name":"伏身","rect":[594,130,340,260],"bounds":[6,6,333,253],"pivot":[180,254],"airborne":false},{"id":"wolf_advance","name":"飞扑","rect":[1076,168,395,162],"bounds":[6,6,388,155],"pivot":[186,222],"airborne":true},{"id":"wolf_strike","name":"扑落","rect":[85,636,346,249],"bounds":[6,6,339,242],"pivot":[125,243],"airborne":false},{"id":"wolf_recover","name":"滑停","rect":[593,606,319,279],"bounds":[6,6,312,272],"pivot":[179,273],"airborne":false},{"id":"wolf_reset","name":"回稳","rect":[1111,631,341,254],"bounds":[6,6,334,247],"pivot":[158,248],"airborne":false}],"referenceHeight":233},{"id":"ape","name":"撼山石猿","key":"B02","kind":"boss","region":"千叠岭","move":"沉拳震地","texture":"combat/textures/B02-撼山石猿.png","size":[1536,1024],"facing":"left","frames":[{"id":"ape_ready","name":"踞守","rect":[48,105,484,388],"bounds":[6,6,477,381],"pivot":[231,382],"airborne":false},{"id":"ape_windup","name":"沉腰","rect":[575,67,422,423],"bounds":[6,6,415,416],"pivot":[200,417],"airborne":false},{"id":"ape_advance","name":"举拳","rect":[1081,4,390,498],"bounds":[6,6,383,491],"pivot":[182,492],"airborne":false},{"id":"ape_strike","name":"震地","rect":[59,529,457,425],"bounds":[6,6,450,418],"pivot":[199,419],"airborne":false},{"id":"ape_recover","name":"陷拳","rect":[532,560,484,395],"bounds":[6,6,477,388],"pivot":[226,389],"airborne":false},{"id":"ape_reset","name":"起身","rect":[1024,531,499,439],"bounds":[6,6,492,432],"pivot":[239,433],"airborne":false}],"referenceHeight":376},{"id":"chief","name":"披甲山匪","key":"B03","kind":"boss","region":"松风林","move":"抢步盾撞","texture":"combat/textures/B03-披甲山匪.png","size":[1536,1024],"facing":"left","frames":[{"id":"chief_ready","name":"巡守","rect":[35,57,457,382],"bounds":[6,6,450,375],"pivot":[271,376],"airborne":false},{"id":"chief_windup","name":"架盾","rect":[604,93,378,336],"bounds":[6,6,371,329],"pivot":[172,330],"airborne":false},{"id":"chief_advance","name":"抢步","rect":[1008,69,497,321],"bounds":[6,6,490,314],"pivot":[202,361],"airborne":true},{"id":"chief_strike","name":"盾撞","rect":[31,550,493,365],"bounds":[6,6,486,358],"pivot":[242,359],"airborne":false},{"id":"chief_recover","name":"失衡","rect":[546,583,457,327],"bounds":[6,6,450,320],"pivot":[183,321],"airborne":false},{"id":"chief_reset","name":"重整","rect":[1086,515,371,407],"bounds":[6,6,364,400],"pivot":[177,401],"airborne":false}],"referenceHeight":370},{"id":"scorpion","name":"赤焰巨蝎","key":"B04","kind":"boss","region":"落霞盆地","move":"钩尾穿刺","texture":"combat/textures/B04-赤焰巨蝎.png","size":[1536,1024],"facing":"left","frames":[{"id":"scorpion_ready","name":"巡游","rect":[26,74,504,364],"bounds":[6,6,497,357],"pivot":[292,358],"airborne":false},{"id":"scorpion_windup","name":"伏甲","rect":[576,137,381,286],"bounds":[6,6,374,279],"pivot":[193,280],"airborne":false},{"id":"scorpion_advance","name":"扬尾","rect":[1010,18,482,443],"bounds":[6,6,475,436],"pivot":[279,437],"airborne":false},{"id":"scorpion_strike","name":"穿刺","rect":[39,546,475,398],"bounds":[6,6,468,391],"pivot":[267,392],"airborne":false},{"id":"scorpion_recover","name":"滞针","rect":[531,646,482,299],"bounds":[6,6,475,292],"pivot":[264,293],"airborne":false},{"id":"scorpion_reset","name":"收尾","rect":[1036,559,474,364],"bounds":[6,6,467,357],"pivot":[239,358],"airborne":false}],"referenceHeight":352},{"id":"bamboo","name":"青竹剑客","key":"B05","kind":"boss","region":"听雨竹海","move":"听雨一刺","texture":"combat/textures/B05-青竹剑客.png","size":[1536,1024],"facing":"left","frames":[{"id":"bamboo_ready","name":"候雨","rect":[62,21,427,443],"bounds":[6,6,420,436],"pivot":[243,437],"airborne":false},{"id":"bamboo_windup","name":"引锋","rect":[508,89,489,363],"bounds":[6,6,482,356],"pivot":[272,357],"airborne":false},{"id":"bamboo_advance","name":"踏水","rect":[1030,78,449,374],"bounds":[6,6,442,367],"pivot":[259,368],"airborne":false},{"id":"bamboo_strike","name":"贯刺","rect":[17,616,526,328],"bounds":[6,6,519,321],"pivot":[315,322],"airborne":false},{"id":"bamboo_recover","name":"卸势","rect":[562,574,422,375],"bounds":[6,6,415,368],"pivot":[237,369],"airborne":false},{"id":"bamboo_reset","name":"归剑","rect":[1166,507,297,460],"bounds":[6,6,290,453],"pivot":[112,454],"airborne":false}],"referenceHeight":431}]};
+const $=s=>document.querySelector(s);
+const all=chapters.flatMap((c,chapter)=>c.frames.map(f=>({...f,chapter})));
+const images=new Map(),phase={wind:'预备',hit:'出手',fade:'收势'};
+const anchorNames={paws:'前爪',claws:'爪锋',landing:'落地处',fists:'拳缘',impact:'撞击点',heel:'后脚',shield:'盾沿',stinger:'尾针',point:'剑尖',trail:'剑尾'};
+const catalog=$('#catalogue'),rail=$('.rail'),stage=$('#stage'),origin=$('#origin'),box=$('#stagebox');
+const group=f=>all.filter(v=>v.texture===f.texture);
+const sheets=Array.from(new Set(all.map(f=>f.texture)));
+const bossBy=id=>bosses.find(v=>v.id===id);
+const family=f=>f.chapter===0?'effect':f.chapter===1?'actor':f.id.split('-')[0];
+const names=f=>({effect:()=>bossBy(f.actor).name+' · '+f.skill,actor:()=>f.actor,rank:()=>'首领阶位',rise:()=>'晋升四态',item:()=>f.id.split('-')[1]<=6?'随身物件':'行旅信物'})[family(f)]();
+const listed=new Map(),buttons=[],cards=[];
+const two=n=>String(n).padStart(2,'0');
+let current=0,chapter=-1,zoom='1',sourceMap;
+function tag(kind,parent,text){
+ const node=document.createElement(kind);
+ if(text!=null)node.textContent=text;
+ parent.append(node);return node;
+}
+function set(id,text){$('#'+id).textContent=text}
+function surface(cv,w,h){
+ const dpr=window.devicePixelRatio||1;
+ cv.width=Math.max(1,Math.round(w*dpr));cv.height=Math.max(1,Math.round(h*dpr));
+ const ctx=cv.getContext('2d');ctx.scale(dpr,dpr);ctx.imageSmoothingQuality='high';
+ return ctx;
+}
+function isolated(ctx,f,x,y,s,texture=f.texture){
+ const [sx,sy,w,h]=f.rect,img=images.get(texture);
+ if(!img?.naturalWidth)return;
+ for(const [dx,dy,dw,dh] of f.parts||[[0,0,w,h]]){
+  ctx.drawImage(img,sx+dx,sy+dy,dw,dh,x+(dx-f.pivot[0])*s,y+(dy-f.pivot[1])*s,dw*s,dh*s);
+ }
+}
+function locate(f){
+ const kind=family(f),effect=kind==='effect',rise=kind==='rise',actor=kind==='actor';
+ const boss=effect?bossBy(f.actor):rise?bossBy($('#boss').value):null;
+ const pose=boss?.frames.find(v=>v.id===(f.sourcePose||boss.id+'_ready'));
+ const p=boss?112/boss.referenceHeight:0;
+ const s=effect?f.relativeWidth*112/f.rect[2]:actor?96/f.referenceHeight:
+  rise?f.displaySize/f.referenceWidth:f.displaySize/Math.max(f.rect[2],f.rect[3]);
+ const [x,y]=effect?f.offset.map(k=>k*p):[0,0];
+ const fx={f,s,x,y,texture:f.texture},layers=[fx];
+ if(pose&&$('#overlay').checked){
+  const sprite={f:pose,s:p,x:0,y:0,texture:boss.texture};
+  if(f.layer==='front')layers.unshift(sprite);else layers.push(sprite);
+ }
+ return {boss,pose,fx,layers};
+}
+function measure(layers){
+ const corners=layers.map(({f,s,x,y})=>{
+  const [l,t,r,b]=f.bounds||[0,0,f.rect[2]-1,f.rect[3]-1],[u,v]=f.pivot;
+  return [x+(l-u)*s,y+(t-v)*s,x+(r+1-u)*s,y+(b+1-v)*s];
+ });
+ const low=(n)=>Math.min(...corners.map(c=>c[n]));
+ const high=(n)=>Math.max(...corners.map(c=>c[n]));
+ const l=low(0),t=low(1),r=high(2),b=high(3);
+ return {cx:(l+r)/2,cy:(t+b)/2,w:r-l,h:b-t};
+}
+function marker(c,x,y,r,color){
+ c.save();c.translate(x,y);c.beginPath();c.moveTo(-r,0);c.lineTo(r,0);c.moveTo(0,-r);c.lineTo(0,r);
+ c.lineWidth=3.4;c.strokeStyle='#fff9dc';c.stroke();c.strokeStyle=color;c.lineWidth=1.6;c.stroke();
+ c.beginPath();c.arc(0,0,r*.48,0,Math.PI*2);c.stroke();c.restore();
+}
+function drawLayers(c,layers,cx,cy,w,h,z,flip,mark){
+ c.save();c.translate(w/2,h/2);
+ if(flip)c.scale(-1,1);
+ c.translate(-cx*z,-cy*z);
+ for(const v of layers)isolated(c,v.f,v.x*z,v.y*z,v.s*z,v.texture);
+ if(mark){
+  if(layers.length>1)marker(c,0,0,9,'#17675e');
+  const fx=layers.find(v=>v.f.texture);
+  marker(c,fx.x*z,fx.y*z,8,'#ac321b');
+ }
+ c.restore();
+}
+function thumbnail(cv,f,composed){
+ const w=cv.clientWidth,h=cv.clientHeight,c=surface(cv,w,h);
+ const layers=composed?locate(f).layers:[{f,s:1,x:0,y:0,texture:f.texture}];
+ const b=measure(layers),s=Math.min((w-6)/b.w,(h-5)/b.h);
+ drawLayers(c,layers,b.cx,b.cy,w,h,s,composed&&$('#flip').checked,false);
+}
+function drawStage(){
+ const f=all[current],{layers,fx}=locate(f),b=measure(layers);
+ const W=box.clientWidth,H=box.clientHeight;
+ const z=zoom==='fit'?Math.min((W-35)/b.w,(H-35)/b.h):Number(zoom);
+ const w=Math.ceil(Math.max(W,b.w*z+30)),h=Math.ceil(Math.max(H,b.h*z+30));
+ stage.style.width=w+'px';stage.style.height=h+'px';
+ const c=surface(stage,w,h);
+ drawLayers(c,layers,b.cx,b.cy,w,h,z,$('#flip').checked,$('#anchor').checked);
+ box.scrollLeft=(w-W)/2;box.scrollTop=(h-H)/2;
+ set('scale','选框 '+Math.round(f.rect[2]*fx.s*z)+' × '+Math.round(f.rect[3]*fx.s*z)+' px');
+ set('applied',Math.round(z*100)+'%'+($('#flip').checked?' · 镜像':''));
+}
+function drawOrigin(){
+ const f=all[current],img=images.get(f.texture);
+ if(!img?.naturalWidth)return;
+ const w=origin.clientWidth,h=origin.clientHeight,c=surface(origin,w,h);
+ const a=img.naturalWidth,b=img.naturalHeight,s=Math.min((w-14)/a,(h-10)/b);
+ const x=(w-a*s)/2,y=(h-b*s)/2;
+ const [sx,sy,r,d]=f.rect;
+ const X=x+sx*s,Y=y+sy*s,R=r*s,D=d*s;
+ sourceMap={x,y,s};
+ c.drawImage(img,x,y,a*s,b*s);
+ c.fillStyle='#3d443e42';c.beginPath();c.rect(x,y,a*s,b*s);c.rect(X,Y,R,D);c.fill('evenodd');
+ c.lineWidth=3;c.strokeStyle='#f5e5bfa8';c.strokeRect(X,Y,R,D);
+ c.strokeStyle='#a4351f';c.lineWidth=1.35;c.strokeRect(X,Y,R,D);
+ if($('#anchor').checked)marker(c,X+f.pivot[0]*s,Y+f.pivot[1]*s,5,'#a8391a');
+ set('size',a+' × '+b+' px');
+}
+function describe(){
+ const f=all[current],kind=family(f),{boss,pose,layers}=locate(f),actor=kind==='actor',solo=layers.length===1;
+ const [w,h]=f.rect.slice(2);
+ const where=f.facing==='right'?'向右':'向左';
+ const poseLink=$('#pose');poseLink.hidden=!boss;
+ if(boss)poseLink.href=boss.texture;
+ let base,attach,order,note;
+ if(kind==='effect'){
+  const layer={front:'角色前方',rear:'角色身后',ground:'地面'}[f.layer];
+  base='首领站高 112 px · '+phase[f.phase];
+  order=f.layer==='front'?boss.name+' · '+pose.name+'　→　'+f.name+'（前景）':f.name+'（'+layer+'）　→　'+boss.name+' · '+pose.name;
+  attach=anchorNames[f.anchor]+'　Δ ('+f.offset.join(', ')+')';
+  note='按 '+f.sourcePose+' 的地面落点偏移，宽为站高的 '+f.relativeWidth+' 倍。'+
+    (f.layer==='ground'?'落地后固定在作用位置。':'镜像时同步翻转偏移。');
+ }else if(actor){
+  base='人物站高 96 px · 原姿'+where;
+  order='地面　→　'+f.actor+' · '+f.name+'　→　头顶状态';
+  attach='地面落点 · 站高 '+f.referenceHeight+' px';
+  note=f.id==='bandit-3'?'双膝着地，刀留在膝前。':f.id==='folk-3'?'奔逃时以前脚触地处定位。':
+   f.id==='wounded-2'?'盘坐姿态落在双腿中央，保持自然坐高。':'同一人物三姿按站高统一缩放。弯腰和蹲身时保留自然高度。';
+ }else if(kind==='rise'){
+  base='晋升基准宽 200 px · 第 '+f.order+' 态';
+  order=f.name+'（身后）　→　'+boss.name+' · '+pose.name;
+  attach='对齐脚底 · 基准宽 '+f.referenceWidth+' px';
+  note='五位首领共用。四态按同一基准宽度缩放，云气与金箔置于角色背后。';
+ }else if(kind==='rank'){
+  base='阶位图标 30 px';
+  order='界面底板　→　阶位山纹　→　首领名条';
+  attach='界面中心';
+  note='山峰数量、色彩和月轮区分阶位。阶位名由界面另行排版。';
+ }else{
+  base='道具长边 64 px';
+  order='交互面板　→　'+f.name+'　→　物件说明';
+  attach='地面备用点 ('+f.groundPivot.join(', ')+')';
+  note='面板以中心定位，放在山野时可改用底沿落点。物品数量和实际效果由事件决定。';
+ }
+ set('base',base);set('attachment',attach);set('staging',order);
+ set('explain',note+(boss&&solo?' 目前仅显示特效。':''));
+ set('rect','('+f.rect.slice(0,2).join(', ')+')　'+w+' × '+h+' px');
+ set('pivot','('+f.pivot.join(', ')+')');
+ const png=$('#png');png.href=f.texture;png.textContent=f.texture.split('/').pop()+' ↗';
+}
+function render(){
+ describe();drawStage();drawOrigin();
+ for(const {cv,f} of cards)thumbnail(cv,f,true);
+}
+function list(i){
+ const ch=chapters[i];catalog.replaceChildren();listed.clear();
+ buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
+ let texture;
+ all.forEach((f,n)=>{
+  if(f.chapter!==i)return;
+  if(texture!==f.texture){texture=f.texture;tag('h3',catalog,names(f))}
+  const b=tag('button',catalog),cv=tag('canvas',b),label=tag('div',b);
+  tag('b',label,f.name);tag('small',label,f.id);b.onclick=()=>select(n);
+  listed.set(n,{b,cv,f});
+ });
+ for(const v of listed.values())thumbnail(v.cv,v.f,false);
+ $('#readme').href=ch.readme;$('#manifest').href=ch.meta;$('#viewer').href=ch.viewer;
+ const count=new Set(ch.frames.map(f=>f.texture)).size;
+ set('range',count+' 张原图　·　'+ch.frames.length+' 个选框');
+ chapter=i;
+}
+function select(n){
+ current=(n+all.length)%all.length;
+ const f=all[current],kind=family(f);
+ if(f.chapter!==chapter)list(f.chapter);
+ const overlay=kind==='effect'||kind==='rise';
+ $('#overlayLabel').hidden=!overlay;$('#boss').hidden=kind!=='rise';
+ const name=$('h2');name.textContent=names(f)+'　';tag('i',name,f.name);
+ set('code',f.id);set('counter',two(current+1)+' / '+all.length);
+ for(const [i,o] of listed){
+  if(i===current)o.b.setAttribute('aria-current','true');else o.b.removeAttribute('aria-current');
+ }
+ const selected=listed.get(current).b,clip=catalog.getBoundingClientRect(),r=selected.getBoundingClientRect();
+ if(r.top<clip.top+32||r.bottom>clip.bottom)catalog.scrollTop+=r.top-clip.top-(clip.height-r.height)/2;
+ const familyFrames=group(f);
+ rail.style.setProperty('--count',familyFrames.length);rail.replaceChildren();cards.length=0;
+ for(const g of familyFrames){
+  const b=tag('button',rail),cv=tag('canvas',b);cv.className='surface';
+  if(g===f)b.setAttribute('aria-current','true');
+  tag('span',b,g.name);b.onclick=()=>select(all.indexOf(g));cards.push({cv,f:g});
+ }
+ render();
+}
+function switchTheme(b){
+ document.body.dataset.bg=b.dataset.bg;
+ for(const btn of $('#themes').children)btn.setAttribute('aria-pressed',String(b===btn));
+}
+function start(){
+ for(const [i,c] of chapters.entries()){
+  const b=tag('button',$('.chapters'),c.name);tag('em',b,c.frames.length);
+  b.onclick=()=>select(all.findIndex(f=>f.chapter===i));buttons.push(b);
+ }
+ for(const a of bosses)tag('option',$('#boss'),a.name).value=a.id;
+ $('#previous').onclick=()=>select(current-1);$('#next').onclick=()=>select(current+1);
+ for(const b of $('#themes').children)b.onclick=()=>switchTheme(b);
+ for(const b of $('#zooms').children)b.onclick=()=>{
+  zoom=b.dataset.zoom;
+  for(const btn of $('#zooms').children)btn.setAttribute('aria-pressed',String(b===btn));
+  drawStage();
+ };
+ for(const s of ['#overlay','#flip','#anchor','#boss'])$(s).onchange=render;
+ origin.onclick=e=>{
+  if(!sourceMap)return;
+  const {x,y,s}=sourceMap,X=(e.offsetX-x)/s,Y=(e.offsetY-y)/s;
+  const hit=group(all[current]).find(({rect:[l,t,w,h]})=>X>=l&&Y>=t&&X<l+w&&Y<t+h);
+  if(hit)select(all.indexOf(hit));
+ };
+ window.onkeydown=e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT')return;
+  const k=e.code;
+  if(k==='ArrowRight'||k==='ArrowLeft')select(current+(k==='ArrowLeft'?-1:1));
+  else if(k==='ArrowDown'||k==='ArrowUp'){
+   const i=sheets.indexOf(all[current].texture),next=(i+(k==='ArrowDown'?1:-1)+sheets.length)%sheets.length;
+   select(all.findIndex(v=>v.texture===sheets[next]));
+  }else if(k==='KeyB'){
+   const opts=Array.from($('#themes').children),i=opts.findIndex(b=>b.dataset.bg===document.body.dataset.bg);
+   switchTheme(opts[(i+1)%opts.length]);
+  }else if(k==='KeyM')$('#anchor').click();
+  else return;
+  e.preventDefault();
+ };
+ window.onresize=()=>{render();for(const v of listed.values())thumbnail(v.cv,v.f,false)};
+ select(0);document.body.dataset.ready='1';set('message','');
+}
+(async()=>{
+ const urls=new Set([...all,...bosses].map(v=>v.texture));
+ await Promise.all(Array.from(urls,async path=>{
+  const img=new Image();images.set(path,img);img.src=path;
+  try{await img.decode()}catch{throw new Error('缺少图集 '+path)}
+ }));
+ start();
+})().catch(err=>{set('message',err.message);document.body.dataset.ready='error';console.error(err)});
+
+</script>
+</body></html>

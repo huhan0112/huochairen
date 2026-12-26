@@ -96,3 +96,12 @@ button:focus-visible{outline:2px solid #9e4126}
 #gallery .ways .visit{border:0}
 #gallery .ways .ferry{border-left:1px solid var(--hair);color:#15514c}
 #gallery .ways .ferry:hover{color:#98331e;text-decoration:underline}
+#gallery .ways .jianghu{font-size:.81em;color:#922f1c;font-weight:bold}
+#gallery .ways .jianghu:is(:hover,:focus){text-decoration:underline;text-underline-offset:.28em}
+#gallery .ways .jianghu:not([hidden])+.visit{border-left:1px solid var(--hair)}
+#gallery .ways .jianghu,#gallery .ways .visit,#gallery .ways .ferry,#gallery .ways .showcase{padding-inline:.49em;letter-spacing:.015em}
+#gallery .ways{display:grid;grid-template-columns:repeat(4,1fr);gap:.12em 0}
+#gallery .ways .manage{grid-column:1/-1;justify-self:center;margin-bottom:.38em}
+#gallery .ways .jianghu,#gallery .ways .visit,#gallery .ways .ferry,#gallery .ways .showcase{padding-inline:.2em;font-size:.75em}
+#gallery .hint{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:.6em;letter-spacing:0}
+#gallery .hint span{max-width:100%;white-space:normal;text-wrap:balance}

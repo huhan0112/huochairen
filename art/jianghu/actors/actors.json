@@ -1,0 +1,453 @@
+{
+  "version": 1,
+  "origin": "top-left",
+  "units": "source px",
+  "rect": "x,y,width,height in texture",
+  "pivot": "x,y in frame. Ground contact under feet or knees, not prop edge.",
+  "bounds": "left,top,right,bottom in frame, inclusive, alpha >= 24",
+  "referenceHeight": "same visible standing height in px for each actor across all three gestures",
+  "textures": [
+    {
+      "actorId": "merchant",
+      "actor": "行脚商人",
+      "texture": "textures/merchant.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 745
+    },
+    {
+      "actorId": "villager",
+      "actor": "普通百姓",
+      "texture": "textures/folk.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 747
+    },
+    {
+      "actorId": "wounded",
+      "actor": "负伤剑客",
+      "texture": "textures/wounded.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 778
+    },
+    {
+      "actorId": "healer",
+      "actor": "采药游医",
+      "texture": "textures/doctor.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 754
+    },
+    {
+      "actorId": "outlaw",
+      "actor": "拦路山贼",
+      "texture": "textures/bandit.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 687
+    }
+  ],
+  "frames": [
+    {
+      "id": "merchant-1",
+      "name": "俯身寻物",
+      "actorId": "merchant",
+      "actor": "行脚商人",
+      "texture": "textures/merchant.png",
+      "rect": [
+        0,
+        0,
+        691,
+        793
+      ],
+      "pivot": [
+        388,
+        764
+      ],
+      "bounds": [
+        107,
+        116,
+        579,
+        763
+      ],
+      "referenceHeight": 745,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "merchant-2",
+      "name": "双手接囊",
+      "actorId": "merchant",
+      "actor": "行脚商人",
+      "texture": "textures/merchant.png",
+      "rect": [
+        691,
+        0,
+        620,
+        793
+      ],
+      "pivot": [
+        257,
+        765
+      ],
+      "bounds": [
+        112,
+        20,
+        500,
+        764
+      ],
+      "referenceHeight": 745,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "merchant-3",
+      "name": "躬身作揖",
+      "actorId": "merchant",
+      "actor": "行脚商人",
+      "texture": "textures/merchant.png",
+      "rect": [
+        1311,
+        0,
+        672,
+        793
+      ],
+      "pivot": [
+        345,
+        767
+      ],
+      "bounds": [
+        120,
+        91,
+        553,
+        766
+      ],
+      "referenceHeight": 745,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "folk-1",
+      "name": "惊退护篮",
+      "actorId": "villager",
+      "actor": "普通百姓",
+      "texture": "textures/folk.png",
+      "rect": [
+        0,
+        0,
+        590,
+        793
+      ],
+      "pivot": [
+        279,
+        769
+      ],
+      "bounds": [
+        80,
+        67,
+        558,
+        768
+      ],
+      "referenceHeight": 747,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "folk-2",
+      "name": "伸手指认",
+      "actorId": "villager",
+      "actor": "普通百姓",
+      "texture": "textures/folk.png",
+      "rect": [
+        590,
+        0,
+        686,
+        793
+      ],
+      "pivot": [
+        334,
+        770
+      ],
+      "bounds": [
+        31,
+        23,
+        633,
+        769
+      ],
+      "referenceHeight": 747,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "folk-3",
+      "name": "抱篮奔逃",
+      "actorId": "villager",
+      "actor": "普通百姓",
+      "texture": "textures/folk.png",
+      "rect": [
+        1276,
+        0,
+        707,
+        793
+      ],
+      "pivot": [
+        543,
+        772
+      ],
+      "bounds": [
+        52,
+        60,
+        627,
+        771
+      ],
+      "referenceHeight": 747,
+      "facing": "right",
+      "layer": "actor"
+    },
+    {
+      "id": "wounded-1",
+      "name": "倚剑服药",
+      "actorId": "wounded",
+      "actor": "负伤剑客",
+      "texture": "textures/wounded.png",
+      "rect": [
+        0,
+        0,
+        637,
+        793
+      ],
+      "pivot": [
+        375,
+        782
+      ],
+      "bounds": [
+        142,
+        21,
+        561,
+        781
+      ],
+      "referenceHeight": 778,
+      "facing": "right",
+      "layer": "actor"
+    },
+    {
+      "id": "wounded-2",
+      "name": "缠紧绷带",
+      "actorId": "wounded",
+      "actor": "负伤剑客",
+      "texture": "textures/wounded.png",
+      "rect": [
+        637,
+        0,
+        719,
+        793
+      ],
+      "pivot": [
+        347,
+        789
+      ],
+      "bounds": [
+        75,
+        214,
+        634,
+        788
+      ],
+      "referenceHeight": 778,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "wounded-3",
+      "name": "抱剑致谢",
+      "actorId": "wounded",
+      "actor": "负伤剑客",
+      "texture": "textures/wounded.png",
+      "rect": [
+        1356,
+        0,
+        627,
+        793
+      ],
+      "pivot": [
+        272,
+        782
+      ],
+      "bounds": [
+        84,
+        4,
+        420,
+        781
+      ],
+      "referenceHeight": 778,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "doctor-1",
+      "name": "蹲身采药",
+      "actorId": "healer",
+      "actor": "采药游医",
+      "texture": "textures/doctor.png",
+      "rect": [
+        0,
+        0,
+        696,
+        793
+      ],
+      "pivot": [
+        416,
+        775
+      ],
+      "bounds": [
+        157,
+        231,
+        598,
+        774
+      ],
+      "referenceHeight": 754,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "doctor-2",
+      "name": "研磨草药",
+      "actorId": "healer",
+      "actor": "采药游医",
+      "texture": "textures/doctor.png",
+      "rect": [
+        696,
+        0,
+        575,
+        793
+      ],
+      "pivot": [
+        257,
+        776
+      ],
+      "bounds": [
+        97,
+        22,
+        467,
+        775
+      ],
+      "referenceHeight": 754,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "doctor-3",
+      "name": "展开绷带",
+      "actorId": "healer",
+      "actor": "采药游医",
+      "texture": "textures/doctor.png",
+      "rect": [
+        1271,
+        0,
+        712,
+        793
+      ],
+      "pivot": [
+        340,
+        776
+      ],
+      "bounds": [
+        108,
+        22,
+        531,
+        775
+      ],
+      "referenceHeight": 754,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "bandit-1",
+      "name": "招呼同伙",
+      "actorId": "outlaw",
+      "actor": "拦路山贼",
+      "texture": "textures/bandit.png",
+      "rect": [
+        0,
+        0,
+        589,
+        793
+      ],
+      "pivot": [
+        281,
+        754
+      ],
+      "bounds": [
+        65,
+        67,
+        517,
+        753
+      ],
+      "referenceHeight": 687,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "bandit-2",
+      "name": "验看钱袋",
+      "actorId": "outlaw",
+      "actor": "拦路山贼",
+      "texture": "textures/bandit.png",
+      "rect": [
+        589,
+        0,
+        714,
+        793
+      ],
+      "pivot": [
+        377,
+        754
+      ],
+      "bounds": [
+        72,
+        97,
+        610,
+        753
+      ],
+      "referenceHeight": 687,
+      "facing": "left",
+      "layer": "actor"
+    },
+    {
+      "id": "bandit-3",
+      "name": "举手告饶",
+      "actorId": "outlaw",
+      "actor": "拦路山贼",
+      "texture": "textures/bandit.png",
+      "rect": [
+        1303,
+        0,
+        680,
+        793
+      ],
+      "pivot": [
+        288,
+        710
+      ],
+      "bounds": [
+        104,
+        124,
+        596,
+        761
+      ],
+      "referenceHeight": 687,
+      "facing": "left",
+      "layer": "actor"
+    }
+  ]
+}

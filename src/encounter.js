@@ -54,6 +54,8 @@ export function defend(g,e,angle,cut){
   // This committed diagonal cleaves the shield on the first impact.
   return !cut.breach;
 }
-export const foeVisible=(g,e)=>g.ring>0||(
+// Small training rooms always fit. A scrolling arena needs the same room
+// for a readable wind-up as the open field, even when its edge is offscreen.
+export const foeVisible=(g,e)=>g.ring>0&&!g.land?.limitSight||(
   Math.abs(e.x-g.cam.x)<g.cam.halfW-e.r-9&&
   e.y-g.cam.y > -g.cam.halfH+e.r*2.45+10&&e.y-g.cam.y<g.cam.halfH-e.r);

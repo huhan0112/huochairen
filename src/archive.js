@@ -1,4 +1,6 @@
 import {Passage,checkPassage} from './passage.js';
+import {Wanderings} from './jianghu/field.js';
+import {checkJournal} from './jianghu/receipts.js';
 import {FieldKit} from './field-kit.js';
 import {Game} from './game.js';
 import {Journey,pressure,need,oldCost} from './growth.js';
@@ -86,7 +88,7 @@ export function snapshot(g,world=pack(g.land.edits)){
   const p=g.p,kit=g.travel?.snapshot();
   const recovery=g.passage&&(p.cooldown.q||p.cooldown.e)?{
     skills:[p.cooldown.q,p.recharge.q,p.cooldown.e,p.recharge.e]}:{};
-  return {...recovery,...(g.passage?{passage:g.passage.snapshot()}:{}),schema:g.passage?7:kit?(kit.workshop||kit.glamour?6:5):3,...(kit?{kit}:{}),updated:Date.now(),seed:g.land.seed,
+  return {...recovery,...(g.jianghu&&!g.jianghu.demo?{jianghu:g.jianghu.snapshot()}:{}),...(g.passage?{passage:g.passage.snapshot()}:{}),schema:g.passage?7:kit?(kit.workshop||kit.glamour?6:5):3,...(kit?{kit}:{}),updated:Date.now(),seed:g.land.seed,
     forming:[...g.land.growing].filter(e=>e.hp<e.maxHp).map(e=>[e.id,Math.min(e.span,Math.max(0,g.time-e.germ))]),
     until:clocks(g.land),legacy:[...g.land.legacy],waves:g.waves.snapshot(),
     x:p.x,y:p.y,angle:p.a,hp:p.down?p.maxHP:p.hp,sword:g.travel?SWORDS[g.travel.sword].id:p.weapon.id,
@@ -97,6 +99,9 @@ export function validate(data){
   check((data?.schema===2||data?.schema===3||data?.schema===4||data?.schema===5||data?.schema===6||data?.schema===7)&&finite(data.updated,9e14)&&typeof data.seed==='string'&&data.seed.length>0&&data.seed.length<=128);
   if(data.schema===7)checkPassage(data.passage);
   else check(data.passage===undefined);
+  if(data.jianghu!==undefined){
+    check(data.schema===7&&checkJournal(data.jianghu)===(data.kit?.foundHerbs??0));
+  }else check(data.kit?.foundHerbs===undefined);
   if(data.skills!==undefined){
     check(data.schema===7&&Array.isArray(data.skills)&&data.skills.length===4);
     for(const i of [0,2]){
@@ -174,6 +179,7 @@ export function restore(data,sound=()=>{}){
   g.difficulty=pressure(g.age,g.run.level);
   g.stats.killed=data.kills;g.stats.downs=data.downs;g.killsToHeal=data.heal;
   if(data.schema===7)g.passage=new Passage(g,data.passage);
+  if(data.jianghu)g.jianghu=new Wanderings(g,data.jianghu);
   if(data.skills)[p.cooldown.q,p.recharge.q,p.cooldown.e,p.recharge.e]=data.skills;
   g.spawnIn=.03;
   return g;

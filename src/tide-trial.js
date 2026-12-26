@@ -3,8 +3,13 @@ import {prepareMask} from './duel.js';
 import {clamp,STEP} from './math.js';
 import {GOODS} from './passage.js';
 import {NEUTRAL} from './game.js';
+import {foeVisible} from './encounter.js';
 
 const {atan2,cos,sin,hypot}=Math;
+// The two eyes need the most room: leave a complete escape route beyond
+// either fixed 136-unit swell. The stage draws its seals at these same roots.
+const RADII=[496,552,520];
+export const TIDE_EYES=[[-288,-36],[288,-36]];
 class TideWaves{
   constructor(index){
     this.index=index;this.phase=1;this.spawned=false;this.boss=null;
@@ -27,20 +32,20 @@ class TideWaves{
     if(!this.spawned){
       this.spawned=true;this.nextTell=g.time+.56;
       if(this.index===0){
-        for(const [x,y] of [[-208,8],[213,7],[0,-248]]){
+        for(const [x,y] of [[-254,8],[259,7],[0,-303]]){
           const e=spawn(g,x,y,4);e.hp=e.maxHp=e.hp*1.54;
           e.a=atan2(g.p.y-y,g.p.x-x);
         }
       }else if(this.index===1){
-        for(const x of [-201,201]){
-          const e=spawn(g,x,-26,0,true);
+        for(const [x,y] of TIDE_EYES){
+          const e=spawn(g,x,y,0,true);
           e.eye=e.dummy=true;e.vx=e.vy=0;e.r=30;e.hp=e.maxHp=32;
-          e.anchor=[x,-26];e.pulse=g.time+(x<0?1.65:3.35);this.eyes.push(e);
+          e.anchor=[x,y];e.pulse=g.time+(x<0?1.65:3.35);this.eyes.push(e);
         }
-        spawn(g,0,-277,3);
-        spawn(g,-89,-208,0);spawn(g,101,-193,0);
+        spawn(g,0,-317,3);
+        spawn(g,-122,-228,0);spawn(g,134,-213,0);
       }else{
-        const e=this.boss=spawn(g,0,-184,2);
+        const e=this.boss=spawn(g,0,-226,2);
         e.boss=true;e.resolve=.88;e.hp=e.maxHp=156;e.r=41;e.speed=132;
         e.timer=.56;e.side=1;this.phase=3;this.nextTell=g.time+.87;
       }
@@ -62,7 +67,7 @@ class TideWaves{
     }
   }
   direct(g,e,distance){
-    if(g.time<this.nextTell||g.time<(e.restUntil||0)||distance>219)return false;
+    if(g.time<this.nextTell||g.time<(e.restUntil||0)||distance>219||!foeVisible(g,e))return false;
     const late=e.hp<=e.maxHp*.5;
     const types=late?['sweep','sweep','quake']:['sweep','quake'];
     const kind=types[this.step%types.length],swing=kind==='sweep';
@@ -81,7 +86,7 @@ export class TideTrial extends SealTrial{
   constructor(index,field,sound=()=>{}){
     if(!Number.isInteger(index)||!GOODS[index])throw Error('关次无效');
     const kit=field.travel;
-    super(0,{gear:kit.gear,series:kit.series,sword:kit.sword,sound,reduced:field.fx.reduced,
+    super(0,{radius:RADII[index],gear:kit.gear,series:kit.series,sword:kit.sword,sound,reduced:field.fx.reduced,
       travel:{run:field.run.snapshot(),look:field.p.look,sword:kit.sword,kit}});
     this.origin=field;this.index=index;this.rule={level:10,boss:156,name:GOODS[index].phase};
     this.waves=new TideWaves(index);

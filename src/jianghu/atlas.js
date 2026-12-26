@@ -1,0 +1,72 @@
+// The main build provides one isolated manifest. Practice and the standalone
+// seal never include its 55 source sheets. Keep only screen-sized plates in RAM.
+const frames=typeof INK_JIANGHU==='undefined'?{}:INK_JIANGHU.frames;
+const cache=new Map();
+let pending;
+export const definition=id=>frames[id];
+export const catalogue=()=>Object.values(frames);
+export function loadBook(){
+  if(typeof INK_JIANGHU==='undefined')return Promise.resolve();
+  if(pending)return pending;
+  const urls=INK_JIANGHU.urls;
+  const byIndex=urls.map(()=>[]);
+  for(const f of catalogue())byIndex[f.image].push(f);
+  let next=0;
+  async function worker(){
+    while(next<urls.length){
+      const i=next++,image=new Image();
+      image.src=urls[i];await image.decode();
+      for(const f of byIndex[i]){
+        const [sx,sy,w,h]=f.rect;
+        const limit=f.group==='guard'||f.id==='paper'?1024:
+          f.sheet==='characters'||f.sheet==='actors'||f.sheet==='effect'?420:
+          f.sheet==='combat'?340:292;
+        const scale=Math.min(1,limit/Math.max(w,h));
+        const plate=document.createElement('canvas');
+        plate.width=Math.ceil(w*scale);plate.height=Math.ceil(h*scale);
+        const c=plate.getContext('2d',{willReadFrequently:true});
+        c.imageSmoothingQuality='high';
+        // Only the listed source rectangles belong to this pose. A single
+        // bounding-box read also catches a neighbouring sword or sleeve.
+        for(const [x,y,sw,sh] of f.parts||[[0,0,w,h]]){
+          const x0=Math.round(x*plate.width/w),y0=Math.round(y*plate.height/h);
+          c.drawImage(image,sx+x,sy+y,sw,sh,x0,y0,
+            Math.round((x+sw)*plate.width/w)-x0,Math.round((y+sh)*plate.height/h)-y0);
+        }
+        cache.set(f.id,plate);
+      }
+      image.removeAttribute('src');
+    }
+  }
+  pending=Promise.all([worker(),worker(),worker()]).catch(e=>{pending=null;throw e});
+  return pending;
+}
+export function drawSprite(c,id,x,y,{width,height,scale,flip=false,pivot,alpha=1}={}){
+  const f=frames[id],img=cache.get(id);
+  if(!img||!f||alpha<=0)return false;
+  const [,,w,h]=f.rect,[u,v]=pivot||f.pivot;
+  const s=scale??(height?height/h:width?width/w:1);
+  if(alpha!==1||flip){
+    c.save();c.globalAlpha*=alpha;
+    if(flip){c.translate(x,0);c.scale(-1,1);x=0}
+  }
+  c.drawImage(img,x-u*s,y-v*s,w*s,h*s);
+  if(alpha!==1||flip)c.restore();
+  return true;
+}
+export function paintSprite(c,id,x,y,width,height){
+  const f=frames[id],img=cache.get(id);
+  if(!img||!f)return false;
+  const [,,w,h]=f.rect,s=Math.min(width/w,height/h);
+  c.drawImage(img,x+(width-w*s)/2,y+(height-h*s)/2,w*s,h*s);
+  return true;
+}
+export function drawChest(c,tier,x,y,width,open=false,bloom=0,bonus=false){
+  const state=open?(bloom>0?'bloom':'open'):'closed';
+  const id='chest-'+tier+'-'+state,f=definition(id);
+  if(!f)return;
+  const s=width/f.baseWidth;
+  drawSprite(c,id,x,y,{scale:s});
+  if(bloom>0&&bonus)drawSprite(c,'chest-bonus',x+(f.mouth[0]-f.pivot[0])*s,y+(f.mouth[1]-f.pivot[1])*s,
+    {width:width*definition('chest-bonus').relativeWidth,alpha:Math.min(1,3*bloom)});
+}

@@ -1,0 +1,113 @@
+import {CAMERA_LIFT,STEP} from '../math.js';
+import {cloth,poseAt} from '../rig.js';
+import {EventPanel} from './event-panel.js';
+import {Ledger} from './ledger.js';
+import {Meeting} from './meetings.js';
+import {REGIONS,GUARDS,STORIES,TITLES,regionName,title,symbol,appearance} from './routes.js';
+import {fieldHints} from './world-art.js';
+
+function scenarios(){
+  const out=[];
+  const add=(id,s,detail)=>out.push({...s,id,name:title(s),detail,icon:symbol(s)});
+  for(const kind of ['road','doctor','injured','trade','villager','challenge','raid','rare']){
+    const s={kind,zone:'field',...(kind==='raid'?{variant:'b',rank:1,tier:4}:{})};
+    add(kind,s,STORIES[kind][2]+' · '+(kind==='raid'?'交涉或破阵':kind==='road'?'留意目击提示':'相逢'));
+  }
+  for(const zone of REGIONS){
+    const s={kind:zone,zone};add('story_'+zone,s,regionName(zone)+' · 山野小景');
+  }
+  for(const zone of REGIONS)for(const variant of ['a','b']){
+    const s={kind:'guard',zone,variant,rank:1,tier:variant==='a'?3:4};
+    add(appearance(s),s,regionName(zone)+' · '+GUARDS[zone][2]+' · '+(variant==='a'?'甲':'乙'));
+  }
+  for(let i=1;i<=5;i++)add('wild_'+i,{kind:'wild',zone:'field',tier:i,bonus:i===4},
+    i===4?'越阶开花 · '+TITLES[5]:'野外宝箱 · '+TITLES[i]);
+  for(const kind of ['cache','cave'])add(kind,{kind,zone:'hills',tier:3},'隐藏宝藏 · 已发现');
+  return out;
+}
+const tours=scenarios();
+// Event conversations freeze enemies and the encounter clocks. Witnesses
+// still look around. Ledger, pause, hidden tab and battle freeze both.
+export class JourneyUI{
+  constructor({game,save,flush,toast,battle,sound,draw}){
+    Object.assign(this,{game,save,flush,toast,battle,sound,draw});
+    this.panel=new EventPanel({choose:id=>this.choose(id)});
+    this.ledger=new Ledger({close:()=>this.close(),track:id=>this.track(id),visit:id=>this.visit(id)});
+    this.current=null;
+  }
+  get active(){return this.panel.active||this.ledger.active}
+  key(e){if(this.panel.active)this.panel.key(e);else if(this.ledger.active)this.ledger.key(e)}
+  openLedger(demoPage=false){
+    const g=this.game();
+    if(!g?.jianghu||g.p.down)return;
+    this.flush();this.sound.pause(true);
+    const model=g.jianghu.ledger(g);
+    if(g.jianghu.demo)model.demo=tours;
+    this.ledger.show(model);
+    if(demoPage&&model.demo)this.ledger.open(2);
+  }
+  close(){
+    if(this.panel.active)this.panel.hide();
+    if(this.ledger.active)this.ledger.hide();
+    this.current?.close();this.current=null;
+    this.flush();this.sound.pause(document.hidden);this.draw();
+  }
+  track(id){
+    const j=this.game().jianghu,s=j.track(id);
+    this.close();this.toast(s?'循路前往 · '+title(s):'已收起江湖指路');
+  }
+  // This route exists only in a slotless gallery tour. Real scrolls always
+  // generate sites from their own coordinates, including secret rolls.
+  visit(id){
+    const g=this.game(),j=g?.jianghu,entry=tours.find(s=>s.id===id);
+    if(!j?.demo||!entry)return false;
+    const s={...entry,x:-214,y:38};
+    if(REGIONS.includes(s.kind)||s.kind==='guard'){
+      const [a,b]=[...g.land.atlas.opening].find(([,z])=>z===s.zone)[0].split(',').map(Number);
+      const data=j.getArea(g.land,a,b).find(v=>v.kind===s.kind&&v.variant===s.variant);
+      if(data){s.x=data.x;s.y=data.y}
+    }
+    if(s.kind==='guard')s.id=entry.id;
+    if(s.kind==='cave'||s.kind==='cache')s.revealedAt=g.time;
+    j.visit=s;j.tracked=null;j.bloom=j.activity=j.lamps=null;
+    j.notes.delete(s.id);j.clears.delete(s.id);j.progress.delete(s.id);
+    if(s.kind==='field'&&j.hasLetter()){j.letter=false;j.notes.delete('story_field')}
+    if(s.kind==='forest'&&j.notes.has('letter:reply'))j.notes.delete('letter:reply');
+    j.watchTime=0;j.dirty=true;
+    const p=g.p,dx=s.kind==='hills'?-160:s.kind==='bamboo'?0:0,dy=s.kind==='bamboo'?160:0;
+    Object.assign(p,{x:s.x+dx,y:s.y+dy+75,vx:0,vy:0,kx:0,ky:0,a:-Math.PI/2,action:null,feet:null,silk:null});
+    if(s.kind==='road'){p.x=s.x+70;p.y=s.y}
+    g.land.stream(p.x,p.y,g.cam.halfW,g.cam.halfH);g.land.separate(p,12);
+    g.cam.x=p.x;g.cam.y=p.y-CAMERA_LIFT;g.fx.particles.length=0;g.fx.trails.length=0;g.fx.ghosts.length=0;
+    p.pose=poseAt(p);cloth(p,STEP);g.started=false;j.refresh(g);
+    this.close();
+    this.toast(title(s)+' · F 交互，L 可另选一处');
+    return true;
+  }
+  interact(){
+    const g=this.game(),j=g.jianghu;
+    if(!j)return false;
+    j.refresh(g);if(!j.focus)return false;
+    this.flush();this.sound.pause(true);
+    this.current=new Meeting(g,j.focus,this.save);
+    this.panel.show(this.current.model);this.draw();
+    return true;
+  }
+  choose(id){
+    if(!this.current)return;
+    const value=this.current.choose(id);
+    if(value?.battle){this.close();this.battle(value.battle);return}
+    if(value?.closed){this.close();return}
+    this.panel.show(value);this.draw();
+  }
+  update(dt){
+    if(!this.current||!this.panel.active)return;
+    const j=this.current.j;
+    if(this.current.phase==='result')return;
+    j.watchTime+=dt;this.scan=(this.scan||0)+dt;
+    if(this.scan<.08)return;
+    this.scan=0;j.people=j.npcs();
+    if(this.current.refresh())this.panel.show(this.current.model);
+  }
+  paint(c,g,r){if(!this.active)fieldHints(c,g,r)}
+}

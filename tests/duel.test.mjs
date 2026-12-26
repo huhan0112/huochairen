@@ -247,7 +247,7 @@ test('the mountain only changes phase between attacks; late charges near the rim
   b.hp=.23*b.maxHp;w.update(g,STEP,spawn);assert.equal(w.phaseTwo,false);
   assert.equal(m,b.move);b.move=null;w.update(g,STEP,spawn);assert.ok(w.phaseTwo);
   g.time+=1;assert.ok(w.direct(g,b,114));assert.ok(b.move.split);
-  b.move=null;g.time+=2;b.x=288;b.y=0;g.p.x=308;
+  b.move=null;g.time+=2;b.x=g.ring-48;b.y=0;g.p.x=g.ring-28;
   assert.ok(w.direct(g,b,20));assert.equal(b.move.kind,'sweep');
 });
 test('a split quake waits 550 ms, marks three clipped paths and cannot hurt the same target twice',()=>{

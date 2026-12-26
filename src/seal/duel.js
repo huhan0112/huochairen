@@ -1,8 +1,10 @@
 import {clamp,cos,sin,hypot,atan2,PI,TAU} from '../math.js';
 import {prepareMask,laneLimit,returningSweep} from '../duel.js';
 import {contains} from '../threats.js';
+import {foeVisible} from '../encounter.js';
 
-export const RADIUS=336;
+export const PRACTICE_RADIUS=336,RADIUS=536;
+const CHARGE_RANGE=695;
 export const order=[[0,1],[4,3],[4,0,3]];
 export const advice={
   knife:'圆面短刀抬肘时，斜退让过刀锋，再贴身追击。',
@@ -74,6 +76,9 @@ export class SealWaves{
   direct(g,e,distance){
     const d=this.d,t=g.time;
     if(t<this.nextTell||t<(e.restUntil||0)||g.crack||g.mark)return false;
+    // On opposite rims the player can now be farther away than a full rush.
+    // Keep closing in until the tell is visible and its lane can reach them.
+    if(distance>CHARGE_RANGE||!foeVisible(g,e))return false;
     const late=this.phaseTwo;
     const desperate=d===2&&late&&e.hp<e.maxHp*.25;
     const sequence=desperate?['quake','charge','sweep','charge','sweep','quake']:
@@ -94,7 +99,7 @@ export class SealWaves{
     const m={kind,x:e.x,y:e.y,a,side:e.side,cos:cos(a),sin:sin(a),line:charge,half:slam?PI:1.527,
       wind:(charge?.93:slam?1.14:1.01)-d*.075-(late?.055:0),rest:charge?1.03:slam?1.10:1.20,
       power:charge?1.18:slam?1.31:1.12,active:.235,radius:charge?55:slam?196+d*15:246+d*10,
-      branch:kind==='sweep',length:charge?695:0,spent:false,split:d===2&&late&&slam};
+      branch:kind==='sweep',length:charge?CHARGE_RANGE:0,spent:false,split:d===2&&late&&slam};
     if(charge){
       m.length=laneLimit(g,m,e.r*.68);
       if(m.length<32)return false;

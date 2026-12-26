@@ -1,0 +1,483 @@
+{
+  "version": 1,
+  "origin": "top-left",
+  "units": "source px",
+  "rect": "x,y,width,height in texture",
+  "bounds": "left,top,right,bottom inclusive in frame (alpha >=32)",
+  "pivot": "bottom center in frame",
+  "textures": [
+    {
+      "id": 0,
+      "file": "textures/01-山野歇脚.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "name": "山野歇脚"
+    },
+    {
+      "id": 1,
+      "file": "textures/02-商道遇险.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "name": "商道遇险"
+    },
+    {
+      "id": 2,
+      "file": "textures/03-险路遗踪.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "name": "险路遗踪"
+    }
+  ],
+  "frames": [
+    {
+      "id": "fire_laid",
+      "name": "待燃薪堆",
+      "group": "camp",
+      "referenceWidth": 431,
+      "textureId": 0,
+      "rect": [
+        40,
+        169,
+        447,
+        251
+      ],
+      "bounds": [
+        8,
+        8,
+        438,
+        242
+      ],
+      "pivot": [
+        224,
+        243
+      ]
+    },
+    {
+      "id": "fire_lit",
+      "name": "篝火正旺",
+      "group": "camp",
+      "referenceWidth": 432,
+      "textureId": 0,
+      "rect": [
+        540,
+        66,
+        448,
+        354
+      ],
+      "bounds": [
+        8,
+        8,
+        439,
+        345
+      ],
+      "pivot": [
+        224,
+        346
+      ]
+    },
+    {
+      "id": "fire_ash",
+      "name": "余烬冷灰",
+      "group": "camp",
+      "referenceWidth": 433,
+      "textureId": 0,
+      "rect": [
+        1042,
+        188,
+        449,
+        232
+      ],
+      "bounds": [
+        8,
+        8,
+        440,
+        223
+      ],
+      "pivot": [
+        225,
+        224
+      ]
+    },
+    {
+      "id": "camp_tent",
+      "name": "行旅布篷",
+      "group": "camp",
+      "referenceWidth": 477,
+      "textureId": 0,
+      "rect": [
+        14,
+        566,
+        493,
+        403
+      ],
+      "bounds": [
+        8,
+        8,
+        484,
+        394
+      ],
+      "pivot": [
+        247,
+        395
+      ]
+    },
+    {
+      "id": "camp_wood",
+      "name": "劈柴木桩",
+      "group": "camp",
+      "referenceWidth": 451,
+      "textureId": 0,
+      "rect": [
+        534,
+        613,
+        467,
+        322
+      ],
+      "bounds": [
+        8,
+        8,
+        458,
+        313
+      ],
+      "pivot": [
+        234,
+        314
+      ]
+    },
+    {
+      "id": "camp_pot",
+      "name": "吊锅灶架",
+      "group": "camp",
+      "referenceWidth": 458,
+      "textureId": 0,
+      "rect": [
+        1050,
+        501,
+        474,
+        448
+      ],
+      "bounds": [
+        8,
+        8,
+        465,
+        439
+      ],
+      "pivot": [
+        237,
+        440
+      ]
+    },
+    {
+      "id": "cart_loaded",
+      "name": "满载货车",
+      "group": "road",
+      "referenceWidth": 483,
+      "textureId": 1,
+      "rect": [
+        21,
+        52,
+        499,
+        434
+      ],
+      "bounds": [
+        8,
+        8,
+        490,
+        425
+      ],
+      "pivot": [
+        250,
+        426
+      ]
+    },
+    {
+      "id": "cart_broken",
+      "name": "倾覆破车",
+      "group": "road",
+      "referenceWidth": 473,
+      "textureId": 1,
+      "rect": [
+        529,
+        72,
+        489,
+        396
+      ],
+      "bounds": [
+        8,
+        8,
+        480,
+        387
+      ],
+      "pivot": [
+        245,
+        388
+      ]
+    },
+    {
+      "id": "cart_wheel",
+      "name": "遗落车轮",
+      "group": "road",
+      "referenceWidth": 419,
+      "textureId": 1,
+      "rect": [
+        1080,
+        77,
+        435,
+        400
+      ],
+      "bounds": [
+        8,
+        8,
+        426,
+        391
+      ],
+      "pivot": [
+        218,
+        392
+      ]
+    },
+    {
+      "id": "cargo_bags",
+      "name": "散落行李",
+      "group": "road",
+      "referenceWidth": 475,
+      "textureId": 1,
+      "rect": [
+        22,
+        584,
+        491,
+        383
+      ],
+      "bounds": [
+        8,
+        8,
+        482,
+        374
+      ],
+      "pivot": [
+        246,
+        375
+      ]
+    },
+    {
+      "id": "cargo_grain",
+      "name": "破袋漏粟",
+      "group": "road",
+      "referenceWidth": 463,
+      "textureId": 1,
+      "rect": [
+        529,
+        592,
+        479,
+        363
+      ],
+      "bounds": [
+        8,
+        8,
+        470,
+        354
+      ],
+      "pivot": [
+        240,
+        355
+      ]
+    },
+    {
+      "id": "cargo_silk",
+      "name": "翻落绸箱",
+      "group": "road",
+      "referenceWidth": 477,
+      "textureId": 1,
+      "rect": [
+        1028,
+        570,
+        493,
+        400
+      ],
+      "bounds": [
+        8,
+        8,
+        484,
+        391
+      ],
+      "pivot": [
+        247,
+        392
+      ]
+    },
+    {
+      "id": "barrier_whole",
+      "name": "拦路拒马",
+      "group": "trail",
+      "referenceWidth": 468,
+      "textureId": 2,
+      "rect": [
+        4,
+        130,
+        484,
+        302
+      ],
+      "bounds": [
+        8,
+        8,
+        475,
+        293
+      ],
+      "pivot": [
+        242,
+        294
+      ]
+    },
+    {
+      "id": "barrier_broken",
+      "name": "破阵残木",
+      "group": "trail",
+      "referenceWidth": 497,
+      "textureId": 2,
+      "rect": [
+        499,
+        175,
+        513,
+        233
+      ],
+      "bounds": [
+        8,
+        8,
+        504,
+        224
+      ],
+      "pivot": [
+        257,
+        225
+      ],
+      "parts": [
+        {
+          "id": "barrier_broken_left",
+          "textureId": 2,
+          "rect": [
+            499,
+            175,
+            263,
+            233
+          ],
+          "pivot": [
+            132,
+            225
+          ]
+        },
+        {
+          "id": "barrier_broken_right",
+          "textureId": 2,
+          "rect": [
+            762,
+            175,
+            250,
+            233
+          ],
+          "pivot": [
+            125,
+            225
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trail_log",
+      "name": "山道倒松",
+      "group": "trail",
+      "referenceWidth": 490,
+      "textureId": 2,
+      "rect": [
+        1027,
+        124,
+        506,
+        298
+      ],
+      "bounds": [
+        8,
+        8,
+        497,
+        289
+      ],
+      "pivot": [
+        253,
+        290
+      ]
+    },
+    {
+      "id": "trail_remains",
+      "name": "旅人遗骸",
+      "group": "trail",
+      "referenceWidth": 473,
+      "textureId": 2,
+      "rect": [
+        25,
+        632,
+        489,
+        303
+      ],
+      "bounds": [
+        8,
+        8,
+        480,
+        294
+      ],
+      "pivot": [
+        245,
+        295
+      ]
+    },
+    {
+      "id": "trail_grave",
+      "name": "无名荒冢",
+      "group": "trail",
+      "referenceWidth": 445,
+      "textureId": 2,
+      "rect": [
+        523,
+        560,
+        461,
+        369
+      ],
+      "bounds": [
+        8,
+        8,
+        452,
+        360
+      ],
+      "pivot": [
+        231,
+        361
+      ]
+    },
+    {
+      "id": "trail_blade",
+      "name": "斗笠断剑",
+      "group": "trail",
+      "referenceWidth": 479,
+      "textureId": 2,
+      "rect": [
+        1022,
+        522,
+        495,
+        424
+      ],
+      "bounds": [
+        8,
+        8,
+        486,
+        415
+      ],
+      "pivot": [
+        248,
+        416
+      ]
+    }
+  ]
+}

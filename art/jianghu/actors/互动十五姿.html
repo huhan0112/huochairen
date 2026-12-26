@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>画中行 · 互动十五姿</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1560px;padding:26px 40px;color:#213c38;background:#eee6d3;font:18px/1.48 KaiTi,STKaiti,serif}
+header,nav,article,section{display:flex;align-items:center}header{justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 0 18px;border-bottom:1px solid #ad925c}h1,h2,p,figure{margin:0}h1{font-weight:400;font-size:36px;letter-spacing:.1em}h1:before{content:"画中行";font-size:17px;writing-mode:vertical-rl;vertical-align:middle;background:#963e2a;color:#fff3d8;display:inline-block;padding:5px 3px;margin-right:16px}
+nav{gap:12px;flex-wrap:wrap}button{background:transparent;border:1px solid #a99974;padding:4px 11px;color:inherit;cursor:pointer;font:inherit}button[aria-pressed=true]{background:#215349;color:#fff8e5}label{cursor:pointer}input{accent-color:#205048}
+article{display:grid;grid-template-columns:130px 1fr;border-bottom:1px solid #c0af88;padding:14px 0}
+h2{font-weight:400;font-size:22px}em{font-style:normal;color:#8c5f40;font-size:14px;display:block;margin-top:6px}
+section{gap:14px}figure{flex:1;text-align:center;min-width:0}canvas{display:block;width:100%;background:#fff8e8}
+[data-bg=ink] canvas{background:#173333}[data-bg=check] canvas{background:repeating-conic-gradient(#cbd0c9 0 25%,#f7f3e9 0 50%) 0 0/22px 22px}
+figcaption{font-size:17px;letter-spacing:.08em;margin-top:4px}small{font:12px Georgia,serif;color:#796442;padding-left:10px}p{color:#785330;margin-top:16px}
+</style></head><body>
+<header><h1>互动十五姿</h1><nav aria-label="预览设置"><span><button data-bg="paper" aria-pressed="true">宣纸</button><button data-bg="ink">深墨</button><button data-bg="check">棋盘</button></span><span><button data-size="48">48 px</button><button data-size="96" aria-pressed="true">96 px</button><button data-size="180">180 px</button></span><label><input type="checkbox">显示落点</label></nav></header>
+<main></main><p>人物按各自的站姿高度等比绘制。朱点为实际地面落点，展开的手臂和地面道具均保留在图框内。</p>
+<script>
+const data={"version":1,"origin":"top-left","units":"source px","rect":"x,y,width,height in texture","pivot":"x,y in frame. Ground contact under feet or knees, not prop edge.","bounds":"left,top,right,bottom in frame, inclusive, alpha >= 24","referenceHeight":"same visible standing height in px for each actor across all three gestures","textures":[{"actorId":"merchant","actor":"行脚商人","texture":"textures/merchant.png","size":[1983,793],"referenceHeight":745},{"actorId":"villager","actor":"普通百姓","texture":"textures/folk.png","size":[1983,793],"referenceHeight":747},{"actorId":"wounded","actor":"负伤剑客","texture":"textures/wounded.png","size":[1983,793],"referenceHeight":778},{"actorId":"healer","actor":"采药游医","texture":"textures/doctor.png","size":[1983,793],"referenceHeight":754},{"actorId":"outlaw","actor":"拦路山贼","texture":"textures/bandit.png","size":[1983,793],"referenceHeight":687}],"frames":[{"id":"merchant-1","name":"俯身寻物","actorId":"merchant","actor":"行脚商人","texture":"textures/merchant.png","rect":[0,0,691,793],"pivot":[388,764],"bounds":[107,116,579,763],"referenceHeight":745,"facing":"left","layer":"actor"},{"id":"merchant-2","name":"双手接囊","actorId":"merchant","actor":"行脚商人","texture":"textures/merchant.png","rect":[691,0,620,793],"pivot":[257,765],"bounds":[112,20,500,764],"referenceHeight":745,"facing":"left","layer":"actor"},{"id":"merchant-3","name":"躬身作揖","actorId":"merchant","actor":"行脚商人","texture":"textures/merchant.png","rect":[1311,0,672,793],"pivot":[345,767],"bounds":[120,91,553,766],"referenceHeight":745,"facing":"left","layer":"actor"},{"id":"folk-1","name":"惊退护篮","actorId":"villager","actor":"普通百姓","texture":"textures/folk.png","rect":[0,0,590,793],"pivot":[279,769],"bounds":[80,67,558,768],"referenceHeight":747,"facing":"left","layer":"actor"},{"id":"folk-2","name":"伸手指认","actorId":"villager","actor":"普通百姓","texture":"textures/folk.png","rect":[590,0,686,793],"pivot":[334,770],"bounds":[31,23,633,769],"referenceHeight":747,"facing":"left","layer":"actor"},{"id":"folk-3","name":"抱篮奔逃","actorId":"villager","actor":"普通百姓","texture":"textures/folk.png","rect":[1276,0,707,793],"pivot":[543,772],"bounds":[52,60,627,771],"referenceHeight":747,"facing":"right","layer":"actor"},{"id":"wounded-1","name":"倚剑服药","actorId":"wounded","actor":"负伤剑客","texture":"textures/wounded.png","rect":[0,0,637,793],"pivot":[375,782],"bounds":[142,21,561,781],"referenceHeight":778,"facing":"right","layer":"actor"},{"id":"wounded-2","name":"缠紧绷带","actorId":"wounded","actor":"负伤剑客","texture":"textures/wounded.png","rect":[637,0,719,793],"pivot":[347,789],"bounds":[75,214,634,788],"referenceHeight":778,"facing":"left","layer":"actor"},{"id":"wounded-3","name":"抱剑致谢","actorId":"wounded","actor":"负伤剑客","texture":"textures/wounded.png","rect":[1356,0,627,793],"pivot":[272,782],"bounds":[84,4,420,781],"referenceHeight":778,"facing":"left","layer":"actor"},{"id":"doctor-1","name":"蹲身采药","actorId":"healer","actor":"采药游医","texture":"textures/doctor.png","rect":[0,0,696,793],"pivot":[416,775],"bounds":[157,231,598,774],"referenceHeight":754,"facing":"left","layer":"actor"},{"id":"doctor-2","name":"研磨草药","actorId":"healer","actor":"采药游医","texture":"textures/doctor.png","rect":[696,0,575,793],"pivot":[257,776],"bounds":[97,22,467,775],"referenceHeight":754,"facing":"left","layer":"actor"},{"id":"doctor-3","name":"展开绷带","actorId":"healer","actor":"采药游医","texture":"textures/doctor.png","rect":[1271,0,712,793],"pivot":[340,776],"bounds":[108,22,531,775],"referenceHeight":754,"facing":"left","layer":"actor"},{"id":"bandit-1","name":"招呼同伙","actorId":"outlaw","actor":"拦路山贼","texture":"textures/bandit.png","rect":[0,0,589,793],"pivot":[281,754],"bounds":[65,67,517,753],"referenceHeight":687,"facing":"left","layer":"actor"},{"id":"bandit-2","name":"验看钱袋","actorId":"outlaw","actor":"拦路山贼","texture":"textures/bandit.png","rect":[589,0,714,793],"pivot":[377,754],"bounds":[72,97,610,753],"referenceHeight":687,"facing":"left","layer":"actor"},{"id":"bandit-3","name":"举手告饶","actorId":"outlaw","actor":"拦路山贼","texture":"textures/bandit.png","rect":[1303,0,680,793],"pivot":[288,710],"bounds":[104,124,596,761],"referenceHeight":687,"facing":"left","layer":"actor"}]},main=document.querySelector('main'),mark=document.querySelector('input');
+let h=96;const draws=[];
+function redraw(){for(const draw of draws)draw()}
+for(const actor of data.textures){
+ const row=document.createElement('article'),name=document.createElement('h2'),id=document.createElement('em'),section=document.createElement('section');
+ name.textContent=actor.actor;id.textContent=actor.actorId;name.append(id);row.append(name,section);main.append(row);
+ const img=new Image();img.addEventListener('load',redraw);img.src=actor.texture;
+ for(const f of data.frames.filter(f=>f.actorId===actor.actorId)){
+   const wrap=document.createElement('figure'),canvas=document.createElement('canvas'),caption=document.createElement('figcaption'),label=document.createElement('small');
+   label.textContent=f.id;caption.textContent=f.name;caption.append(label);wrap.append(canvas,caption);section.append(wrap);
+   draws.push(()=>{
+     const ctx=canvas.getContext('2d'),dpr=devicePixelRatio||1,w=canvas.clientWidth,H=h+36;
+     canvas.style.height=H+'px';canvas.width=Math.round(w*dpr);canvas.height=Math.round(H*dpr);ctx.scale(dpr,dpr);
+     if(!img.naturalWidth)return;
+     const [sx,sy,sw,sh]=f.rect,[x,y]=f.pivot,[l,t,r,b]=f.bounds,s=h/f.referenceHeight,mid=w/2-(r+l)*.5*s,ground=H-21;
+     ctx.drawImage(img,sx,sy,sw,sh,mid,ground-y*s,sw*s,sh*s);
+     if(mark.checked){
+       ctx.fillStyle='#bd4520';ctx.fillRect(0,ground,w,1);ctx.beginPath();ctx.arc(mid+x*s,ground,3.1,0,2*Math.PI);ctx.fill();ctx.strokeStyle='#ffebbb';ctx.stroke();
+     }
+   });
+ }
+}
+for(const b of document.querySelectorAll('button'))b.onclick=()=>{for(const x of b.parentElement.children)x.setAttribute('aria-pressed',x===b);if(b.dataset.bg)main.dataset.bg=b.dataset.bg;else h=+b.dataset.size;redraw()};
+mark.onchange=redraw;window.onresize=redraw;redraw();
+</script></body></html>

@@ -136,6 +136,7 @@ export class Game{
       }
       this.advanceLevel();
     }
+    this.jianghu?.update(this,dt);
     if(!this.started)for(const e of this.foes)e.anim+=dt*2.6;
     const speed=hypot(p.vx,p.vy);
     const follow=decay(speed>410?14:9,dt);
@@ -608,7 +609,10 @@ export class Game{
     }
     if(e.mat!=='shade'){
       this.land.mark(e);this.editRev++;
-      if(e.dead){if(leaf)this.stats.cut++;else this.stats.broken++}
+      if(e.dead){
+        if(leaf)this.stats.cut++;else this.stats.broken++;
+        this.jianghu?.broken(this,e);
+      }
     }
     this.changed.add(e);
     this.stats.hits++;

@@ -1,0 +1,909 @@
+{
+  "version": 1,
+  "origin": "top-left",
+  "units": "source px",
+  "rect": "x, y, width, height in source atlas",
+  "bounds": "left, top, right, bottom in frame inclusive (alpha >= 32)",
+  "pivot": "x, y in frame; at common ground line",
+  "chestAnchor": "bottom center of chest in frame; align to the chest frame pivot",
+  "textures": [
+    {
+      "id": 0,
+      "file": "textures/01-山石破碎-原岭林.png",
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    {
+      "id": 1,
+      "file": "textures/02-山石破碎-盆地竹海.png",
+      "size": [
+        1536,
+        1024
+      ]
+    },
+    {
+      "id": 2,
+      "file": "textures/03-隐藏宝藏-地洞与藏宝坑.png",
+      "size": [
+        1536,
+        1024
+      ]
+    },
+    {
+      "id": 3,
+      "file": "textures/04-守护据点-原岭林.png",
+      "size": [
+        1024,
+        1536
+      ]
+    },
+    {
+      "id": 4,
+      "file": "textures/05-守护据点-盆地竹海.png",
+      "size": [
+        1254,
+        1254
+      ]
+    }
+  ],
+  "frames": [
+    {
+      "id": "rock_field_cracked",
+      "group": "break",
+      "region": "芦花原",
+      "zone": "field",
+      "state": "cracked",
+      "name": "开裂",
+      "referenceWidth": 368,
+      "textureId": 0,
+      "rect": [
+        35,
+        93,
+        384,
+        285
+      ],
+      "bounds": [
+        8,
+        8,
+        375,
+        276
+      ],
+      "pivot": [
+        192,
+        277
+      ]
+    },
+    {
+      "id": "rock_field_burst",
+      "group": "break",
+      "region": "芦花原",
+      "zone": "field",
+      "state": "burst",
+      "name": "崩散",
+      "referenceWidth": 368,
+      "textureId": 0,
+      "rect": [
+        433,
+        54,
+        360,
+        322
+      ],
+      "bounds": [
+        8,
+        8,
+        351,
+        313
+      ],
+      "pivot": [
+        180,
+        316
+      ]
+    },
+    {
+      "id": "rock_field_debris",
+      "group": "break",
+      "region": "芦花原",
+      "zone": "field",
+      "state": "debris",
+      "name": "残骸",
+      "referenceWidth": 368,
+      "textureId": 0,
+      "rect": [
+        837,
+        217,
+        378,
+        156
+      ],
+      "bounds": [
+        8,
+        8,
+        369,
+        147
+      ],
+      "pivot": [
+        189,
+        148
+      ]
+    },
+    {
+      "id": "rock_hills_cracked",
+      "group": "break",
+      "region": "千叠岭",
+      "zone": "hills",
+      "state": "cracked",
+      "name": "开裂",
+      "referenceWidth": 368,
+      "textureId": 0,
+      "rect": [
+        33,
+        475,
+        384,
+        298
+      ],
+      "bounds": [
+        8,
+        8,
+        375,
+        289
+      ],
+      "pivot": [
+        192,
+        290
+      ]
+    },
+    {
+      "id": "rock_hills_burst",
+      "group": "break",
+      "region": "千叠岭",
+      "zone": "hills",
+      "state": "burst",
+      "name": "崩散",
+      "referenceWidth": 368,
+      "textureId": 0,
+      "rect": [
+        433,
+        449,
+        369,
+        314
+      ],
+      "bounds": [
+        8,
+        8,
+        360,
+        305
+      ],
+      "pivot": [
+        185,
+        316
+      ]
+    },
+    {
+      "id": "rock_hills_debris",
+      "group": "break",
+      "region": "千叠岭",
+      "zone": "hills",
+      "state": "debris",
+      "name": "残骸",
+      "referenceWidth": 368,
+      "textureId": 0,
+      "rect": [
+        834,
+        641,
+        388,
+        124
+      ],
+      "bounds": [
+        8,
+        8,
+        379,
+        115
+      ],
+      "pivot": [
+        194,
+        116
+      ]
+    },
+    {
+      "id": "rock_forest_cracked",
+      "group": "break",
+      "region": "松风林",
+      "zone": "forest",
+      "state": "cracked",
+      "name": "开裂",
+      "referenceWidth": 366,
+      "textureId": 0,
+      "rect": [
+        31,
+        884,
+        382,
+        315
+      ],
+      "bounds": [
+        8,
+        8,
+        373,
+        306
+      ],
+      "pivot": [
+        191,
+        307
+      ]
+    },
+    {
+      "id": "rock_forest_burst",
+      "group": "break",
+      "region": "松风林",
+      "zone": "forest",
+      "state": "burst",
+      "name": "崩散",
+      "referenceWidth": 366,
+      "textureId": 0,
+      "rect": [
+        435,
+        845,
+        356,
+        347
+      ],
+      "bounds": [
+        8,
+        8,
+        347,
+        338
+      ],
+      "pivot": [
+        178,
+        346
+      ]
+    },
+    {
+      "id": "rock_forest_debris",
+      "group": "break",
+      "region": "松风林",
+      "zone": "forest",
+      "state": "debris",
+      "name": "残骸",
+      "referenceWidth": 366,
+      "textureId": 0,
+      "rect": [
+        829,
+        1054,
+        383,
+        133
+      ],
+      "bounds": [
+        8,
+        8,
+        374,
+        124
+      ],
+      "pivot": [
+        192,
+        125
+      ]
+    },
+    {
+      "id": "rock_bowl_cracked",
+      "group": "break",
+      "region": "落霞盆地",
+      "zone": "bowl",
+      "state": "cracked",
+      "name": "开裂",
+      "referenceWidth": 443,
+      "textureId": 1,
+      "rect": [
+        50,
+        125,
+        459,
+        331
+      ],
+      "bounds": [
+        8,
+        8,
+        450,
+        322
+      ],
+      "pivot": [
+        230,
+        323
+      ]
+    },
+    {
+      "id": "rock_bowl_burst",
+      "group": "break",
+      "region": "落霞盆地",
+      "zone": "bowl",
+      "state": "burst",
+      "name": "崩散",
+      "referenceWidth": 443,
+      "textureId": 1,
+      "rect": [
+        542,
+        82,
+        435,
+        371
+      ],
+      "bounds": [
+        8,
+        8,
+        426,
+        362
+      ],
+      "pivot": [
+        218,
+        366
+      ]
+    },
+    {
+      "id": "rock_bowl_debris",
+      "group": "break",
+      "region": "落霞盆地",
+      "zone": "bowl",
+      "state": "debris",
+      "name": "残骸",
+      "referenceWidth": 443,
+      "textureId": 1,
+      "rect": [
+        1028,
+        315,
+        454,
+        132
+      ],
+      "bounds": [
+        8,
+        8,
+        445,
+        123
+      ],
+      "pivot": [
+        227,
+        124
+      ]
+    },
+    {
+      "id": "rock_bamboo_cracked",
+      "group": "break",
+      "region": "听雨竹海",
+      "zone": "bamboo",
+      "state": "cracked",
+      "name": "开裂",
+      "referenceWidth": 448,
+      "textureId": 1,
+      "rect": [
+        51,
+        579,
+        464,
+        353
+      ],
+      "bounds": [
+        8,
+        8,
+        455,
+        344
+      ],
+      "pivot": [
+        232,
+        345
+      ]
+    },
+    {
+      "id": "rock_bamboo_burst",
+      "group": "break",
+      "region": "听雨竹海",
+      "zone": "bamboo",
+      "state": "burst",
+      "name": "崩散",
+      "referenceWidth": 448,
+      "textureId": 1,
+      "rect": [
+        543,
+        554,
+        444,
+        367
+      ],
+      "bounds": [
+        8,
+        8,
+        435,
+        358
+      ],
+      "pivot": [
+        222,
+        370
+      ]
+    },
+    {
+      "id": "rock_bamboo_debris",
+      "group": "break",
+      "region": "听雨竹海",
+      "zone": "bamboo",
+      "state": "debris",
+      "name": "残骸",
+      "referenceWidth": 448,
+      "textureId": 1,
+      "rect": [
+        1028,
+        807,
+        454,
+        115
+      ],
+      "bounds": [
+        8,
+        8,
+        445,
+        106
+      ],
+      "pivot": [
+        227,
+        107
+      ]
+    },
+    {
+      "id": "cave_sealed",
+      "group": "treasure",
+      "kind": "cave",
+      "region": "隐秘地洞",
+      "state": "sealed",
+      "name": "石封",
+      "referenceWidth": 465,
+      "textureId": 2,
+      "rect": [
+        12,
+        116,
+        481,
+        351
+      ],
+      "bounds": [
+        8,
+        8,
+        472,
+        342
+      ],
+      "pivot": [
+        241,
+        343
+      ]
+    },
+    {
+      "id": "cave_revealed",
+      "group": "treasure",
+      "kind": "cave",
+      "region": "隐秘地洞",
+      "state": "revealed",
+      "name": "绳梯显现",
+      "referenceWidth": 465,
+      "textureId": 2,
+      "rect": [
+        517,
+        109,
+        492,
+        363
+      ],
+      "bounds": [
+        8,
+        8,
+        483,
+        354
+      ],
+      "pivot": [
+        246,
+        355
+      ]
+    },
+    {
+      "id": "cave_looted",
+      "group": "treasure",
+      "kind": "cave",
+      "region": "隐秘地洞",
+      "state": "looted",
+      "name": "收绳",
+      "referenceWidth": 465,
+      "textureId": 2,
+      "rect": [
+        1033,
+        107,
+        491,
+        363
+      ],
+      "bounds": [
+        8,
+        8,
+        482,
+        354
+      ],
+      "pivot": [
+        246,
+        355
+      ]
+    },
+    {
+      "id": "cache_sealed",
+      "group": "treasure",
+      "kind": "cache",
+      "region": "藏宝坑",
+      "state": "sealed",
+      "name": "土封",
+      "referenceWidth": 477,
+      "textureId": 2,
+      "rect": [
+        12,
+        607,
+        493,
+        293
+      ],
+      "bounds": [
+        8,
+        8,
+        484,
+        284
+      ],
+      "pivot": [
+        247,
+        285
+      ]
+    },
+    {
+      "id": "cache_revealed",
+      "group": "treasure",
+      "kind": "cache",
+      "region": "藏宝坑",
+      "state": "revealed",
+      "name": "现宝",
+      "referenceWidth": 477,
+      "textureId": 2,
+      "rect": [
+        515,
+        608,
+        493,
+        295
+      ],
+      "bounds": [
+        8,
+        8,
+        484,
+        286
+      ],
+      "pivot": [
+        247,
+        287
+      ]
+    },
+    {
+      "id": "cache_looted",
+      "group": "treasure",
+      "kind": "cache",
+      "region": "藏宝坑",
+      "state": "looted",
+      "name": "取尽",
+      "referenceWidth": 477,
+      "textureId": 2,
+      "rect": [
+        1025,
+        608,
+        498,
+        292
+      ],
+      "bounds": [
+        8,
+        8,
+        489,
+        283
+      ],
+      "pivot": [
+        249,
+        284
+      ]
+    },
+    {
+      "id": "guard_field_a",
+      "group": "guard",
+      "region": "芦花原",
+      "zone": "field",
+      "variant": "A",
+      "name": "苇汀木栈",
+      "chestAnchor": [
+        249,
+        314
+      ],
+      "chestBaseWidth": 120,
+      "referenceWidth": 480,
+      "textureId": 3,
+      "rect": [
+        10,
+        97,
+        496,
+        393
+      ],
+      "bounds": [
+        8,
+        8,
+        487,
+        384
+      ],
+      "pivot": [
+        248,
+        385
+      ]
+    },
+    {
+      "id": "guard_field_b",
+      "group": "guard",
+      "region": "芦花原",
+      "zone": "field",
+      "variant": "B",
+      "name": "风旗浅滩",
+      "chestAnchor": [
+        247,
+        339
+      ],
+      "chestBaseWidth": 120,
+      "referenceWidth": 480,
+      "textureId": 3,
+      "rect": [
+        520,
+        71,
+        496,
+        419
+      ],
+      "bounds": [
+        8,
+        8,
+        487,
+        410
+      ],
+      "pivot": [
+        248,
+        411
+      ]
+    },
+    {
+      "id": "guard_hills_a",
+      "group": "guard",
+      "region": "千叠岭",
+      "zone": "hills",
+      "variant": "A",
+      "name": "断崖石台",
+      "chestAnchor": [
+        258,
+        330
+      ],
+      "chestBaseWidth": 120,
+      "referenceWidth": 481,
+      "textureId": 3,
+      "rect": [
+        4,
+        540,
+        497,
+        428
+      ],
+      "bounds": [
+        8,
+        8,
+        488,
+        419
+      ],
+      "pivot": [
+        249,
+        420
+      ]
+    },
+    {
+      "id": "guard_hills_b",
+      "group": "guard",
+      "region": "千叠岭",
+      "zone": "hills",
+      "variant": "B",
+      "name": "铁索隘口",
+      "chestAnchor": [
+        254,
+        311
+      ],
+      "chestBaseWidth": 124,
+      "referenceWidth": 496,
+      "textureId": 3,
+      "rect": [
+        508,
+        548,
+        512,
+        419
+      ],
+      "bounds": [
+        8,
+        8,
+        503,
+        410
+      ],
+      "pivot": [
+        256,
+        411
+      ]
+    },
+    {
+      "id": "guard_forest_a",
+      "group": "guard",
+      "region": "松风林",
+      "zone": "forest",
+      "variant": "A",
+      "name": "松根旧垒",
+      "chestAnchor": [
+        268,
+        337
+      ],
+      "chestBaseWidth": 119,
+      "referenceWidth": 477,
+      "textureId": 3,
+      "rect": [
+        7,
+        1013,
+        493,
+        434
+      ],
+      "bounds": [
+        8,
+        8,
+        484,
+        425
+      ],
+      "pivot": [
+        247,
+        426
+      ]
+    },
+    {
+      "id": "guard_forest_b",
+      "group": "guard",
+      "region": "松风林",
+      "zone": "forest",
+      "variant": "B",
+      "name": "山寨木垒",
+      "chestAnchor": [
+        246,
+        341
+      ],
+      "chestBaseWidth": 120,
+      "referenceWidth": 480,
+      "textureId": 3,
+      "rect": [
+        519,
+        1011,
+        496,
+        437
+      ],
+      "bounds": [
+        8,
+        8,
+        487,
+        428
+      ],
+      "pivot": [
+        248,
+        429
+      ]
+    },
+    {
+      "id": "guard_bowl_a",
+      "group": "guard",
+      "region": "落霞盆地",
+      "zone": "bowl",
+      "variant": "A",
+      "name": "丹霞祭台",
+      "chestAnchor": [
+        311,
+        353
+      ],
+      "chestBaseWidth": 151,
+      "referenceWidth": 604,
+      "textureId": 4,
+      "rect": [
+        0,
+        96,
+        618,
+        466
+      ],
+      "bounds": [
+        6,
+        8,
+        609,
+        457
+      ],
+      "pivot": [
+        308,
+        458
+      ]
+    },
+    {
+      "id": "guard_bowl_b",
+      "group": "guard",
+      "region": "落霞盆地",
+      "zone": "bowl",
+      "variant": "B",
+      "name": "残烽风垒",
+      "chestAnchor": [
+        314,
+        368
+      ],
+      "chestBaseWidth": 154,
+      "referenceWidth": 615,
+      "textureId": 4,
+      "rect": [
+        626,
+        84,
+        628,
+        481
+      ],
+      "bounds": [
+        8,
+        8,
+        622,
+        472
+      ],
+      "pivot": [
+        316,
+        473
+      ]
+    },
+    {
+      "id": "guard_bamboo_a",
+      "group": "guard",
+      "region": "听雨竹海",
+      "zone": "bamboo",
+      "variant": "A",
+      "name": "雨竹小榭",
+      "chestAnchor": [
+        331,
+        422
+      ],
+      "chestBaseWidth": 151,
+      "referenceWidth": 604,
+      "textureId": 4,
+      "rect": [
+        2,
+        664,
+        620,
+        544
+      ],
+      "bounds": [
+        8,
+        8,
+        611,
+        535
+      ],
+      "pivot": [
+        310,
+        536
+      ]
+    },
+    {
+      "id": "guard_bamboo_b",
+      "group": "guard",
+      "region": "听雨竹海",
+      "zone": "bamboo",
+      "variant": "B",
+      "name": "竹阵泉台",
+      "chestAnchor": [
+        320,
+        407
+      ],
+      "chestBaseWidth": 152,
+      "referenceWidth": 607,
+      "textureId": 4,
+      "rect": [
+        626,
+        675,
+        623,
+        534
+      ],
+      "bounds": [
+        8,
+        8,
+        614,
+        525
+      ],
+      "pivot": [
+        312,
+        526
+      ]
+    }
+  ]
+}

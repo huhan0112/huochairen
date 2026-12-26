@@ -1,0 +1,394 @@
+{
+  "version": 1,
+  "origin": "top-left",
+  "units": "px",
+  "rect": "x, y, width, height",
+  "pivot": "x, y from top-left of frame. Anchor at bottom middle of the chest body.",
+  "bounds": "xMin, yMin, xMax, yMax inclusive within frame (alpha >= 32)",
+  "chests": [
+    {
+      "id": "01",
+      "tier": "普通",
+      "name": "破旧木箱",
+      "texture": "textures/01-普通-破旧木箱.png",
+      "textureSize": [
+        2172,
+        724
+      ],
+      "baseWidth": 537,
+      "frames": [
+        {
+          "state": "closed",
+          "rect": [
+            0,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            358,
+            652
+          ],
+          "bounds": [
+            82,
+            265,
+            626,
+            652
+          ]
+        },
+        {
+          "state": "open",
+          "rect": [
+            724,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            341,
+            652
+          ],
+          "bounds": [
+            68,
+            37,
+            659,
+            652
+          ]
+        },
+        {
+          "state": "bloom",
+          "rect": [
+            1448,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            341,
+            652
+          ],
+          "bounds": [
+            68,
+            37,
+            659,
+            652
+          ]
+        }
+      ],
+      "mouthOnOpen": [
+        338,
+        377
+      ]
+    },
+    {
+      "id": "02",
+      "tier": "精良",
+      "name": "铁皮木箱",
+      "texture": "textures/02-精良-铁皮木箱.png",
+      "textureSize": [
+        2172,
+        724
+      ],
+      "baseWidth": 543,
+      "frames": [
+        {
+          "state": "closed",
+          "rect": [
+            0,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            360,
+            665
+          ],
+          "bounds": [
+            87,
+            236,
+            635,
+            664
+          ]
+        },
+        {
+          "state": "open",
+          "rect": [
+            724,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            341,
+            665
+          ],
+          "bounds": [
+            66,
+            11,
+            673,
+            665
+          ]
+        },
+        {
+          "state": "bloom",
+          "rect": [
+            1448,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            342,
+            665
+          ],
+          "bounds": [
+            68,
+            11,
+            673,
+            665
+          ]
+        }
+      ],
+      "mouthOnOpen": [
+        329,
+        376
+      ]
+    },
+    {
+      "id": "03",
+      "tier": "稀有",
+      "name": "青铜宝箱",
+      "texture": "textures/03-稀有-青铜宝箱.png",
+      "textureSize": [
+        2172,
+        724
+      ],
+      "baseWidth": 515,
+      "frames": [
+        {
+          "state": "closed",
+          "rect": [
+            0,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            370,
+            679
+          ],
+          "bounds": [
+            90,
+            238,
+            628,
+            678
+          ]
+        },
+        {
+          "state": "open",
+          "rect": [
+            724,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            342,
+            680
+          ],
+          "bounds": [
+            66,
+            25,
+            669,
+            679
+          ]
+        },
+        {
+          "state": "bloom",
+          "rect": [
+            1448,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            329,
+            680
+          ],
+          "bounds": [
+            51,
+            25,
+            646,
+            679
+          ]
+        }
+      ],
+      "mouthOnOpen": [
+        323,
+        363
+      ]
+    },
+    {
+      "id": "04",
+      "tier": "史诗",
+      "name": "紫金宝箱",
+      "texture": "textures/04-史诗-紫金宝箱.png",
+      "textureSize": [
+        2172,
+        724
+      ],
+      "baseWidth": 539,
+      "frames": [
+        {
+          "state": "closed",
+          "rect": [
+            0,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            359,
+            664
+          ],
+          "bounds": [
+            87,
+            232,
+            627,
+            663
+          ]
+        },
+        {
+          "state": "open",
+          "rect": [
+            724,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            334,
+            664
+          ],
+          "bounds": [
+            59,
+            10,
+            668,
+            663
+          ]
+        },
+        {
+          "state": "bloom",
+          "rect": [
+            1448,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            331,
+            664
+          ],
+          "bounds": [
+            56,
+            10,
+            662,
+            663
+          ]
+        }
+      ],
+      "mouthOnOpen": [
+        330,
+        366
+      ]
+    },
+    {
+      "id": "05",
+      "tier": "传说",
+      "name": "鎏金宝箱",
+      "texture": "textures/05-传说-鎏金宝箱.png",
+      "textureSize": [
+        2172,
+        724
+      ],
+      "baseWidth": 560,
+      "frames": [
+        {
+          "state": "closed",
+          "rect": [
+            0,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            351,
+            680
+          ],
+          "bounds": [
+            64,
+            225,
+            646,
+            680
+          ]
+        },
+        {
+          "state": "open",
+          "rect": [
+            724,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            332,
+            680
+          ],
+          "bounds": [
+            50,
+            17,
+            691,
+            680
+          ]
+        },
+        {
+          "state": "bloom",
+          "rect": [
+            1448,
+            0,
+            724,
+            724
+          ],
+          "pivot": [
+            323,
+            681
+          ],
+          "bounds": [
+            42,
+            18,
+            683,
+            680
+          ]
+        }
+      ],
+      "mouthOnOpen": [
+        331,
+        374
+      ]
+    }
+  ],
+  "effect": {
+    "name": "一笔生花",
+    "texture": "textures/06-越级特效-一笔生花.png",
+    "textureSize": [
+      1254,
+      1254
+    ],
+    "pivot": [
+      597,
+      1060
+    ],
+    "layer": "over open",
+    "widthToBase": 1.07
+  }
+}

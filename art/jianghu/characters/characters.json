@@ -1,0 +1,912 @@
+{
+  "version": 2,
+  "units": "source pixels",
+  "origin": "top-left",
+  "rect": "x,y,width,height in texture",
+  "pivot": "x,y in frame, ground contact at center of stance",
+  "bounds": "left,top,right,bottom in frame inclusive (alpha >= 24)",
+  "portrait": "x,y,width,height in texture (suggested face crop)",
+  "eye": "rect in texture pixels, idle expression, x,y,width,height",
+  "characters": [
+    {
+      "id": "merchant",
+      "name": "行脚商人",
+      "texture": "textures/01-行脚商人.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 734,
+      "frames": [
+        {
+          "state": "idle",
+          "label": "候客",
+          "rect": [
+            0,
+            0,
+            610,
+            793
+          ],
+          "pivot": [
+            282,
+            761
+          ],
+          "bounds": [
+            142,
+            27,
+            537,
+            760
+          ]
+        },
+        {
+          "state": "stride",
+          "label": "负货",
+          "rect": [
+            610,
+            0,
+            681,
+            793
+          ],
+          "pivot": [
+            317,
+            754
+          ],
+          "bounds": [
+            72,
+            64,
+            587,
+            753
+          ]
+        },
+        {
+          "state": "interact",
+          "label": "亮货",
+          "rect": [
+            1291,
+            0,
+            692,
+            793
+          ],
+          "pivot": [
+            359,
+            764
+          ],
+          "bounds": [
+            93,
+            55,
+            574,
+            763
+          ]
+        }
+      ],
+      "portrait": [
+        153,
+        25,
+        240,
+        240
+      ],
+      "eye": {
+        "name": "笑弧眼",
+        "caption": "眼弧向上拱，见人先带三分笑。",
+        "rect": [
+          214,
+          115,
+          118,
+          54
+        ]
+      },
+      "marks": "褐色方帽、漆木货架、赭黄衣摆",
+      "note": "货架高过肩头，站定后托起一卷青绸。"
+    },
+    {
+      "id": "wanderer",
+      "name": "流浪侠客",
+      "texture": "textures/02-流浪侠客.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 763,
+      "frames": [
+        {
+          "state": "idle",
+          "label": "伫立",
+          "rect": [
+            0,
+            0,
+            577,
+            793
+          ],
+          "pivot": [
+            281,
+            774
+          ],
+          "bounds": [
+            145,
+            11,
+            490,
+            773
+          ]
+        },
+        {
+          "state": "stride",
+          "label": "赶路",
+          "rect": [
+            577,
+            0,
+            781,
+            793
+          ],
+          "pivot": [
+            323,
+            764
+          ],
+          "bounds": [
+            86,
+            19,
+            656,
+            763
+          ]
+        },
+        {
+          "state": "interact",
+          "label": "抱拳",
+          "rect": [
+            1358,
+            0,
+            625,
+            793
+          ],
+          "pivot": [
+            272,
+            776
+          ],
+          "bounds": [
+            124,
+            19,
+            515,
+            775
+          ]
+        }
+      ],
+      "portrait": [
+        137,
+        28,
+        240,
+        240
+      ],
+      "eye": {
+        "name": "柳叶眼",
+        "caption": "两头收尖，抱拳时仍留神四周。",
+        "rect": [
+          198,
+          118,
+          118,
+          54
+        ]
+      },
+      "marks": "藏蓝短披风、高马尾、白穗佩剑",
+      "note": "剑留鞘中，先停步，再向来人抱拳。"
+    },
+    {
+      "id": "outlaw",
+      "name": "拦路山贼",
+      "texture": "textures/03-拦路山贼.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 662,
+      "frames": [
+        {
+          "state": "idle",
+          "label": "盯梢",
+          "rect": [
+            0,
+            0,
+            564,
+            793
+          ],
+          "pivot": [
+            312,
+            762
+          ],
+          "bounds": [
+            21,
+            100,
+            492,
+            761
+          ]
+        },
+        {
+          "state": "stride",
+          "label": "逼近",
+          "rect": [
+            564,
+            0,
+            754,
+            793
+          ],
+          "pivot": [
+            414,
+            753
+          ],
+          "bounds": [
+            70,
+            144,
+            690,
+            752
+          ]
+        },
+        {
+          "state": "interact",
+          "label": "拦路",
+          "rect": [
+            1318,
+            0,
+            665,
+            793
+          ],
+          "pivot": [
+            342,
+            759
+          ],
+          "bounds": [
+            62,
+            108,
+            619,
+            758
+          ]
+        }
+      ],
+      "portrait": [
+        136,
+        90,
+        240,
+        240
+      ],
+      "eye": {
+        "name": "斜挑眼",
+        "caption": "一高一低，歪着头打量来人。",
+        "rect": [
+          176,
+          169,
+          162,
+          74
+        ]
+      },
+      "marks": "灰黑头巾、暗红短褂、短砍刀",
+      "note": "压低重心，一手举刀，一手示意来人止步。"
+    },
+    {
+      "id": "hermit",
+      "name": "隐世高人",
+      "texture": "textures/04-隐世高人.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 751,
+      "frames": [
+        {
+          "state": "idle",
+          "label": "拄杖",
+          "rect": [
+            0,
+            0,
+            566,
+            793
+          ],
+          "pivot": [
+            309,
+            770
+          ],
+          "bounds": [
+            91,
+            19,
+            483,
+            769
+          ]
+        },
+        {
+          "state": "stride",
+          "label": "缓行",
+          "rect": [
+            566,
+            0,
+            726,
+            793
+          ],
+          "pivot": [
+            372,
+            762
+          ],
+          "bounds": [
+            81,
+            27,
+            657,
+            761
+          ]
+        },
+        {
+          "state": "interact",
+          "label": "指路",
+          "rect": [
+            1292,
+            0,
+            691,
+            793
+          ],
+          "pivot": [
+            359,
+            766
+          ],
+          "bounds": [
+            67,
+            26,
+            548,
+            765
+          ]
+        }
+      ],
+      "portrait": [
+        154,
+        33,
+        240,
+        240
+      ],
+      "eye": {
+        "name": "卧弦眼",
+        "caption": "两笔浅弧，闭目听风。",
+        "rect": [
+          214,
+          116,
+          118,
+          54
+        ]
+      },
+      "marks": "霜白发髻、宽袖、葫芦木杖",
+      "note": "拄杖停步，换手持杖后伸臂指路。"
+    },
+    {
+      "id": "healer",
+      "name": "采药游医",
+      "texture": "textures/05-采药游医.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 758,
+      "frames": [
+        {
+          "state": "idle",
+          "label": "辨药",
+          "rect": [
+            0,
+            0,
+            594,
+            793
+          ],
+          "pivot": [
+            295,
+            775
+          ],
+          "bounds": [
+            107,
+            17,
+            504,
+            774
+          ]
+        },
+        {
+          "state": "stride",
+          "label": "寻草",
+          "rect": [
+            594,
+            0,
+            713,
+            793
+          ],
+          "pivot": [
+            344,
+            771
+          ],
+          "bounds": [
+            88,
+            37,
+            603,
+            770
+          ]
+        },
+        {
+          "state": "interact",
+          "label": "递药",
+          "rect": [
+            1307,
+            0,
+            676,
+            793
+          ],
+          "pivot": [
+            333,
+            776
+          ],
+          "bounds": [
+            109,
+            22,
+            521,
+            775
+          ]
+        }
+      ],
+      "portrait": [
+        147,
+        31,
+        240,
+        240
+      ],
+      "eye": {
+        "name": "弯月眼",
+        "caption": "两弯浅笑，递药时让人安心。",
+        "rect": [
+          208,
+          121,
+          118,
+          54
+        ]
+      },
+      "marks": "竹编药篓、浅绿衫、白瓷药瓶",
+      "note": "把药瓶托在两手之间，递给来人。"
+    },
+    {
+      "id": "villager",
+      "name": "普通百姓",
+      "texture": "textures/06-普通百姓.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 753,
+      "frames": [
+        {
+          "state": "idle",
+          "label": "歇脚",
+          "rect": [
+            0,
+            0,
+            573,
+            793
+          ],
+          "pivot": [
+            284,
+            773
+          ],
+          "bounds": [
+            61,
+            20,
+            463,
+            772
+          ]
+        },
+        {
+          "state": "stride",
+          "label": "赶集",
+          "rect": [
+            573,
+            0,
+            732,
+            793
+          ],
+          "pivot": [
+            343,
+            765
+          ],
+          "bounds": [
+            109,
+            25,
+            639,
+            764
+          ]
+        },
+        {
+          "state": "interact",
+          "label": "招呼",
+          "rect": [
+            1305,
+            0,
+            678,
+            793
+          ],
+          "pivot": [
+            282,
+            774
+          ],
+          "bounds": [
+            92,
+            21,
+            546,
+            773
+          ]
+        }
+      ],
+      "portrait": [
+        179,
+        15,
+        240,
+        240
+      ],
+      "eye": {
+        "name": "圆豆眼",
+        "caption": "两颗圆豆，见了生人有些好奇。",
+        "rect": [
+          240,
+          105,
+          118,
+          54
+        ]
+      },
+      "marks": "靛蓝短褂、卷边草帽、竹篮",
+      "note": "提着一篮青菜，举手招呼赶集的邻里。"
+    },
+    {
+      "id": "broker",
+      "name": "神秘商人",
+      "texture": "textures/07-神秘商人.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 782,
+      "frames": [
+        {
+          "state": "idle",
+          "label": "藏珍",
+          "rect": [
+            0,
+            0,
+            571,
+            793
+          ],
+          "pivot": [
+            274,
+            786
+          ],
+          "bounds": [
+            127,
+            4,
+            471,
+            785
+          ]
+        },
+        {
+          "state": "stride",
+          "label": "夜行",
+          "rect": [
+            571,
+            0,
+            801,
+            793
+          ],
+          "pivot": [
+            355,
+            779
+          ],
+          "bounds": [
+            99,
+            27,
+            711,
+            778
+          ]
+        },
+        {
+          "state": "interact",
+          "label": "示宝",
+          "rect": [
+            1372,
+            0,
+            611,
+            793
+          ],
+          "pivot": [
+            292,
+            786
+          ],
+          "bounds": [
+            89,
+            40,
+            516,
+            785
+          ]
+        }
+      ],
+      "portrait": [
+        175,
+        20,
+        240,
+        240
+      ],
+      "eye": {
+        "name": "琥珀独眸",
+        "caption": "帽檐遮半面，只露一线金光。",
+        "rect": [
+          236,
+          110,
+          118,
+          54
+        ]
+      },
+      "marks": "压檐黑笠、紫黑罩袍、铜扣背匣",
+      "note": "站定，摊开手心，亮出一枚系着红穗的玉环。"
+    },
+    {
+      "id": "wounded",
+      "name": "负伤剑客",
+      "texture": "textures/08-负伤剑客.png",
+      "size": [
+        1981,
+        793
+      ],
+      "referenceHeight": 742,
+      "frames": [
+        {
+          "state": "idle",
+          "label": "护肩",
+          "rect": [
+            0,
+            0,
+            592,
+            793
+          ],
+          "pivot": [
+            337,
+            778
+          ],
+          "bounds": [
+            129,
+            36,
+            507,
+            777
+          ]
+        },
+        {
+          "state": "stride",
+          "label": "跛行",
+          "rect": [
+            592,
+            0,
+            700,
+            793
+          ],
+          "pivot": [
+            368,
+            778
+          ],
+          "bounds": [
+            83,
+            56,
+            605,
+            777
+          ]
+        },
+        {
+          "state": "interact",
+          "label": "求助",
+          "rect": [
+            1292,
+            0,
+            689,
+            793
+          ],
+          "pivot": [
+            320,
+            778
+          ],
+          "bounds": [
+            93,
+            277,
+            620,
+            777
+          ]
+        }
+      ],
+      "portrait": [
+        124,
+        77,
+        240,
+        240
+      ],
+      "eye": {
+        "name": "半阖眼",
+        "caption": "一眼紧闭，勉强抬眼向人求助。",
+        "rect": [
+          180,
+          164,
+          128,
+          59
+        ]
+      },
+      "marks": "褪色赤袍、斜缠白布、拄地长剑",
+      "note": "单膝跪下，长剑撑地，向过路人伸手求援。"
+    },
+    {
+      "id": "disciple",
+      "name": "正派侠客",
+      "texture": "textures/09-正派侠客.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 779,
+      "frames": [
+        {
+          "state": "idle",
+          "label": "守礼",
+          "rect": [
+            0,
+            0,
+            559,
+            793
+          ],
+          "pivot": [
+            265,
+            782
+          ],
+          "bounds": [
+            138,
+            3,
+            479,
+            781
+          ]
+        },
+        {
+          "state": "stride",
+          "label": "巡行",
+          "rect": [
+            559,
+            0,
+            750,
+            793
+          ],
+          "pivot": [
+            321,
+            778
+          ],
+          "bounds": [
+            78,
+            6,
+            681,
+            777
+          ]
+        },
+        {
+          "state": "interact",
+          "label": "请行",
+          "rect": [
+            1309,
+            0,
+            674,
+            793
+          ],
+          "pivot": [
+            302,
+            782
+          ],
+          "bounds": [
+            67,
+            6,
+            526,
+            781
+          ]
+        }
+      ],
+      "portrait": [
+        130,
+        40,
+        240,
+        240
+      ],
+      "eye": {
+        "name": "平锋眼",
+        "caption": "眼形平直，抬手请行时目光不移。",
+        "rect": [
+          191,
+          130,
+          118,
+          54
+        ]
+      },
+      "marks": "白衣青襟、银冠、佩剑",
+      "note": "剑仍在鞘中，伸出手掌请对方先行。"
+    },
+    {
+      "id": "renegade",
+      "name": "邪派高手",
+      "texture": "textures/10-邪派高手.png",
+      "size": [
+        1983,
+        793
+      ],
+      "referenceHeight": 786,
+      "frames": [
+        {
+          "state": "idle",
+          "label": "审视",
+          "rect": [
+            0,
+            0,
+            552,
+            793
+          ],
+          "pivot": [
+            268,
+            790
+          ],
+          "bounds": [
+            45,
+            4,
+            482,
+            789
+          ]
+        },
+        {
+          "state": "stride",
+          "label": "潜行",
+          "rect": [
+            552,
+            0,
+            807,
+            793
+          ],
+          "pivot": [
+            333,
+            784
+          ],
+          "bounds": [
+            69,
+            52,
+            732,
+            783
+          ]
+        },
+        {
+          "state": "interact",
+          "label": "亮刃",
+          "rect": [
+            1359,
+            0,
+            624,
+            793
+          ],
+          "pivot": [
+            259,
+            791
+          ],
+          "bounds": [
+            74,
+            10,
+            578,
+            790
+          ]
+        }
+      ],
+      "portrait": [
+        126,
+        33,
+        240,
+        240
+      ],
+      "eye": {
+        "name": "焰钩眼",
+        "caption": "眼尾挑出一缕朱红，形似刀尖。",
+        "rect": [
+          177,
+          115,
+          138,
+          63
+        ]
+      },
+      "marks": "黑金长衣、暗红内衬、弯刃",
+      "note": "弯刀由身侧提到眼前，刀刃朝外。"
+    }
+  ]
+}

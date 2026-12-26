@@ -12,7 +12,7 @@ import {advanceFootfalls} from './footfalls.js';
 import {player} from '../equipment.js';
 import {plainSeries,schoolOf,dressed,empty,trials,settle} from './loot.js';
 
-import {SealWaves,tickHazards,RADIUS} from './duel.js';
+import {SealWaves,tickHazards,RADIUS,PRACTICE_RADIUS} from './duel.js';
 export {RADIUS};
 const {cos,sin,hypot}=Math;
 const tierHistory=[1,0,2,1,4,3,1,0,4,2,3,0,1,4,3,2,0,1,2,3];
@@ -23,20 +23,24 @@ export function example(d){
 const noTargets=[];
 class Clearing{
   seed='red-maple';props=[];animals=[];
+  constructor(radius){
+    this.radius=radius;
+    this.limitSight=radius>PRACTICE_RADIUS;
+  }
   // The circle, not the rectangular illustration, defines playable space.
   // Far landmarks are outside it and are never selected by auto-aim.
   stream(){}renew(){}wildlife(){}near(){return noTargets}
   river(){return -1}
   separate(e,r){
-    const limit=RADIUS-r*.68,dist=hypot(e.x,e.y);
+    const limit=this.radius-r*.68,dist=hypot(e.x,e.y);
     if(dist>limit){e.x*=limit/dist;e.y*=limit/dist}
   }
 }
 export class SealTrial extends Game{
-  constructor(d=0,{gear=empty(),series=null,sound=()=>{},reduced=false,travel=null,style=0,sword=0,glamour=travel?.kit?.book?.glamour}={}){
+  constructor(d=0,{gear=empty(),series=null,sound=()=>{},reduced=false,travel=null,style=0,sword=0,glamour=travel?.kit?.book?.glamour,radius=RADIUS}={}){
     super({seed:'red-maple',quiet:true,sound});
     this.tier=d;this.rule=trials[d];this.quiet=false;this.started=true;
-    this.land=new Clearing();this.waves=new SealWaves(d);this.ring=RADIUS;
+    this.land=new Clearing(radius);this.waves=new SealWaves(d);this.ring=radius;
     this.series=(series??travel?.kit?.series??plainSeries()).slice();
     this.crack=null;this.attacks={};
     let visualMask=gear.slice(0,5).reduce((bits,q,i)=>q<0?bits:bits|(1<<i),0);
@@ -72,6 +76,18 @@ export class SealTrial extends Game{
   grant(){}
   // A full XP bar belongs to the overworld. Trials never present level-up cards.
   advanceLevel(){return false}
+  followArena(){
+    // Preserve the old screen offset at the rim. The extra ground becomes
+    // camera travel, leaving the projected size of every fighter unchanged.
+    const k=PRACTICE_RADIUS/this.ring;
+    this.cam.x=this.p.x*(1-.905*k);
+    this.cam.y=this.p.y*(1-.903*k)-39/DEPTH;
+    // Keep the maple shrine in the opening shot. Release the offset towards
+    // either rim, leaving the same escape space for north and south dodges.
+    if(this.waves instanceof SealWaves){
+      this.cam.y-=(this.ring-PRACTICE_RADIUS)*.56*(1-(this.p.y/this.ring)**2);
+    }
+  }
   step(input=NEUTRAL){
     if(this.status!=='fighting')return;
     if(input.sword===3&&this.gear[5]>=0)this.p.swap=this.steel;
@@ -85,7 +101,7 @@ export class SealTrial extends Game{
       if(this.waves.defeated)this.mark=null;
       tickHazards(this);
     }
-    this.cam.x=.095*this.p.x;this.cam.y=.097*this.p.y-39/DEPTH;
+    this.followArena();
     // A rush originating near the rim may end just outside the ward.
     for(const e of this.foes)if(!e.dead&&!e.move&&!e.withdraw)this.land.separate(e,e.r);
     if(this.p.down||this.stats.downs){this.status='lost';return}

@@ -1,0 +1,792 @@
+{
+  "version": 2,
+  "state": "intact",
+  "origin": "top-left",
+  "units": "source px",
+  "rect": "x,y,width,height in texture",
+  "bounds": "left,top,right,bottom in rect, inclusive, alpha >= 32",
+  "pivot": "x,y in rect, centre of base at ground line",
+  "heightRatio": "visible height relative to standing character, including vegetation",
+  "regions": [
+    {
+      "zone": "field",
+      "region": "芦花原",
+      "motif": "芦花 · 浅碧",
+      "texture": "textures/01-芦花原.png",
+      "textureSize": [
+        1536,
+        1024
+      ],
+      "stones": [
+        {
+          "id": "field_s_a",
+          "name": "卵石",
+          "size": "small",
+          "variant": "A",
+          "heightRatio": 0.4,
+          "rect": [
+            65,
+            263,
+            321,
+            157
+          ],
+          "bounds": [
+            8,
+            8,
+            312,
+            148
+          ],
+          "pivot": [
+            156,
+            149
+          ],
+          "visibleHeight": 141
+        },
+        {
+          "id": "field_s_b",
+          "name": "卧石",
+          "size": "small",
+          "variant": "B",
+          "heightRatio": 0.4,
+          "rect": [
+            36,
+            731,
+            359,
+            146
+          ],
+          "bounds": [
+            8,
+            8,
+            350,
+            137
+          ],
+          "pivot": [
+            178,
+            138
+          ],
+          "visibleHeight": 130
+        },
+        {
+          "id": "field_m_a",
+          "name": "双肩",
+          "size": "medium",
+          "variant": "A",
+          "heightRatio": 0.8,
+          "rect": [
+            432,
+            156,
+            472,
+            269
+          ],
+          "bounds": [
+            8,
+            8,
+            463,
+            260
+          ],
+          "pivot": [
+            234,
+            261
+          ],
+          "visibleHeight": 253
+        },
+        {
+          "id": "field_m_b",
+          "name": "覆斗",
+          "size": "medium",
+          "variant": "B",
+          "heightRatio": 0.8,
+          "rect": [
+            449,
+            636,
+            454,
+            251
+          ],
+          "bounds": [
+            8,
+            8,
+            445,
+            242
+          ],
+          "pivot": [
+            215,
+            243
+          ],
+          "visibleHeight": 235
+        },
+        {
+          "id": "field_l_a",
+          "name": "拱背",
+          "size": "large",
+          "variant": "A",
+          "heightRatio": 1.5,
+          "rect": [
+            947,
+            113,
+            540,
+            318
+          ],
+          "bounds": [
+            8,
+            8,
+            531,
+            309
+          ],
+          "pivot": [
+            266,
+            310
+          ],
+          "visibleHeight": 302
+        },
+        {
+          "id": "field_l_b",
+          "name": "倚云",
+          "size": "large",
+          "variant": "B",
+          "heightRatio": 1.5,
+          "rect": [
+            961,
+            530,
+            529,
+            359
+          ],
+          "bounds": [
+            8,
+            8,
+            520,
+            350
+          ],
+          "pivot": [
+            266,
+            351
+          ],
+          "visibleHeight": 343
+        }
+      ]
+    },
+    {
+      "zone": "hills",
+      "region": "千叠岭",
+      "motif": "青崖 · 松岚",
+      "texture": "textures/02-千叠岭.png",
+      "textureSize": [
+        1536,
+        1024
+      ],
+      "stones": [
+        {
+          "id": "hills_s_a",
+          "name": "斜脊",
+          "size": "small",
+          "variant": "A",
+          "heightRatio": 0.4,
+          "rect": [
+            105,
+            255,
+            314,
+            191
+          ],
+          "bounds": [
+            8,
+            8,
+            305,
+            182
+          ],
+          "pivot": [
+            153,
+            183
+          ],
+          "visibleHeight": 175
+        },
+        {
+          "id": "hills_s_b",
+          "name": "苔阶",
+          "size": "small",
+          "variant": "B",
+          "heightRatio": 0.4,
+          "rect": [
+            73,
+            732,
+            343,
+            167
+          ],
+          "bounds": [
+            8,
+            8,
+            334,
+            158
+          ],
+          "pivot": [
+            160,
+            159
+          ],
+          "visibleHeight": 151
+        },
+        {
+          "id": "hills_m_a",
+          "name": "青崖",
+          "size": "medium",
+          "variant": "A",
+          "heightRatio": 0.8,
+          "rect": [
+            506,
+            135,
+            409,
+            326
+          ],
+          "bounds": [
+            8,
+            8,
+            400,
+            317
+          ],
+          "pivot": [
+            206,
+            318
+          ],
+          "visibleHeight": 310
+        },
+        {
+          "id": "hills_m_b",
+          "name": "叠台",
+          "size": "medium",
+          "variant": "B",
+          "heightRatio": 0.8,
+          "rect": [
+            483,
+            641,
+            423,
+            265
+          ],
+          "bounds": [
+            8,
+            8,
+            414,
+            256
+          ],
+          "pivot": [
+            213,
+            257
+          ],
+          "visibleHeight": 249
+        },
+        {
+          "id": "hills_l_a",
+          "name": "松岚",
+          "size": "large",
+          "variant": "A",
+          "heightRatio": 1.5,
+          "rect": [
+            984,
+            78,
+            523,
+            395
+          ],
+          "bounds": [
+            8,
+            8,
+            514,
+            386
+          ],
+          "pivot": [
+            246,
+            387
+          ],
+          "visibleHeight": 379
+        },
+        {
+          "id": "hills_l_b",
+          "name": "双峦",
+          "size": "large",
+          "variant": "B",
+          "heightRatio": 1.5,
+          "rect": [
+            997,
+            552,
+            537,
+            369
+          ],
+          "bounds": [
+            8,
+            8,
+            528,
+            360
+          ],
+          "pivot": [
+            248,
+            361
+          ],
+          "visibleHeight": 353
+        }
+      ]
+    },
+    {
+      "zone": "forest",
+      "region": "松风林",
+      "motif": "苔衣 · 松针",
+      "texture": "textures/03-松风林.png",
+      "textureSize": [
+        1536,
+        1024
+      ],
+      "stones": [
+        {
+          "id": "forest_s_a",
+          "name": "苔包",
+          "size": "small",
+          "variant": "A",
+          "heightRatio": 0.4,
+          "rect": [
+            83,
+            267,
+            303,
+            193
+          ],
+          "bounds": [
+            8,
+            8,
+            294,
+            184
+          ],
+          "pivot": [
+            145,
+            185
+          ],
+          "visibleHeight": 177
+        },
+        {
+          "id": "forest_s_b",
+          "name": "松枕",
+          "size": "small",
+          "variant": "B",
+          "heightRatio": 0.4,
+          "rect": [
+            34,
+            707,
+            369,
+            205
+          ],
+          "bounds": [
+            8,
+            8,
+            360,
+            196
+          ],
+          "pivot": [
+            186,
+            197
+          ],
+          "visibleHeight": 189
+        },
+        {
+          "id": "forest_m_a",
+          "name": "青鞍",
+          "size": "medium",
+          "variant": "A",
+          "heightRatio": 0.8,
+          "rect": [
+            456,
+            163,
+            432,
+            300
+          ],
+          "bounds": [
+            8,
+            8,
+            423,
+            291
+          ],
+          "pivot": [
+            216,
+            292
+          ],
+          "visibleHeight": 284
+        },
+        {
+          "id": "forest_m_b",
+          "name": "沉鼓",
+          "size": "medium",
+          "variant": "B",
+          "heightRatio": 0.8,
+          "rect": [
+            444,
+            620,
+            415,
+            307
+          ],
+          "bounds": [
+            8,
+            8,
+            406,
+            298
+          ],
+          "pivot": [
+            202,
+            299
+          ],
+          "visibleHeight": 291
+        },
+        {
+          "id": "forest_l_a",
+          "name": "松根",
+          "size": "large",
+          "variant": "A",
+          "heightRatio": 1.5,
+          "rect": [
+            938,
+            56,
+            546,
+            418
+          ],
+          "bounds": [
+            8,
+            8,
+            537,
+            409
+          ],
+          "pivot": [
+            271,
+            410
+          ],
+          "visibleHeight": 402
+        },
+        {
+          "id": "forest_l_b",
+          "name": "伏虎",
+          "size": "large",
+          "variant": "B",
+          "heightRatio": 1.5,
+          "rect": [
+            902,
+            589,
+            599,
+            335
+          ],
+          "bounds": [
+            8,
+            8,
+            590,
+            326
+          ],
+          "pivot": [
+            294,
+            327
+          ],
+          "visibleHeight": 319
+        }
+      ]
+    },
+    {
+      "zone": "bowl",
+      "region": "落霞盆地",
+      "motif": "风蚀 · 丹霞",
+      "texture": "textures/04-落霞盆地.png",
+      "textureSize": [
+        1536,
+        1024
+      ],
+      "stones": [
+        {
+          "id": "bowl_s_a",
+          "name": "赤片",
+          "size": "small",
+          "variant": "A",
+          "heightRatio": 0.4,
+          "rect": [
+            58,
+            249,
+            347,
+            160
+          ],
+          "bounds": [
+            8,
+            8,
+            338,
+            151
+          ],
+          "pivot": [
+            150,
+            152
+          ],
+          "visibleHeight": 144
+        },
+        {
+          "id": "bowl_s_b",
+          "name": "蚀谷",
+          "size": "small",
+          "variant": "B",
+          "heightRatio": 0.4,
+          "rect": [
+            89,
+            691,
+            302,
+            210
+          ],
+          "bounds": [
+            8,
+            8,
+            293,
+            201
+          ],
+          "pivot": [
+            142,
+            202
+          ],
+          "visibleHeight": 194
+        },
+        {
+          "id": "bowl_m_a",
+          "name": "叠霞",
+          "size": "medium",
+          "variant": "A",
+          "heightRatio": 0.8,
+          "rect": [
+            478,
+            142,
+            410,
+            275
+          ],
+          "bounds": [
+            8,
+            8,
+            401,
+            266
+          ],
+          "pivot": [
+            204,
+            267
+          ],
+          "visibleHeight": 259
+        },
+        {
+          "id": "bowl_m_b",
+          "name": "斜帆",
+          "size": "medium",
+          "variant": "B",
+          "heightRatio": 0.8,
+          "rect": [
+            448,
+            547,
+            460,
+            349
+          ],
+          "bounds": [
+            8,
+            8,
+            451,
+            340
+          ],
+          "pivot": [
+            207,
+            341
+          ],
+          "visibleHeight": 333
+        },
+        {
+          "id": "bowl_l_a",
+          "name": "孤垒",
+          "size": "large",
+          "variant": "A",
+          "heightRatio": 1.5,
+          "rect": [
+            944,
+            66,
+            543,
+            356
+          ],
+          "bounds": [
+            8,
+            8,
+            534,
+            347
+          ],
+          "pivot": [
+            270,
+            348
+          ],
+          "visibleHeight": 340
+        },
+        {
+          "id": "bowl_l_b",
+          "name": "风塔",
+          "size": "large",
+          "variant": "B",
+          "heightRatio": 1.5,
+          "rect": [
+            978,
+            491,
+            496,
+            426
+          ],
+          "bounds": [
+            8,
+            8,
+            487,
+            417
+          ],
+          "pivot": [
+            252,
+            418
+          ],
+          "visibleHeight": 410
+        }
+      ]
+    },
+    {
+      "zone": "bamboo",
+      "region": "听雨竹海",
+      "motif": "竹影 · 雨痕",
+      "texture": "textures/05-听雨竹海.png",
+      "textureSize": [
+        1536,
+        1024
+      ],
+      "stones": [
+        {
+          "id": "bamboo_s_a",
+          "name": "雨砚",
+          "size": "small",
+          "variant": "A",
+          "heightRatio": 0.4,
+          "rect": [
+            86,
+            296,
+            301,
+            163
+          ],
+          "bounds": [
+            8,
+            8,
+            292,
+            154
+          ],
+          "pivot": [
+            138,
+            155
+          ],
+          "visibleHeight": 147
+        },
+        {
+          "id": "bamboo_s_b",
+          "name": "青笋",
+          "size": "small",
+          "variant": "B",
+          "heightRatio": 0.4,
+          "rect": [
+            100,
+            685,
+            286,
+            244
+          ],
+          "bounds": [
+            8,
+            8,
+            277,
+            235
+          ],
+          "pivot": [
+            135,
+            236
+          ],
+          "visibleHeight": 228
+        },
+        {
+          "id": "bamboo_m_a",
+          "name": "墨池",
+          "size": "medium",
+          "variant": "A",
+          "heightRatio": 0.8,
+          "rect": [
+            477,
+            194,
+            412,
+            278
+          ],
+          "bounds": [
+            8,
+            8,
+            403,
+            269
+          ],
+          "pivot": [
+            203,
+            270
+          ],
+          "visibleHeight": 262
+        },
+        {
+          "id": "bamboo_m_b",
+          "name": "听泉",
+          "size": "medium",
+          "variant": "B",
+          "heightRatio": 0.8,
+          "rect": [
+            459,
+            589,
+            428,
+            347
+          ],
+          "bounds": [
+            8,
+            8,
+            419,
+            338
+          ],
+          "pivot": [
+            223,
+            339
+          ],
+          "visibleHeight": 331
+        },
+        {
+          "id": "bamboo_l_a",
+          "name": "翠屏",
+          "size": "large",
+          "variant": "A",
+          "heightRatio": 1.5,
+          "rect": [
+            954,
+            38,
+            540,
+            448
+          ],
+          "bounds": [
+            8,
+            8,
+            531,
+            439
+          ],
+          "pivot": [
+            264,
+            440
+          ],
+          "visibleHeight": 432
+        },
+        {
+          "id": "bamboo_l_b",
+          "name": "滴檐",
+          "size": "large",
+          "variant": "B",
+          "heightRatio": 1.5,
+          "rect": [
+            943,
+            566,
+            557,
+            367
+          ],
+          "bounds": [
+            8,
+            8,
+            548,
+            358
+          ],
+          "pivot": [
+            265,
+            359
+          ],
+          "visibleHeight": 351
+        }
+      ]
+    }
+  ]
+}

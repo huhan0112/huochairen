@@ -3,8 +3,10 @@ import {Renderer} from './render.js';
 import {paintFootfalls} from './seal/footfalls.js';
 import {DEPTH,TAU,clamp,ease} from './math.js';
 import {offscreen,oval,line,poly,glow} from './paint.js';
-import {swellProgress} from './tide-trial.js';
+import {swellProgress,TIDE_EYES} from './tide-trial.js';
 const {sin,cos,PI,min,max,hypot}=Math;
+// Source-space radius of the cached timber, stone and bronze illustrations.
+const PLATE_RADIUS=336;
 const stroke=(c,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.stroke()};
 function arc(c,x,y,r,start,end,col,w){
   c.beginPath();c.arc(x,y,r,start,end);stroke(c,col,w);
@@ -43,9 +45,9 @@ function planks(c,r){
     for(let v=-280;v<275;v+=6)line(c,[[sx-4,v-2],[sx+4,v+2]],'#5d4931b5',1.8);
   }
 }
-function waterSeal(c){
-  for(const sign of [-1,1]){
-    c.save();c.translate(sign*201,-26);
+function waterSeal(c,scale){
+  for(const [x,y] of TIDE_EYES){
+    c.save();c.scale(1/scale,1/scale);c.translate(x,y);
     for(let k=0;k<7;k++){
       const d=47+16*k;
       arc(c,0,0,d,.2*k,PI*1.55+.2*k,'#185f5960',2);
@@ -104,7 +106,7 @@ function stays(c,index,r){
     c.restore();
   }
 }
-function platform(index,art){
+function platform(index,art,scale){
   const plate=offscreen(1640,1320),c=plate.getContext('2d');
   c.scale(2,2);c.translate(410,319);c.scale(1,DEPTH);
   const r=alea('tide-floor',index);
@@ -117,7 +119,7 @@ function platform(index,art){
     for(let j=-7;j<7;j++)for(let i=-6;i<=6;i++){
       tile(c,(i+(j%2)*.5)*98,j*58,97,57,r);
     }
-    c.fillStyle='#499d9285';c.fillRect(-360,-360,720,720);waterSeal(c);
+    c.fillStyle='#499d9285';c.fillRect(-360,-360,720,720);waterSeal(c,scale);
   }
   if(index===2)bronze(c,r);
   c.globalCompositeOperation='multiply';c.globalAlpha=.31;
@@ -147,7 +149,7 @@ function platform(index,art){
     if(i%3===0)line(c,[[x,y],[x+r()*9,y+8],[x-2+r()*6,y+16]],'#5144385c',1.6);
     else oval(c,x,y,2+r()*8,1+r()*2,r()<.5?'#89754e65':'#485d4447',a);
   }
-  c.restore();arc(c,0,0,336,0,TAU,'#fff0b6dd',2.2);
+  c.restore();arc(c,0,0,PLATE_RADIUS,0,TAU,'#fff0b6dd',2.2);
   return plate;
 }
 function eye(c,g,e,art){
@@ -243,7 +245,9 @@ function keeper(c,g,e){
 }
 class FerryPaper{
   constructor(art,g){
-    this.land=g.land;this.art=art;this.plate=platform(g.index,art);
+    this.land=g.land;this.art=art;
+    this.plateScale=g.ring/PLATE_RADIUS;
+    this.plate=platform(g.index,art,this.plateScale);
     const r=alea('tidewater');this.wakes=Array.from({length:125},()=>[r()-.5,r()-.5,r(),r()]);
   }
   scatter(){}
@@ -257,6 +261,9 @@ class FerryPaper{
     const t=g.fx.reduced?0:g.time;
     c.save();
     const bg=this.art.landscape.portal;
+    // Parallax the far bank just enough to keep the water painting behind
+    // the entire viewport at the farthest reachable points of the platform.
+    c.save();c.translate(g.cam.x*.8,g.cam.y*DEPTH*.8);
     const width=w*1.25,height=max(h*1.35,width*.48);
     const [left,top,span]=[[.31,.33,.69],[.34,.10,.61],[.31,0,.69]][g.index];
     c.drawImage(bg,Math.round(bg.width*left),Math.round(bg.height*top),Math.round(bg.width*span),Math.round(bg.height*(1-top)),-width*.5,-height*.54,width,height);
@@ -270,11 +277,13 @@ class FerryPaper{
       const dx=x*w*1.2+sin(a*31+t)*9,dy=y*h*.61+124;
       line(c,[[dx,dy],[dx+14*b+9,dy+sin(t*1.3+a*11)*1.6]],'rgba(220,255,242,'+(.15+a*.44)+')',.8+b);
     }
-    c.drawImage(this.plate,-410,-319,820,660);
+    c.restore();
+    const scale=this.plateScale;
+    c.drawImage(this.plate,-410*scale,-319*scale,820*scale,660*scale);
     for(let i=0;i<8;i++){
       c.save();c.scale(1,DEPTH);
       const a=t*.081+i*TAU/8;
-      arc(c,0,0,330,a,a+.41,['#fce5ab','#95f6e5','#ffda7e'][g.index],3.7);c.restore();
+      arc(c,0,0,g.ring-6,a,a+.41,['#fce5ab','#95f6e5','#ffda7e'][g.index],3.7);c.restore();
     }
     paintFootfalls(c,g,()=>{});
     for(const s of g.waves.swells){
