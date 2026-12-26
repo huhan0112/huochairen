@@ -1,5 +1,9 @@
 # 画中行 · 0.14.0-integration.1
 
+**[开发进度、后续任务与注意事项](docs/0.14.0/开发进度与后续任务.md)** · [道旁遗囊过肩样稿](src/study/dialogue/README.md) · [十二套行装对照](docs/0.14.0/画面/道旁遗囊-十二行装.jpg)
+
+前四阶段已接入。主游戏按 F 仍使用原事件面板。过肩对话可单独运行 `npm run build:dialogue` 构建，打开 `dist/study/Riverside.html` 查看。样稿不写画卷。
+
 **电脑端整合预览，尚未做合并后测试。** 稳定版仍为 0.12.0 风引六式。先运行 `npm ci` 和 `npm run build:preview`，打开 `dist/preview-integration/index.html` 选择入口。下文的常规构建路径指默认输出。
 
 - **山野与修习**　预览目录的主游戏 `Inkbound.html` 读写隔离画卷，已接入十级沉钟渡、二十级断风崖和三十级烬炉关。另有练剑场 `Practice.html` 和独立守印 `MapleSeal.html`。
