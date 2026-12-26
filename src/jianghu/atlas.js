@@ -5,8 +5,9 @@ const cache=new Map();
 const surfaceMarks=new Map();
 let pending;
 export const definition=id=>frames[id];
+export const plateFor=id=>cache.get(id);
 export const catalogue=()=>Object.values(frames);
-export function loadBook(){
+export function loadBook(native=new Set()){
   if(typeof INK_JIANGHU==='undefined')return Promise.resolve();
   if(pending)return pending;
   const urls=INK_JIANGHU.urls;
@@ -22,7 +23,7 @@ export function loadBook(){
         const limit=f.group==='guard'||f.id==='paper'?1024:
           f.sheet==='characters'||f.sheet==='actors'||f.sheet==='effect'?420:
           f.sheet==='combat'?340:292;
-        const scale=Math.min(1,limit/Math.max(w,h));
+        const scale=native.has(f.id)?1:Math.min(1,limit/Math.max(w,h));
         const plate=document.createElement('canvas');
         plate.width=Math.ceil(w*scale);plate.height=Math.ceil(h*scale);
         const c=plate.getContext('2d',{willReadFrequently:true});

@@ -21,6 +21,8 @@ test('legacy drill samples stay neutral through refresh and weapon switches',()=
     assert.equal(g.p.school,-1);g.refreshGear();assert.equal(g.p.school,-1);
     assert.equal(g.run.stats.speed,250);
     g.step({...NEUTRAL,sword:1,click:true});
+    assert.equal(g.p.weapon.art,'weight');assert.equal(g.p.action,null);
+    g.step(NEUTRAL); // The buffered click follows the swap on the next tick.
     assert.equal(g.p.action.school,-1);assert.equal(g.p.action.sample,group);
   }
 });

@@ -124,10 +124,14 @@ test('swapping does not change live blade length mid-cut',()=>{
   close(hypot(...sub(g.p.pose.blade.tip,g.p.pose.blade.guard)),SWORDS[1].length);
 });
 test('five enemy roles can telegraph, wound and be killed; defeat returns to play',()=>{
-  for(const k of [0,1,2,3,4]){
+  // Spawn at each role's field unlock level. A close archer must retreat
+  // before drawing, so give this one a clear firing lane from the start.
+  for(const [k,level,x,move] of [[0,1,40,'knife'],[1,1,40,'pounce'],[2,16,162,'quake'],
+    [3,10,228,'arrow'],[4,10,40,'shield']]){
     const g=bare();g.quiet=false;g.started=true;g.spawnIn=800;
-    const foe=spawn(g,40,0,k,true);
-    advance(g,4);assert.equal(foe.state,'wind');
+    g.run.history=Array.from({length:level-1},()=>[0,0]);
+    const foe=spawn(g,x,0,k,true);
+    advance(g,4);assert.equal(foe.state,'wind','role '+k);assert.equal(foe.move?.kind,move);
     advance(g,176);assert.ok(g.stats.hurt>0,'role '+k);
     g.run.stats.power=2000;
     for(let i=0;i<530&&!foe.dead;i++){
@@ -186,12 +190,19 @@ test('joint lengths, exposed blade and foot plant do not drift at 120 Hz',()=>{
 });
 test('opposite-turn combos cannot flip 180 degrees in one simulation tick',()=>{
   for(const w of [0,1,2]){
-    const g=bare();let peak=0;
+    // Compare the same weapon on both sides of every tick. A swap changes
+    // the length and grip before the first attack can start.
+    const g=bare();advance(g,1,{sword:w});assert.equal(g.p.weapon,SWORDS[w]);
+    let peak=0,reversed=false;
     for(let i=0;i<1700;i++){
-      const b=g.p.pose.blade.tip;
-      advance(g,1,{fire:true,sword:w,aim:i%60<30?0:PI});
-      peak=Math.max(peak,hypot(...sub(g.p.pose.blade.tip,b)));
+      const b=g.p.pose.blade;
+      advance(g,1,{fire:true,aim:i%60<30?0:PI});
+      const next=g.p.pose.blade;
+      peak=Math.max(peak,hypot(...sub(next.tip,b.tip)));
+      assert.ok(hypot(...sub(next.dir,b.dir))<1,'blade rotated by at least 60° in one tick');
+      if(g.p.action?.dir===PI)reversed=true;
     }
+    assert.ok(reversed,'combo never turned around');
     assert.ok(peak<70,'blade jump '+peak);
   }
 });

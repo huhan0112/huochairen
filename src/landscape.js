@@ -41,7 +41,7 @@ export async function loadLandscape(){
     bell:[stamp(a,[95,54,513,399],.62),stamp(b,[572,547,493,390],.67)],
     jetty:stamp(a,[84,41,521,421],.72),water:stamp(b,[0,609,666,388])
   };
-  return {parts,portal,materials};
+  return {parts,portal,materials,story:{doctor:a,villager:b,injured:c}};
 }
 
 export function drawFerry(c,g,art,s){

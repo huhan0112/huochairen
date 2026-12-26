@@ -177,6 +177,24 @@ test('compressed map roundtrips signed coordinates, sparse indices and partial d
   const packed=pack(m);assert.deepEqual(unpack(JSON.parse(JSON.stringify(packed))),m);
   assert.ok(JSON.stringify(packed).length<JSON.stringify([...m]).length*.5);
 });
+test('two tabs saving identical bytes share one revision and can continue from it',t=>{
+  t.mock.method(Date,'now',()=>1700000000000);
+  let writes=0;
+  const mem=new Map(),io={getItem:k=>mem.get(k)??null,setItem:(k,v)=>{writes++;mem.set(k,v)}};
+  const a=new Archive(io),b=new Archive(io);
+  a.open(0,null);a.save(new Game({seed:'Identical'}));
+  const file=a.read(0),left=restore(file.data),right=restore(file.data);
+  b.open(0,file.raw);left.age=right.age=43;
+  a.save(left);
+  const saved=a.read(0),before=writes;
+  assert.equal(saved.data.scroll.revision,file.data.scroll.revision+1);
+  b.save(right);
+  assert.equal(writes,before);assert.equal(b.read(0).raw,saved.raw);
+  assert.equal(right.scroll.revision,saved.data.scroll.revision);
+  right.age=44;b.save(right);
+  const next=a.read(0).data;
+  assert.equal(next.age,44);assert.equal(next.scroll.revision,saved.data.scroll.revision+1);
+});
 test('slot isolation, portable imports, no overwrite, stale-tab protection, malformed saves',()=>{
   const mem=new Map(),io={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
   const a=new Archive(io),b=new Archive(io);
@@ -187,7 +205,10 @@ test('slot isolation, portable imports, no overwrite, stale-tab protection, malf
   assert.throws(()=>validate({...file.data,schema:4}));
   assert.throws(()=>validate({...file.data,run:{history:[[5,1]],choices:null,xp:0}}));
   assert.equal(a.read(1).data.seed,'River');
-  g.age=43;b.save(g);assert.throws(()=>a.save(g));assert.throws(()=>a.remove(0,file.raw));
+  // Each tab has its own game state, even if both save in the same millisecond.
+  const other=restore(file.data);other.age=43;b.save(other);
+  assert.throws(()=>a.save(g),/其他窗口/);assert.throws(()=>a.remove(0,file.raw));
+  assert.equal(a.read(0).data.age,43);
   a.remove(0,a.read(0).raw);assert.equal(a.read(0).data,null);
-  assert.throws(()=>b.save(g));assert.ok(a.read(1).data);assert.equal(a.read(2).raw,null);
+  assert.throws(()=>b.save(other));assert.ok(a.read(1).data);assert.equal(a.read(2).raw,null);
 });

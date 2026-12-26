@@ -1,0 +1,53 @@
+// Anchors are relative to each atlas frame, including the space above seated poses.
+const who='负伤剑客';
+export const injured={
+  kind:'injured',title:'折剑旧伤',who,
+  poses:{
+    idle:['wounded-idle',245,194,778],
+    ask:['wounded-interact',286,401,778],
+    drink:['wounded-1',361,130,782],
+    wrap:['wounded-2',312,420,789],
+    thanks:['wounded-3',190,197,782]
+  },
+  prop:'item-1',
+  intro:[
+    {who:'旁白',text:'剑尖在石上滑了一下。那人一手护着肩，\n一手攥紧剑柄，才把身子撑稳。',pose:'idle',shot:'pair'},
+    {who,text:'那一剑，还是慢了。旧伤又裂开了。\n少侠，身上可有枫露草？',pose:'ask',shot:'npc'},
+    {who:'少侠',text:'你这剑鞘已经裂了。顺着木纹劈开，\n倒能给你做副夹板。',pose:'ask',shot:'point'},
+    {who,text:'成。只求你下刀时，避开鞘口那只小雀。',pose:'idle',shot:'npc'}
+  ],
+  questionWho:'旁白',question:'剑客的拇指轻轻抚过鞘口的木雀。',
+  choices:{
+    aid:{
+      label:'取药相助',note:'耗枫露草 1 株',
+      lines:[
+        {who:'少侠',text:'有。先把药服了，那只雀儿还能留在枝上。',pose:'ask',shot:'offer',prop:'item-1'},
+        {who:'旁白',text:'他就着壶里的水咽下药草。再开口时，\n总算能一气说完一句话了。',pose:'drink',shot:'npc'},
+        {who,text:'我那小徒弟刻的。临出门还嘱咐我，\n天黑前，记得把雀儿带回窝。',pose:'idle',shot:'pair'},
+        {who:'旁白',text:'一枚行路令落在你掌中。令上那头虎，\n倒比鞘口的小雀威风得多。',pose:'thanks',shot:'item',prop:'item-6'},
+        {who,text:'行路令请收下。改日到我家吃顿饭，\n也让那孩子认认，谁送他师父回来的。',pose:'thanks',shot:'npc'}
+      ]
+    },
+    bind:{
+      label:'以布裹伤',note:'不耗药草',
+      lines:[
+        {who:'旁白',text:'你沿着裂缝削出两片薄木，把毛刺刮净。\n剑客盘腿坐下，把布条一圈圈缠紧。',pose:'wrap',shot:'npc'},
+        {who:'少侠',text:'试试，勒得紧么？\n那只小雀我给你留下了，正好露在布边。',pose:'wrap',shot:'pair'},
+        {who,text:'我那小徒弟学了三天刻刀，只会刻雀儿。\n这下回去，他可有一整条新剑鞘练手了。',pose:'wrap',shot:'npc'},
+        {who:'旁白',text:'他试着活动手指，从衣襟里摸出一枚小铜牌，\n把磨得发亮的那面朝上，放进你手里。',pose:'thanks',shot:'pair'},
+        {who,text:'这块护身牌跟了我十年。往后，让它护着你吧。',pose:'thanks',shot:'npc'}
+      ]
+    }
+  },
+  revisit:{
+    aid:[
+      {who:'少侠',text:'气息稳多了。那只雀儿呢？',pose:'idle',shot:'pair'},
+      {who,text:'好好地揣在怀里呢。方才试着吹了声口哨，\n树上还真有一只应我。',pose:'thanks',shot:'npc'}
+    ],
+    bind:[
+      {who:'少侠',text:'这布条怎么又松开了？',pose:'wrap',shot:'pair'},
+      {who,text:'我想把雀儿的尾巴也露出来。\n唉，劳驾，替我按住这一头。',pose:'wrap',shot:'npc'},
+      {who:'旁白',text:'你压住布角。他打好结，低头数了数。\n三根尾羽，一根也没少。',pose:'wrap',shot:'pair'}
+    ]
+  }
+};

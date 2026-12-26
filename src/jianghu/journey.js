@@ -3,6 +3,7 @@ import {cloth,poseAt} from '../rig.js';
 import {EventPanel} from './event-panel.js';
 import {Ledger} from './ledger.js';
 import {Meeting} from './meetings.js';
+import {StoryScreen} from './dialogue/screen.js';
 import {REGIONS,GUARDS,STORIES,TITLES,regionName,title,symbol,appearance} from './routes.js';
 import {fieldHints} from './world-art.js';
 
@@ -29,14 +30,19 @@ const tours=scenarios();
 // Event conversations freeze enemies and the encounter clocks. Witnesses
 // still look around. Ledger, pause, hidden tab and battle freeze both.
 export class JourneyUI{
-  constructor({game,save,flush,toast,battle,sound,draw}){
+  constructor({game,save,flush,toast,battle,sound,draw,images,blocked=()=>false}){
     Object.assign(this,{game,save,flush,toast,battle,sound,draw});
     this.panel=new EventPanel({choose:id=>this.choose(id)});
+    this.story=new StoryScreen({images,sound,blocked,send:(id,after)=>this.choose(id,after)});
     this.ledger=new Ledger({close:()=>this.close(),track:id=>this.track(id),visit:id=>this.visit(id)});
-    this.current=null;
+    this.current=null;this.ignoreClickUntil=0;
   }
-  get active(){return this.panel.active||this.ledger.active}
-  key(e){if(this.panel.active)this.panel.key(e);else if(this.ledger.active)this.ledger.key(e)}
+  get active(){return this.story.active||this.panel.active||this.ledger.active}
+  key(e){
+    if(this.story.active)this.story.key(e);
+    else if(this.panel.active)this.panel.key(e);
+    else if(this.ledger.active)this.ledger.key(e);
+  }
   openLedger(demoPage=false){
     const g=this.game();
     if(!g?.jianghu||g.p.down)return;
@@ -47,10 +53,11 @@ export class JourneyUI{
     if(demoPage&&model.demo)this.ledger.open(3);
   }
   close(){
+    if(this.story.active){this.story.hide();this.ignoreClickUntil=performance.now()+220}
     if(this.panel.active)this.panel.hide();
     if(this.ledger.active)this.ledger.hide();
     this.current?.close();this.current=null;
-    this.flush();this.sound.pause(document.hidden);this.draw();
+    this.flush();this.sound.pause(document.hidden||!document.hasFocus());this.draw();
   }
   track(id){
     const j=this.game().jianghu,s=j.track(id);
@@ -86,27 +93,38 @@ export class JourneyUI{
     return true;
   }
   interact(){
+    if(this.active)return true;
     const g=this.game(),j=g.jianghu;
     if(!j)return false;
     j.refresh(g);if(!j.focus)return false;
     this.flush();this.sound.pause(true);
     this.current=new Meeting(g,j.focus,this.save);
-    this.panel.show(this.current.model);this.draw();
+    this.scan=0;
+    if(this.story.show(this.current))this.sound.pause(document.hidden||!document.hasFocus());
+    else this.panel.show(this.current.model);
+    this.draw();
     return true;
   }
-  choose(id){
-    if(!this.current)return;
-    const value=this.current.choose(id);
+  choose(id,after){
+    const current=this.current;
+    if(!current||this.save.blocked?.())return;
+    const value=current.choose(id);
     if(this.current.retry&&this.save.hold){
-      this.save.hold('江湖见闻 · '+value.event,()=>this.choose('retry'),()=>this.close());
+      this.story.release();
+      this.save.hold('江湖见闻 · '+value.event,
+        ()=>{if(this.current===current)this.choose('retry',after)},
+        ()=>{if(this.current===current)this.close()});
       return;
     }
     if(value?.battle){this.close();this.battle(value.battle);return}
     if(value?.closed){this.close();return}
+    if(this.story.active&&after){after(value);this.story.draw(true);return}
+    if(this.story.active)this.story.hide();
     this.panel.show(value);this.draw();
   }
   update(dt){
-    if(!this.current||!this.panel.active)return;
+    if(!this.current||this.story.paused||this.save.blocked?.())return;
+    if(this.story.active)this.story.play.update(dt);
     const j=this.current.j;
     if(this.current.phase==='result'){
       if(j.bloom){
@@ -117,8 +135,12 @@ export class JourneyUI{
     }
     j.watchTime+=dt;this.scan=(this.scan||0)+dt;
     if(this.scan<.08)return;
-    this.scan=0;j.people=j.npcs();
-    if(this.current.refresh())this.panel.show(this.current.model);
+    this.scan=0;
+    if(this.current.s.kind!=='road')j.people=j.npcs();
+    if(this.current.refresh()){
+      if(this.story.active)this.story.play.refresh();
+      else this.panel.show(this.current.model);
+    }
   }
   paint(c,g,r){if(!this.active)fieldHints(c,g,r)}
 }

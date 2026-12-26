@@ -98,11 +98,26 @@ test('撼地 rolls out from the planted edge, shares the blade hit ledger and st
   assert.deepEqual([front,near,far,beyond].map(e=>e.touched.length),[1,1,1,0]);
   assert.ok(front.touched[0].u<.575&&near.touched[0].u>.575&&near.touched[0].u<far.touched[0].u);
 });
+test('a ready Q takes priority over a simultaneous sword switch and casts only once',()=>{
+  const g=field(0),blade=g.p.weapon;
+  tick(g,{sword:1,skill:'q',aim:.31});
+  assert.equal(g.p.action.cut,skillFor(blade,'q'));assert.equal(g.p.action.dir,.31);
+  assert.equal(g.p.cooldown.q,4);assert.equal(g.p.recharge.q,4);
+  for(let i=0;i<240&&g.p.action;i++){
+    assert.equal(g.p.weapon,blade);
+    tick(g);
+  }
+  assert.equal(g.p.action,null);assert.equal(g.p.weapon.art,'weight');
+  assert.ok(g.p.cooldown.q>0&&g.p.cooldown.q<4);assert.equal(g.p.recharge.q,4);
+  tick(g,{},Math.ceil(4/STEP));
+  assert.equal(g.p.cooldown.q,0);assert.equal(g.stats.strikes,1);
+});
 test('slots survive a weapon switch, reload, and a rejected early recast without starting a free skill',()=>{
   const g=new Game({wide:true,quiet:true,seed:'slots'});
   new FieldKit().attach(g);
   const old=snapshot(g);assert.equal(old.skills,undefined);
-  tick(g,{skill:'q',sword:1,aim:.31});tick(g,{},118);
+  tick(g,{sword:1}); // A simultaneous skill would still use the current blade.
+  tick(g,{skill:'q',aim:.31});assert.equal(g.p.action.cut,skillFor(g.p.weapon,'q'));tick(g,{},118);
   tick(g,{sword:2,skill:'q'});assert.equal(g.stats.strikes,1);assert.equal(g.p.weapon.art,'speed');
   tick(g,{skill:'e',aim:.01});tick(g,{},31);
   const data=snapshot(g),v=restore(data);

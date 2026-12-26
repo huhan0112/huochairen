@@ -56,7 +56,10 @@ test('flanking groups trickle in on a cooldown, share the cap and pause after a 
   const g=room(60),w=g.waves;g.spawnIn=0;w.phase=3;w.left=13;
   w.update(g,STEP,spawn);const n=g.foes.length;
   assert.ok(n>=g.difficulty.floor&&n<=g.difficulty.floor+3);
-  g.foes.pop();w.update(g,1.3,spawn);
+  // The guard suppresses reinforcements and cannot bank an overdue spawn.
+  const guard=g.foes.findIndex(e=>e.elite);assert.ok(guard>=0);
+  w.update(g,2.3,spawn);assert.equal(g.foes.length,n);assert.equal(g.supportHint,undefined);
+  g.foes.splice(guard,1);w.update(g,1.3,spawn);
   assert.equal(g.foes.length,n-1);assert.equal(g.supportHint,undefined);
   w.update(g,1,spawn);assert.equal(g.supportHint,g.time);
   assert.ok(g.foes.length>n&&g.foes.length<=g.difficulty.cap);

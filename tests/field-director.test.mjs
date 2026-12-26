@@ -67,8 +67,10 @@ test('earned respite ignores fading enemies and waits for released shafts',()=>{
   assert.equal(g.run.xp,0);
 });
 test('an injured elite can be chased for two seconds without attacking or forcing immediate backup',()=>{
-  const g=stage(),e=spawn(g,140,0,2,true);e.hp=e.maxHp*.25;
+  // Within pursuit range, but outside the opening quake's reach.
+  const g=stage(),e=spawn(g,265,0,2,true);e.hp=e.maxHp*.25;
   const w=g.waves;g.spawnIn=0;swarm(g,STEP);assert.equal(w.arrivals,1);
+  assert.equal(e.state,'chase');assert.ok(!e.move);
   w.packAge=22;swarm(g,STEP);assert.equal(e.lastChance,g.time+2);
   g.time+=STEP;swarm(g,STEP);assert.equal(w.lull,2.5);
   assert.equal(chooseThreat(g),null);assert.ok(!e.withdraw);
@@ -76,4 +78,17 @@ test('an injured elite can be chased for two seconds without attacking or forcin
   const left=w.lull;
   e.withdraw=1.22;swarm(g,STEP);assert.equal(g.foes.length,0);assert.ok(w.lull>0);
   assert.equal(w.lull,left-STEP);
+});
+test('a wounded elite finishes a committed quake before its pursuit window starts',()=>{
+  const g=stage(),e=spawn(g,140,0,2,true);e.hp=e.maxHp*.25;
+  swarm(g,STEP);const move=e.move;assert.equal(move?.kind,'quake');
+  g.waves.packAge=22;
+  for(let i=0;i<180&&e.move;i++){
+    g.time+=STEP;swarm(g,STEP);
+    assert.ok(!e.lastChance&&!e.withdraw);assert.equal(g.waves.lull,0);
+  }
+  assert.ok(move.spent&&!e.move);assert.equal(g.stats.hurt,1);
+  g.time+=STEP;swarm(g,STEP);assert.equal(e.lastChance,g.time+2);
+  g.time+=STEP;swarm(g,STEP);assert.equal(g.waves.lull,2.5);
+  assert.equal(chooseThreat(g),null);
 });

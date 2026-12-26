@@ -1,0 +1,34 @@
+const who='避乱百姓';
+export const villager={
+  kind:'villager',title:'风里故乡',who,
+  poses:{
+    idle:['villager-interact',253,135,774],
+    startled:['folk-1',389,185,769],
+    point:['folk-2',321,147,770]
+  },
+  prop:'item-9',
+  intro:[
+    {who:'旁白',text:'林子里一阵响，他把菜篮抱紧了。\n过了片刻，才听清是风。',pose:'startled',shot:'pair'},
+    {who,text:'少侠，青石桥该往哪头走？\n方才躲追兵，兜了几圈，连回家的路都认不出了。',pose:'idle',shot:'npc'},
+    {who,text:'桥头刻着两条鱼，一条朝上游，一条朝下游。\n我家就在桥那头。',pose:'point',shot:'pair'}
+  ],
+  question:'你可曾见过那两条鱼？',
+  choices:{
+    home:{
+      label:'指点归途',note:'获旧信物',
+      lines:[
+        {who:'少侠',text:'见过。顺着这道水声走，绕过柳树就到了。\n朝上游那条，还缺了半截尾巴。',pose:'idle',shot:'point'},
+        {who,text:'是了！那是我小时候拿石头敲掉的。\n为这半截尾巴，我爹追了我半条街。',pose:'idle',shot:'npc'},
+        {who:'旁白',text:'他笑出了声，解下腰间的双鱼扣。\n两条鱼首尾相衔，恰好合成一个圆。',pose:'idle',shot:'item',prop:'item-9'},
+        {who,text:'来，分你半枚。往后过桥，拿这条鱼来认门。\n别空着肚子赶路。',pose:'idle',shot:'pair'}
+      ]
+    }
+  },
+  revisit:{
+    home:[
+      {who:'旁白',text:'他在柳树旁停了一停，朝你挥手。',pose:'idle',shot:'pair'},
+      {who,text:'少侠！过桥数第三家，门上也刻着条鱼。',pose:'point',shot:'npc'},
+      {who,text:'这一条尾巴是全的。我爹把凿子收得严。',pose:'idle',shot:'pair'}
+    ]
+  }
+};

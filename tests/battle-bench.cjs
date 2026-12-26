@@ -1,27 +1,53 @@
 // Run from project root, with playwright-core on NODE_PATH. No external server or player storage.
 const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),{createHash}=require('crypto');
 const {gunzipSync}=require('node:zlib');
-const [file='dist/Inkbound.html',label='battle',engine='msedge',mode='live',passes='3',width='1920',height='1080']=process.argv.slice(2);
+// Optional final argument: 1/2/3 for a fixed weapon, or "cycle" for one per pass.
+const [file='dist/Inkbound.html',label='battle',engine='msedge',mode='live',passes='3',width='1920',height='1080',weapon='1']=process.argv.slice(2);
+if(!['1','2','3','cycle'].includes(weapon)||!Number.isSafeInteger(+passes)||+passes<1)throw Error('Invalid weapon or pass count');
 const target=path.resolve(file), game=pathToFileURL(target).href;
 const out=path.resolve('dist/checks');
 fs.mkdirSync(out,{recursive:true});
 const save=JSON.parse(fs.readFileSync('examples/Inkbound-100.json','utf8'));
 if(!/^[a-z0-9_-]+$/i.test(label))throw Error('Use a short alphanumeric report name');
-const hash=createHash('sha256').update(fs.readFileSync(target)).digest('hex');
+const bytes=fs.readFileSync(target),hash=createHash('sha256').update(bytes).digest('hex');
+const preview=bytes.subarray(0,1024).includes('name="inkbound-preview"');
+const key=(preview?'inkbound.preview.':'inkbound.')+'scroll.hero.0';
 (async()=>{
 const b=await chromium.launch({channel:engine,headless:true,args:['--mute-audio',...(mode.includes('soft')?['--disable-gpu']:[])]});
 try{
-const report={game:hash,engine,version:b.version(),mode,viewport:[+width,+height],trials:[],errors:[]};
+const report={game:hash,preview,engine,version:b.version(),mode,viewport:[+width,+height],trials:[],errors:[]};
 for(let run=0;run<+passes;run++){
+ const slot=weapon==='cycle'?run%3+1:+weapon;
  const p=await b.newPage({viewport:{width:+width,height:+height},offline:true});
  p.on('pageerror',err=>report.errors.push(err.message));
- await p.addInitScript(data=>{let z=4211;Math.random=()=>((z=(1664525*z+1013904223)>>>0)/4294967296);
-   localStorage.setItem('inkbound.scroll.hero.0',JSON.stringify(data));
+ p.on('console',m=>{if(m.type()==='error')report.errors.push(m.text())});
+ p.on('request',r=>{if(/^https?:/i.test(r.url()))report.errors.push('Remote request')});
+ p.on('requestfailed',r=>report.errors.push(r.failure()?.errorText||'Request failed'));
+ await p.addInitScript(({data,key})=>{let z=4211;Math.random=()=>((z=(1664525*z+1013904223)>>>0)/4294967296);
+   localStorage.setItem(key,JSON.stringify(data));
    window.lost=0;document.addEventListener('DOMContentLoaded',()=>document.querySelector('canvas').addEventListener('contextlost',()=>lost++));
- },save);
+ },{data:save,key});
  await p.goto(game+'?probe&gallery');
  await p.waitForSelector('canvas[data-ready="1"]');
- await p.keyboard.press('1');await p.waitForFunction('ink.g&&ink.sound.bank.size===28');
+ await p.keyboard.press('1');
+ // Older builds opened a v3 scroll directly. Current builds require consent.
+ await p.waitForFunction(()=>window.ink?.g||document.querySelector('dialog[open]'));
+ const upgrading=!await p.evaluate(()=>!!ink.g);
+ if(upgrading){
+   await p.getByRole('button',{name:'升级并继续',exact:true}).click();
+   await p.waitForFunction(()=>!!ink.g);
+   const migrated=await p.evaluate(({key,data})=>{
+     const d=JSON.parse(localStorage.getItem(key.replace('.hero.','.v8.hero.')));
+     const raw=JSON.stringify(data),backup=key.replace('.hero.','.v8.hero.')+'.backup';
+     return d?.schema===8&&d.scroll.mode==='normal'&&localStorage.getItem(key)===raw&&localStorage.getItem(backup)===raw;
+   },{key,data:save});
+   if(!migrated)throw Error('Expected a v8 scroll and an untouched v3 source');
+ }
+ if(await p.evaluate(()=>ink.g.run.level)!==100)throw Error('Missing level-100 fixture');
+ await p.waitForFunction(()=>ink.sound.bank.has('cloth'));
+ await p.keyboard.press(String(slot));
+ const id=await p.evaluate(()=>{ink.step(1,null,false);return ink.g.p.weapon.id});
+ if(id!==['stream','sun','moon'][slot-1])throw Error('Weapon change failed');
  await p.evaluate(async(mode)=>{
   const g=ink.g,r=ink.renderer;
   let z=7366;Math.random=()=>((z=(1664525*z+1013904223)>>>0)/4294967296);
@@ -77,6 +103,9 @@ for(let run=0;run<+passes;run++){
    const trace=(await profile.send('Profiler.stop')).profile;
    fs.writeFileSync(path.join(out,label+'-profile.json'),JSON.stringify(trace));
  }
+ res.weapon=id;res.upgraded=upgrading;
+ res.fps=+(1000/res.frame.mean).toFixed(1);
+ if(res.loss||!res.foes.max||!res.end.strikes)throw Error('Invalid battle sample: lost canvas or no combat');
  report.trials.push(res);
  const row=JSON.stringify([run,res.n,res.frame,res.ticks.mean,res.submit.mean,res.foes.mean,res.over33,res.loss]);
  console.log(label,row);fs.writeFileSync(path.join(out,label+'.json'),JSON.stringify(report,null,2));await p.close();

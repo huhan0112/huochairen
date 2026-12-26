@@ -33,15 +33,21 @@ function checkJoints(p){
 }
 test('start, braking and pivot shift the upper body without changing the movement clock or planted feet',()=>{
   const g=field(),p=g.p;
-  tick(g,9,{mx:1});
-  assert.ok(p.x>0&&p.pose.display.c.drop>p.pose.c.drop+4);
+  // Check the solved silhouette. The gait now supplies the leg compression
+  // and the gesture adds a smaller dip on top of that moving base.
+  const launch=tick(g,9,{mx:1});
+  assert.ok(p.x>0&&launch.hip[2]<p.pose.hip[2]-4);
+  assert.ok(launch.neck[0]>p.pose.neck[0]+8);
+  for(const k of ['L','R'])assert.ok(distance(launch[k][2],p.pose[k][2])<.01);
   tick(g,46,{mx:1});
   tick(g,8,{mx:-1});
   assert.ok(Math.abs(p.motion.turn)>.4);
   tick(g,56,{mx:-1});
   const q=tick(g,9);
-  assert.ok(q.hip[0]<p.pose.hip[0]-4&&q.c.drop>p.pose.c.drop+7);
+  assert.ok(q.hip[0]<p.pose.hip[0]-4&&q.hip[2]<p.pose.hip[2]-5);
+  assert.ok(q.neck[0]>p.pose.neck[0]+5);
   for(const k of ['L','R'])assert.ok(distance(q[k][2],p.pose[k][2])<.01);
+  assert.ok(Math.abs(p.clock-(9+46+8+56+9)*STEP)<1e-8);
   tick(g,60);assert.equal(p.pose.display,undefined);
 });
 test('a wound catches the near knee in all four directions and settles without extending immunity',()=>{

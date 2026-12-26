@@ -1,0 +1,18 @@
+<main id="screenplay" role="dialog" aria-modal="true" tabindex="-1" aria-label="画中行 · 道旁遗囊">
+  <canvas id="screen" width="1600" height="900" aria-hidden="true"></canvas>
+  <button id="next" aria-label="继续对白"></button>
+  <div id="spoken" class="sr" aria-live="polite" aria-atomic="true"></div>
+  <div id="replies" role="group" aria-label="选择回答"></div>
+  <div id="help">点击画面或按空格继续　·　按 1 至 3 选择回答</div>
+  <nav id="bar" aria-label="演出控制">
+    <button id="auto" title="自动推进对白，遇到选择时停下 [A]" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 4 19 12 6 20Z"/></svg><span>自动</span></button>
+    <button id="history" title="回看已读对白 [L]"><svg viewBox="0 0 24 24"><path d="M4 5H19Q22 5 20 8H5V4Q3 2 2 5V17Q2 20 5 20H19V8M7 12H15M7 16H13"/></svg>回看</button>
+    <button id="menu" title="声音、文字、重看与退出 [Esc]"><svg viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21"/></svg>更多</button>
+  </nav>
+  <div id="veil" hidden>
+    <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+      <header><h2 id="panelTitle"></h2><button id="close" type="button" aria-label="返回对话">返回 <svg viewBox="0 0 24 24"><path d="M6 6 18 18M6 18 18 6"/></svg></button></header>
+      <div id="content"></div>
+    </section>
+  </div>
+</main>

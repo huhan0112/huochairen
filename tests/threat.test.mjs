@@ -106,11 +106,13 @@ test('armored wind-up takes full damage, cannot drift, and is cancelled on death
   const [g,e]=start('quake'),p=g.p;
   g.run.stats.crit=0;
   const a={cut:FORMS[0],rate:1,dir:0},old=e.hp;
-  g.hit(e,0,[168,0,11],a);
+  // Field actors finish their chase step before locking the wind-up.
+  const locked=[e.move.x,e.move.y,e.move.a];
+  g.hit(e,0,[e.x,e.y,11],a);
   assert.ok(Math.abs(old-e.hp-p.weapon.power*a.cut.damage*.9)<.00001);
   assert.equal(e.kx+e.ky+e.stun,0);
-  const time=e.timer;tick(g,11);assert.ok(e.timer<time);assert.equal(e.x,168);
-  e.hp=.01;g.hit(e,0,[168,0,11],a);assert.equal(e.move,null);
+  const time=e.timer;tick(g,11);assert.ok(e.timer<time);assert.deepEqual([e.x,e.y,e.a],locked);
+  e.hp=.01;g.hit(e,0,[e.x,e.y,11],a);assert.equal(e.move,null);
   tick(g,166);assert.equal(p.hp,p.maxHP);
   const [v,f]=start('pounce');
   v.hit(f,0,[168,0,12],{cut:FORMS[0],rate:1});assert.ok(!f.move&&f.stun>0);

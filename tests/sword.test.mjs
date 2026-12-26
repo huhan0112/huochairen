@@ -192,10 +192,11 @@ test('cancel a heavy swing on contact and follow an evade with the corresponding
 test('78-second pivot routes at base and maximum haste keep every chain connected and all active strokes in reach',()=>{
   for(const speed of [100,250]){
     const g=arena(SWORDS[0],speed),p=g.p;
-    let last,ready=0,finished=0;
+    let last,ready=0,finished=0,swaps=0;
     for(let i=0;i<9360;i++){
       const angle=i<1500?PI:i<3200?i*.07:i<5000?PI*Math.floor(i/23):sin(i*.05)*PI;
-      g.tick(STEP,cmd({mx:cos(i*.01),my:sin(i*.01),fire:true,sword:Math.floor(i/600)%3,aim:angle}));
+      const weapon=p.weapon,sword=Math.floor(i/600)%3;
+      g.tick(STEP,cmd({mx:cos(i*.01),my:sin(i*.01),fire:true,sword,aim:angle}));
       const q=p.pose,c=q.c,ac=p.action;
       assert.ok(Math.abs(wrap(c.arm-c.chest))<2.1);
       assert.ok(Math.abs(wrap(c.sword-c.arm))<2.1);
@@ -203,12 +204,17 @@ test('78-second pivot routes at base and maximum haste keep every chain connecte
         if(last){assert.ok(ready,last.cut.name+' '+i+' '+speed);finished++}
         last=ac;ready=0;
       }
+      // Allow exactly the frame spent switching, never a gap between strikes.
+      if(!ac){
+        assert.notEqual(p.weapon,weapon);assert.equal(p.weapon,SWORDS[sword]);swaps++;
+        continue;
+      }
       const t=ac.t/ac.dur,[a,b]=passBounds(ac.cut,ac.pass);
       if(t<a||t>b)continue;
       const [x,y]=q.edge.tipWind,r=x*cos(ac.dir)+y*sin(ac.dir);
       if(r>107&&Math.abs(y*cos(ac.dir)-x*sin(ac.dir))<.5*r)ready++;
     }
-    assert.ok(finished>170);
+    assert.equal(swaps,15);assert.ok(finished>170);
   }
 });
 test('an idle opening, a retreat, a sidestep and a surround give distinct openers without consuming random values',()=>{

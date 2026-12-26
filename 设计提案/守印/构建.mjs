@@ -1,7 +1,7 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {build} from 'esbuild';
+import {build} from '../../scripts/bundle.mjs';
 const root=new URL('./',import.meta.url);
 const read=name=>readFile(new URL(name,root),'utf8');
 const [page,style,notices]=await Promise.all(['../../src/seal/screen.html','../../src/seal/screen.css','../../LICENSES.txt'].map(read));

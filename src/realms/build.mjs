@@ -1,5 +1,5 @@
 // node src/realms/build.mjs [destination.html [boss.html]] — fully offline, no game save access.
-import {build} from 'esbuild';
+import {build} from '../../scripts/bundle.mjs';
 import {stageCss} from './stage-css.mjs';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';

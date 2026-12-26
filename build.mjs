@@ -1,5 +1,6 @@
-import {build} from 'esbuild';
+import {build} from './scripts/bundle.mjs';
 import {artBook,embedBook} from './scripts/field-art.mjs';
+import {portraits} from './src/jianghu/hero-portrait.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -31,9 +32,22 @@ const end='\n<!--\nOpen source notices\n'+notices.replaceAll('--','- -')+'\n--><
 const out=process.argv[2]||'dist/Inkbound.html';
 await fs.mkdir(path.dirname(out),{recursive:true});
 const target=await fs.open(out,'w');
+async function embedStory(){
+  const files={land:'river.png'};
+  for(const [pose,{file}] of Object.entries(portraits))files['hero_'+pose]='hero/'+file;
+  const pictures={};
+  for(const [id,file] of Object.entries(files)){
+    try{pictures[id]='data:image/png;base64,'+await fs.readFile('art/jianghu/portraits/'+file,'base64')}
+    catch(e){
+      if(e.code!=='ENOENT')throw e;
+      console.warn('缺少剧情插画 '+file+'，插画对话将使用普通面板。');return;
+    }
+  }
+  await target.writeFile('const INK_STORY='+JSON.stringify(pictures)+';\n');
+}
 try{
   await target.writeFile(start+'<script>');
-  if(!practice)await embedBook(target,await artBook());
+  if(!practice){await embedBook(target,await artBook());await embedStory()}
   await target.writeFile(js+'</script>'+end);
 }finally{await target.close()}
 await fs.writeFile('LICENSES.txt',notices+'\n');

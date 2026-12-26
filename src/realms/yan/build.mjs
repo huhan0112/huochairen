@@ -1,5 +1,5 @@
 // node src/realms/yan/build.mjs [destination.html]
-import {build} from 'esbuild';
+import {build} from '../../../scripts/bundle.mjs';
 import {stageCss} from '../stage-css.mjs';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';

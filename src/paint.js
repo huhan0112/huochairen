@@ -97,6 +97,7 @@ export async function loadArt(){
   await Promise.all(Object.entries({peaks,garden,masks,silk,marks,fauna}).map(async([name,uri])=>{
     const img=new Image();img.src=uri;await img.decode();
     if(name==='silk'){art.silk=img;return}
+    if(name==='garden')art.garden=img;
     for(const [key,[x,y,w,h,u,v]] of Object.entries(rects[name])){
       const limit=key.startsWith('mask')||name==='fauna'?172:name==='garden'?248:name==='marks'?303:512;
       const s=Math.min(limit/Math.max(w,h),1);
