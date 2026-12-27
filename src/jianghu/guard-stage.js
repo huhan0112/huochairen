@@ -203,7 +203,7 @@ class GuardPaper{
     if(e.hurt>0&&!e.dead)glow(c,x,y-h*.47,h*.48,'#ffd486',.42*clamp(e.hurt/.12));
     if(!e.dead){
       const top=rig?y-h*1.09:y-max(h,(f.pivot[1]+4)*h/f.referenceHeight);
-      if(e.boss)paintSprite(c,'rank-'+e.rank,x-16,top-48,32,32);
+      if(e.boss&&!rig)paintSprite(c,'rank-'+e.rank,x-16,top-48,32,32);
       const k=clamp(e.hp/e.maxHp),len=e.boss?91:50;
       c.fillStyle='#452c20dc';c.fillRect(x-len*.5-1,top-14,len+2,5);
       c.fillStyle=e.boss?'#cf4b2f':'#ed9a4a';c.fillRect(x-len*.5,top-13,len*k,3);
