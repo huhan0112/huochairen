@@ -80,7 +80,7 @@ export class JourneyUI{
     this.flush();this.sound.pause(true);
     this.panel.show({
       phase:'talk',event:'卷首引子 · 纸鸢初渡',title:'一根线先落在驿门',
-      body:'风把一只旧纸鸢拖过山口。驿卒何七追了三趟，仍只捡回半截红线。\n\n线头在你脚边轻轻一颤，像有人隔着整座山河敲门。',
+      body:'\u98ce\u628a\u65e7\u7eb8\u9e22\u62d6\u8fc7\u5c71\u53e3\u3002\u4f55\u4e03\u8ffd\u4e86\u4e09\u8d9f\uff0c\u53ea\u6361\u56de\u534a\u622a\u7ea2\u7ebf\u3002\n\n\u7ebf\u5934\u5728\u4f60\u811a\u8fb9\u4e00\u98a4\u3002\u6709\u4eba\u9694\u7740\u5c71\u6cb3\u6572\u95e8\u3002',
       place:'第一卷　／　断鸢驿',who:'驿门外的红线',icon:'item-10',seal:'卷首',
       aside:'断鸢驿　·　找何七，接住他手里的断线。',
       chronicle:true,prologue:true,reduced:g.fx.reduced,

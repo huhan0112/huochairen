@@ -42,13 +42,40 @@ import {mapleRoad,atShrine,waymark,nearest} from './maple-road.js';
 import {createTutorial,restoreTutorial,updateTutorial,markTutorial,skipTutorial} from './tutorial.js';
 import {hudGoal} from './mainline.js';
 
+function bootLoading(){
+  const root=document.getElementById('inkbound-loading');
+  if(!root)return {step(){},done(){},fail(){}};
+  const bar=root.querySelector('progress'),status=root.querySelector('.loading-status'),retry=root.querySelector('button');
+  let count=0;
+  const step=label=>{
+    count=Math.min(7,count+1);
+    if(bar)bar.value=count;
+    if(status)status.textContent=(count===7?'\u5c71\u6cb3\u5df2\u7ecf\u5c55\u5f00 \u00b7 \u6b63\u5728\u843d\u7b14':'\u6b63\u5728\u51c6\u5907'+label+' \u00b7 '+count+' / 7');
+  };
+  const done=()=>{if(bar)bar.value=7;root.hidden=true};
+  const fail=error=>{
+    if(status)status.textContent='\u753b\u5377\u672a\u80fd\u5c55\u5f00\uff0c\u8bf7\u91cd\u65b0\u5c1d\u8bd5';
+    if(retry){retry.hidden=false;retry.onclick=()=>location.reload()}
+    root.removeAttribute('hidden');
+    console.error('Inkbound boot failed',error);
+  };
+  return {step,done,fail};
+}
+
 async function boot(){
   const {canvas,context}=init('scroll');
+  const loading=bootLoading();
   const q=new URLSearchParams(location.search),manual=q.has('probe');
   const sound=new AudioBus();
-  let [art,shards,landscape,storyArt]=await Promise.all([
-    loadArt(),loadShards(),loadLandscape(),loadStory(),prepare(),loadBook(closeups),prepareTownArt(buildings)
-  ]);
+  const resources=[
+    ['\u5c71\u91ce\u7b14\u58a8',()=>loadArt()],['\u4fee\u884c\u788e\u7247',()=>loadShards()],['\u5c71\u6cb3\u98ce\u666f',()=>loadLandscape()],
+    ['\u5267\u60c5\u63d2\u753b',()=>loadStory()],['\u5b57\u4f53\u4e0e\u753b\u9762',()=>prepare()],['\u6c5f\u6e56\u624b\u518c',()=>loadBook(closeups)],
+    ['\u57ce\u9547\u753b\u7a3f',()=>prepareTownArt(buildings)]
+  ];
+  let art,shards,landscape,storyArt;
+  try{
+    [art,shards,landscape,storyArt]=await Promise.all(resources.map(([label,load])=>Promise.resolve().then(load).then(value=>{loading.step(label);return value})));
+  }catch(error){loading.fail(error);throw error}
   art.landscape=landscape;art.drawFerry=drawFerry;
   let g=null,renderer=null,ceremony=null,passageFilm=null,pendingInspection=null;
   let interrupted=false,revision=0,retry=0;
@@ -99,6 +126,7 @@ async function boot(){
     road.enter(g,art,{type,reward,numbers,where:pause?'暂停':'山野',guest:book.slot===null});
   }
   const menu=gallery(book,play,sound,preview);
+  loading.done();
   const journey=new JourneyUI({game:()=>g,save,flush,draw,sound,toast:(...args)=>menu.toast(...args),
     cross(info){passageFilm={...info,time:0};sound.play('rise');flush();draw()},
     resource(id){

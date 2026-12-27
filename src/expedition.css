@@ -47,6 +47,9 @@ main{min-height:0;flex:1}
 .mapGoalAside span{color:#6e5937;line-height:1.45;font-size:.91em}
 .mapleRoute{display:flex;flex:none;flex-direction:column;align-items:flex-start;gap:.18em;background:#17554a;color:#fff4cd;border:1px solid #977340;padding:.53em .86em;margin:-.37em 0 .8em;text-align:left}
 .mapleRoute:hover,.mapleRoute:focus-visible{background:#863423;color:#fff5d4}
+.mapleRoute.nextRoute{background:#f3e4bf;color:#31554b;border-color:#b8975d;box-shadow:none}
+.mapleRoute.nextRoute b{color:#7c3c27;font-size:.9em;letter-spacing:.04em}
+.mapleRoute.nextRoute small{color:#6e5937}
 .marginSeal{display:flex;align-items:center;gap:.63em;position:absolute;z-index:3;bottom:1.1em;left:50%;transform:translateX(-50%);border:1px solid #b59468;box-shadow:0 .2em .7em #6b4e3038;background:#fff6dcf5;white-space:nowrap;text-align:left;padding:.48em .92em;font-size:1.04em;color:#733523}
 .marginSeal i{font:1.5em var(--brush);background:#a43a24;color:#fff2c5;outline:1px solid #a43a24;border:1px solid #ffe4b2;padding:.16em;transform:rotate(-4deg)}
 .marginSeal small{display:block;margin-top:.28em;color:var(--jade)}

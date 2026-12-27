@@ -198,8 +198,10 @@ export class Expedition{
     const turn=sites.length?'<div class="pages">'+cmd('prev','‹')+'<span>'+(at?'地标 '+at+' / '+sites.length:'已发现 '+sites.length+' 处')+'</span>'+cmd('next','›')+'</div>':'';
     const panel=this.q('aside');
     const trail=mapleTrail(g),following=trail&&g.tutorial?.flags.route;
-    const goalBox=goal?'<button class="mapGoalAside" type="button" data-do="'+(target?'showQuest':'followQuest')+'"><b>主线 · '+goal.chapter+'　'+(target?'定位 ↗':'循线行路 ↩')+'</b><strong>'+goal.step+'</strong><span>'+(goal.direction?goal.direction+'　·　':'')+goal.detail+'</span></button>'+
-      (trail?'<button class="mapleRoute" data-do="followQuest"><b>'+(following?'继续循线':'追踪丹枫谷')+'　→</b><small>芦花原　·　松风林　·　丹枫谷</small></button>':''):'';
+    const mainMentionsMaple=!!goal&&(goal.step+' '+goal.detail).includes('\u4e39\u67ab\u8c37');
+    const routeBox=trail&&!mainMentionsMaple?'<button class="mapleRoute nextRoute" data-do="followQuest"><b>\u7ee7\u7eed\u5f53\u524d\u4e3b\u7ebf \u2192</b><small>\u4e0b\u4e00\u5730\u533a\u9884\u544a \u00b7 '+(following?'\u4e39\u67ab\u8c37\u8def\u7ebf\u5df2\u8bb0\u5f55':'\u5b8c\u6210\u5f53\u524d\u4efb\u52a1\u540e\u524d\u5f80\u82a6\u82b1\u539f\u3001\u677e\u98ce\u6797\u3001\u4e39\u67ab\u8c37')+'</small></button>':'';
+    const goalBox=goal?'<button class="mapGoalAside" type="button" data-do="'+(target?'showQuest':'followQuest')+'"><b>\u5f53\u524d\u4e3b\u7ebf \u00b7 '+goal.chapter+'\u3000'+(target?'\u5b9a\u4f4d \u2197':'\u5faa\u7ebf\u884c\u8def \u21a9')+'</b><strong>'+goal.step+'</strong><span>'+(goal.direction?goal.direction+'\u3000\u00b7\u3000':'')+goal.detail+'</span></button>'+routeBox:'';
+
     panel.innerHTML=goalBox+'<div class="eyebrow">'+(selected?'发现地标':'当前地区')+'</div><h2>'+title+'</h2><div class="jade">'+known+'</div><canvas class="region"></canvas><div class="section">'+detail+'</div><div class="tail">'+turn+buttons+'</div>';
     const pic=panel.querySelector('canvas');
     if(volume){

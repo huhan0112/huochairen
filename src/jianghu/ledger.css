@@ -153,3 +153,18 @@ footer span { white-space: nowrap; text-shadow: 0 0 4px #fff9e3,0 0 8px #fff9e3 
   .entry { gap: .61em; padding-inline: .55em }
   footer { gap: .8em }
 }
+@media (max-width: 600px) {
+  .book { width: 100vw; height: 100vh; padding: 1.25em .82em .85em; }
+  header { gap: .35em; align-items: flex-start; flex-wrap: wrap; padding-bottom: .45em; }
+  header>div:last-child { margin-left: auto; }
+  h1 { font-size: 1.42em; }
+  nav { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .2em; }
+  nav button { width: auto !important; min-height: 42px; height: 2.9em; font-size: .9em; letter-spacing: 0; }
+  .summary { padding-block: .4em; font-size: .82em; }
+  .goals { gap: .2em .5em; padding: .35em .5em; font-size: .82em; }
+  .entry { grid-template-columns: 2.4em minmax(0,.95fr) minmax(0,1.35fr) 3.8em; gap: .4em; min-height: 4.5em; padding: .42em .35em; }
+  :is([data-chapter=story],[data-chapter=resources]) .entry { grid-template-columns: 2.4em minmax(0,1fr) minmax(0,1.25fr) 3.7em; min-height: 6em; padding: .55em .35em; }
+  [data-chapter=history] .entry { grid-template-columns: 2.4em minmax(0,1fr) minmax(0,1.4fr); min-height: 5em; }
+  .entry canvas { width: 2.35em; height: 2.35em; }
+  footer { gap: .35em; flex-wrap: wrap; padding-top: .5em; font-size: .78em; }
+}
