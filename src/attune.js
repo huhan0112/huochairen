@@ -1,3 +1,5 @@
+import artifact from '../art/portable/artifact-palette.json' with {type:'json'};
+const A=artifact.colors;
 import {realmPainting} from './chronicle/ink.js';
 import {hudGoal} from './mainline.js';
 import {heroRealm,worldOf,realmAt,realmLabel,isBoundaryLevel,growthHint} from './chronicle/realms.js';
@@ -11,7 +13,7 @@ import {glow,gleam,oval,line,poly,offscreen,spear} from './paint.js';
 import crystal from '../art/shards.png';
 
 const brush='"Scroll Brush","KaiTi",serif',book='"Songti SC",SimSun,serif',numbers='Georgia,"Microsoft YaHei",sans-serif';
-const pearl='#fff5d9',gold='#f7ce87',pale='#cbded6';
+const pearl=A.c111,gold=A.c112,pale=A.c113;
 function text(c,t,x,y,size,col=pearl,font=book,weight=500,width=Infinity){
   c.textAlign='center';c.textBaseline='middle';c.font=weight+' '+size+'px '+font;
   c.fillStyle=col;if(Number.isFinite(width))c.fillText(t,x,y,width);else c.fillText(t,x,y);
@@ -65,12 +67,12 @@ export class Ceremony{
     this.frame.getContext('2d').drawImage(c.canvas,0,0);
     this.shade=offscreen(w,h);
     const d=this.shade.getContext('2d');
-    d.fillStyle='#122325';d.fillRect(0,0,w,h);
+    d.fillStyle=A.c114;d.fillRect(0,0,w,h);
     d.filter='blur('+Math.ceil(this.scale*4)+'px) saturate(.68)';
     d.drawImage(c.canvas,-16,-16,w+32,h+32);
     d.filter='none';
     const tint=d.createRadialGradient(w*.5,h*.46,0,w*.5,h*.46,hypot(w,h)*.54);
-    tint.addColorStop(0,'#092222d6');tint.addColorStop(.63,'#061c20d2');tint.addColorStop(1,'#07161beb');
+    tint.addColorStop(0,A.c115);tint.addColorStop(.63,A.c116);tint.addColorStop(1,A.c117);
     d.fillStyle=tint;d.fillRect(0,0,w,h);
   }
   at(x,y){
@@ -122,7 +124,7 @@ export class Ceremony{
         gleam(c,r*cos(u),r*.76*sin(u),4+(i%3)*2,u,gold);
       }
       const size=ease(a,.21,1)*490;
-      c.strokeStyle='#ffe6a5';c.lineWidth=2.3;
+      c.strokeStyle=A.c118;c.lineWidth=2.3;
       for(const d of [0,11,53]){
         c.beginPath();c.ellipse(0,36,size+d,(size+d)*.54,0,0,TAU);c.stroke();
       }
@@ -147,7 +149,7 @@ export class Ceremony{
         text(c,dest,0,this.tall?279:297,this.tall?16:19,gold,book,600,this.tall?385:990);
       }
       const skip=this.boundary&&!this.fast&&t<1.75?'     ·     空格略过演出':'';
-      text(c,this.tall?'点选碎片    ·    战斗已暂停':'按 1 / 2 / 3 或点击选择     ·     战斗已暂停'+skip,0,this.boundary&&!this.tall?327:307,16,'#c4d3cd',numbers);
+      text(c,this.tall?'点选碎片    ·    战斗已暂停':'按 1 / 2 / 3 或点击选择     ·     战斗已暂停'+skip,0,this.boundary&&!this.tall?327:307,16,A.c119,numbers);
       c.restore();
     }
     for(let i=0;i<3;i++)this.tall?this.row(c,i,fade,q):this.card(c,i,fade,q);
@@ -175,10 +177,10 @@ export class Ceremony{
     c.save();c.translate(0,34+148*(i-1));
     c.globalAlpha=show*(1-ease(q,picked?.22:.06,picked?.89:.52));
     const grad=c.createLinearGradient(-192,0,192,0);
-    grad.addColorStop(0,'#162c2a00');grad.addColorStop(.32,'#193932a1');
-    grad.addColorStop(.82,'#0d2628a4');grad.addColorStop(1,'#0d222200');
+    grad.addColorStop(0,A.c120);grad.addColorStop(.32,A.c121);
+    grad.addColorStop(.82,A.c122);grad.addColorStop(1,A.c123);
     c.fillStyle=grad;c.fillRect(-193,-66,386,132);
-    for(const sign of [-1,1])spear(c,0,sign*66,sign*182,sign*66,1,'#daa96794');
+    for(const sign of [-1,1])spear(c,0,sign*66,sign*182,sign*66,1,A.c124);
     c.save();c.translate(-108,this.fast?0:sin(this.time*2+i*2)*3);
     const z=1+.07*hot+(picked?.19*q:0);c.scale(z,z);
     glow(c,0,0,79,gift.hue,.38);
@@ -186,7 +188,7 @@ export class Ceremony{
     c.drawImage(this.shards[kind],-31,-47,63,94);
     gleam(c,9,-35,this.fast?6:7+3*sin(this.time*4+i),.1,rank.hue);c.restore();
     text(c,gift.name,28,-34,31,pearl,brush);text(c,rank.name,104,-35,16,rank.hue,book,600);
-    text(c,desc[0],63,5,21,gift.hue,numbers,600);text(c,desc[1],63,37,16,'#e5e8db',numbers);
+    text(c,desc[0],63,5,21,gift.hue,numbers,600);text(c,desc[1],63,37,16,A.c125,numbers);
     c.restore();
   }
   card(c,i,fade,q){
@@ -206,8 +208,8 @@ export class Ceremony{
       c.save();c.globalAlpha*=fade;
       if(i<2){
         const x=this.col*.5;
-        spear(c,x,47,x,-133,1,'#dec28868');spear(c,x,47,x,236,1,'#dec28868');
-        diamond(c,x,47,6,'#dec288ad');
+        spear(c,x,47,x,-133,1,A.c126);spear(c,x,47,x,236,1,A.c126);
+        diamond(c,x,47,6,A.c127);
       }
       const desc=this.descriptions[i];
       text(c,gift.name,0,93,43,pearl,brush);
@@ -216,11 +218,11 @@ export class Ceremony{
         diamond(c,-33-j*9,133,4,col);diamond(c,33+j*9,133,4,col);
       }
       text(c,desc[0],0,178,24,gift.hue,numbers,600);
-      text(c,desc[1],0,209,17,'#e5e8db',numbers);
+      text(c,desc[1],0,209,17,A.c125,numbers);
       c.translate(0,254);
       c.beginPath();c.moveTo(0,-20);c.lineTo(20,0);c.lineTo(0,20);c.lineTo(-20,0);c.closePath();
-      c.fillStyle=hot>.5?col:'#102b2b82';c.fill();c.lineWidth=1.3;c.strokeStyle=col;c.stroke();
-      text(c,String(i+1),0,1,19,hot>.5?'#0d2b2b':pearl,numbers,600);
+      c.fillStyle=hot>.5?col:A.c128;c.fill();c.lineWidth=1.3;c.strokeStyle=col;c.stroke();
+      text(c,String(i+1),0,1,19,hot>.5?A.c129:pearl,numbers,600);
       c.restore();
     }
     const fly=this.fast?0:1-f;
@@ -270,10 +272,10 @@ export function motes(c,g){
     const sway=sin(t*PI),k=e.size;
     const x=mix(e.x,p.x,f)+cos(e.angle)*sway*36;
     const y=mix(e.y*DEPTH-24,p.y*DEPTH-56*HERO_SCALE,f)+sin(e.angle)*sway*28-sway*28;
-    const col=k>2?'#ffc255':'#78fff1';
+    const col=k>2?A.c130:A.c131;
     c.globalAlpha=g.fx.reduced?.55:.95;
     glow(c,x,y,11*k,col,.82);
-    oval(c,x,y,1.7*k,1.7*k,'#fffada');
+    oval(c,x,y,1.7*k,1.7*k,A.c132);
     if(!g.fx.reduced)spear(c,x,y,x+(e.x-x)*.095,y+(e.y*DEPTH-24-y)*.105,1.13*k,col);
   }
   c.restore();
@@ -286,39 +288,39 @@ export function progress(c,g,pause=false,touch=false){
   const a=clamp(1-(g.time-g.lastEarn)/.56);
   c.save();c.resetTransform();c.translate(w/2,h-24*s);c.scale(s,s);
   if(!ceiling){
-    glow(c,0,0,104,'#102e2a',.75,.21);
+    glow(c,0,0,104,A.c133,.75,.21);
     text(c,heroRealm(g)+' · 圆满',0,0,15,pearl,numbers,600);
   }else{
-    glow(c,0,0,extent+138,'#152f2d',.54,.115);
+    glow(c,0,0,extent+138,A.c134,.54,.115);
     const start=-extent+(worldOf(g)?148:94),end=extent-77;
     const full=barrier(g.passage,level)&&amount>=1,b=volumeAt(level);
     const total=full?(b?progressLabel(g.passage,b):['圆满 · 取铜','圆满 · 采珠','圆满 · 问钟','齐备 · 开脉'][g.passage.stage]):g.run.xp+' / '+ceiling;
     const lx=-extent+(worldOf(g)?66:33),rx=extent-9;
-    glow(c,lx,0,59,'#0e2827',.68,.38);glow(c,rx,0,80,'#0e2827',.69,.29);
-    c.shadowColor='#102320';c.shadowBlur=3*s;
+    glow(c,lx,0,59,A.c135,.68,.38);glow(c,rx,0,80,A.c135,.69,.29);
+    c.shadowColor=A.c136;c.shadowBlur=3*s;
     text(c,heroRealm(g),lx,0,15,pearl,book,700);
     text(c,total,rx,0,14,pearl,numbers,600);
-    line(c,[[start,0],[end,0]],'#17342fe3',6);
+    line(c,[[start,0],[end,0]],A.c137,6);
     c.shadowBlur=0;
-    line(c,[[start,0],[end,0]],'#5e8477',2.8);
+    line(c,[[start,0],[end,0]],A.c138,2.8);
     const fill=mix(start,end,clamp(amount));
-    if(fill>start)line(c,[[start,0],[fill,0]],'#ffdb87',3.5);
+    if(fill>start)line(c,[[start,0],[fill,0]],A.c139,3.5);
     diamond(c,start-4,0,4,gold);diamond(c,end+4,0,4,gold);
-    if(a>0&&!g.fx.reduced)glow(c,fill,0,25,'#ffe793',a,.6);
+    if(a>0&&!g.fx.reduced)glow(c,fill,0,25,A.c140,a,.6);
     diamond(c,fill,0,5,pearl);
     if(g.survey&&g.time-g.survey.at<1.15&&!pause&&g.age>5.5){
       const dt=g.time-g.survey.at;
       c.save();c.globalAlpha=ease(dt,1.15,.62)*ease(dt,0,.1);
       c.translate(start+44,g.fx.reduced?-22:-17-8*ease(dt,0,.92));
-      glow(c,0,0,81,'#102827',.84,.25);
-      text(c,(g.survey.site?'发现地标':g.survey.road?'行战':'探图')+'  +'+g.survey.xp,0,0,13.5,'#d6ffed',numbers,600);
+      glow(c,0,0,81,A.c141,.84,.25);
+      text(c,(g.survey.site?'发现地标':g.survey.road?'行战':'探图')+'  +'+g.survey.xp,0,0,13.5,A.c142,numbers,600);
       c.restore();
     }
   }
   // Tour stops use this row for their own interaction and travel hints.
   if(!pause&&!g.saga&&g.age<5.5&&!g.jianghu?.demo&&!g.deathNotice&&!g.stats.downs&&!g.travel?.find){
     c.globalAlpha=ease(g.age,5.5,3.8);
-    glow(c,0,-36,302,'#102827',.82,.083);
+    glow(c,0,-36,302,A.c141,.82,.083);
     text(c,touch?'按住挥剑  ·  点「弹」格挡  ·  阵亡重置修为和碎片':'左键挥剑  ·  右键弹反  ·  Shift 闪避  ·  T 山河图  ·  1 / 2 / 3 换武器',0,-36,14.5,pearl,numbers);
     c.globalAlpha=1;
   }
@@ -327,15 +329,15 @@ export function progress(c,g,pause=false,touch=false){
     const counter=glanceable(g.lastInjury)?(touch?'临击点「弹」':'临击按右键弹反'):(touch?'点「冲」闪避':'按 Shift 闪避');
     c.globalAlpha=clamp(g.deathNotice/.48);
     c.shadowBlur=0;
-    glow(c,0,-106,345,'#102827',.94,.26);
-    glow(c,0,-106,298,'#102827',.87,.23);
-    c.shadowColor='#071c1b';c.shadowBlur=4*s;
+    glow(c,0,-106,345,A.c141,.94,.26);
+    glow(c,0,-106,298,A.c141,.87,.23);
+    c.shadowColor=A.c143;c.shadowBlur=4*s;
     text(c,mode+'  ·  墨散重生',0,-134,24,pearl,brush);
     text(c,'回归初境  ·  保留行囊、地图与突破',0,-104,15,pearl,numbers);
     text(c,'最后一击　'+injuryName(g.lastInjury)+'  ·  '+counter,0,-79,15,gold,numbers,600);
   }
   if(pause){
-    c.resetTransform();c.globalAlpha=1;c.fillStyle='#081e22a8';c.fillRect(0,0,w,h);
+    c.resetTransform();c.globalAlpha=1;c.fillStyle=A.c144;c.fillRect(0,0,w,h);
     c.translate(w/2,h/2);c.scale(s,s);
     text(c,'暂 停',0,-26,58,pearl,brush);
     for(const [index,key] of ['q','e'].entries()){

@@ -1,3 +1,4 @@
+import {drawInkSpirit} from './realms/ink-spirit.js';
 import {loadHeight,raisedClaws} from './danger-art.js';
 import {abs,PI,TAU,cos,sin,atan2,hypot,mix,clamp,norm,frac,ease,DEPTH,min,max,dist} from './math.js';
 import {oval,poly,line,ink,glow,sprite,spear,gleam,INK,CREAM,offscreen} from './paint.js';
@@ -218,7 +219,7 @@ function paintSpirit(c,e,g,art,impacts){
   c.rotate(-lean*.044);
   glow(c,0,0,w*1.28,'#090d19',.96);
   if(e.elite)glow(c,0,0,w*1.35,'#973527',.56);
-  maskPieces(c,mask,mw,mh,e,fade);
+  drawInkSpirit(c,e,{size:mw*1.22,flash:e.flash,fade});
   if(impacts&&g.time-e.hitAt<.136&&(!e.dead||fade<.31)){
     impacts.push({matrix:c.getTransform(),mask,mw,mh,e,fade});
   }
@@ -245,7 +246,7 @@ export function contactMasks(c,g,art,impacts){
     c.globalAlpha=weight*.39;
     sprite(c,art.bloom,mw*1.78,mh*1.34);
     c.globalAlpha=weight*.88;
-    maskPieces(c,mask,mw,mh,e,fade);
+    drawInkSpirit(c,e,{size:mw*1.22,flash:e.flash,fade});
     c.globalAlpha=weight*(g.fx.reduced?.22:.79)*ease(t,.037,0);
     sprite(c,mask,mw,mh,'white');
     c.restore();

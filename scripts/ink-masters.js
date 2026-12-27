@@ -59,6 +59,32 @@ export function master(c,id,view,armed=false){
     line('M-20 -69L-12 -72 -6 -70 M7 -71L16 -69',1,'paper');
     path('M-10 -56L-20 -38 -13 -37 -2 -49 10 -36 18 -38 10 -56Z','dark');
   }
+  // Silhouette anchors survive the 40px field view. Each identity gets one large contour feature.
+  if(id==='villager'){
+    path(front?'M-14 -53Q-29 -53 -31 -42L-24 -31 -10 -35Z':right?'M8 -52Q23 -53 27 -42L20 -29 8 -34Z':'M-9 -52Q-25 -53 -28 -42L-20 -30 -8 -35Z','cloth');
+  }else if(id==='merchant'){
+    path(front?'M-25 -73L-31 -55 -25 -42 -17 -48 -14 -72Z':right?'M-19 -71L-35 -59 -29 -42 -14 -50 -7 -68Z':'M22 -72L35 -57 28 -42 13 -50 7 -68Z','bamboo');
+  }else if(id==='wanderer'){
+    path(choose('M-25 -99L-34 -82 -24 -35 -15 -39 -17 -85Z','M-28 -97L-39 -80 -22 -35 -13 -39 -20 -83Z','M24 -97L37 -80 22 -35 13 -39 18 -83Z'),'bamboo');
+  }else if(id==='healer'){
+    path(front?'M-26 -56L-36 -45 -30 -25 -18 -31 -13 -48Z':right?'M-18 -55L-34 -44 -29 -25 -15 -31 -8 -47Z':'M23 -55L35 -44 29 -25 15 -31 8 -47Z','jade');
+  }else if(id==='wounded'){
+    line(choose('M-22 -82L-31 -24','M-27 -79L-36 -23','M18 -80L28 -23'),4,'tea');
+    path(front?'M-24 -28L-34 -16 -24 -11 -15 -24Z':right?'M-29 -27L-39 -15 -27 -10 -18 -23Z':'M21 -27L32 -15 22 -10 13 -23Z','paper');
+  }else if(id==='hermit'){
+    line(choose('M25 -5L28 -103','M20 -3L26 -101','M-22 -3L-28 -101'),4.4,'tea');
+    path(front?'M-14 -60L-29 -43 -20 -27 -8 -36Z':right?'M-12 -57L-29 -42 -21 -27 -8 -35Z':'M14 -57L29 -42 21 -27 8 -35Z','paper');
+  }else if(id==='broker'){
+    path(front?'M15 -57L29 -51 27 -23 12 -28Z':right?'M11 -56L28 -48 26 -22 10 -28Z':'M-14 -56L-29 -48 -26 -22 -10 -28Z','cloth');
+  }else if(id==='disciple'){
+    line(choose('M22 -96L-26 -25','M-19 -97L-31 -25','M25 -96L33 -24'),5,'dark');
+    line(choose('M20 -95L-24 -26','M-18 -95L-29 -26','M24 -95L31 -25'),1.1,'cloth');
+  }else if(id==='outlaw'){
+    path(front?'M-22 -57L-34 -49 -29 -27 -14 -33Z':right?'M-14 -56L-33 -46 -28 -26 -12 -32Z':'M19 -56L33 -46 27 -26 12 -32Z','fold');
+  }else if(id==='renegade'){
+    line(choose('M-25 -99Q-41 -60 -23 -22','M-16 -100Q-43 -63 -21 -23','M19 -99Q42 -62 23 -22'),4.1,'jade');
+    line(choose('M-25 -98L-23 -22','M-16 -98L-21 -23','M19 -98L23 -22'),1.1,'tea');
+  }
   const arm=front?'M10 -72L18 -61 14 -48':right?'M-4 -72L-7 -58 8 -51':'M5 -71L7 -58 -9 -52';
   if(!armed)line(arm,4.4);
   path(front?'M8 -76L14 -74 20 -62 14 -59 11 -65Z':right?'M-6 -76Q-13 -69 -11 -58 L-3 -60 0 -74Z':'M5 -76L0 -73 4 -59 12 -58Q13 -71 5 -76Z',coat);

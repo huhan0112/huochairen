@@ -1,0 +1,126 @@
+{
+  "version": 2,
+  "unit": "local rig units",
+  "outline": [
+    0.7,
+    1.15
+  ],
+  "inside": [
+    0.42,
+    0.72
+  ],
+  "roles": {
+    "bow": {
+      "label": "逐风弓手",
+      "tier": "soldier",
+      "coat": "dark",
+      "trim": "jade",
+      "feature": "quiver",
+      "weapon": "bow",
+      "scale": 1,
+      "details": 2
+    },
+    "saber": {
+      "label": "掠影刀客",
+      "tier": "soldier",
+      "coat": "far",
+      "trim": "red",
+      "feature": "sash",
+      "weapon": "saber",
+      "scale": 1,
+      "details": 2
+    },
+    "pike": {
+      "label": "追枪客",
+      "tier": "soldier",
+      "coat": "dark",
+      "trim": "cloth",
+      "feature": "pennants",
+      "weapon": "pike",
+      "scale": 1.02,
+      "details": 2
+    },
+    "coal": {
+      "label": "投炭手",
+      "tier": "soldier",
+      "coat": "tea",
+      "trim": "fold",
+      "feature": "sack",
+      "weapon": "coal",
+      "scale": 1,
+      "details": 2
+    },
+    "hook": {
+      "label": "锁炉使",
+      "tier": "soldier",
+      "coat": "far",
+      "trim": "cloth",
+      "feature": "reel",
+      "weapon": "hook",
+      "scale": 1,
+      "details": 2
+    },
+    "shield": {
+      "label": "镇砧卫",
+      "tier": "elite",
+      "coat": "dark",
+      "trim": "jade",
+      "feature": "shield",
+      "weapon": "shield",
+      "scale": 1.25,
+      "details": 3
+    },
+    "guard": {
+      "label": "横关校尉",
+      "tier": "elite",
+      "coat": "far",
+      "trim": "red",
+      "feature": "sash",
+      "weapon": "saber",
+      "scale": 1.25,
+      "details": 3
+    },
+    "forge": {
+      "label": "铸阙",
+      "tier": "boss",
+      "coat": "dark",
+      "trim": "cloth",
+      "feature": "mantle",
+      "weapon": "hammer",
+      "scale": 1.6,
+      "details": 4
+    },
+    "wind": {
+      "label": "燕回",
+      "tier": "boss",
+      "coat": "far",
+      "trim": "red",
+      "feature": "tails",
+      "weapon": "spear",
+      "scale": 1.6,
+      "details": 4
+    }
+  },
+  "renderLayer": "src/realms/ink-figure.js",
+  "status": {
+    "redrawn": [
+      "bow",
+      "saber",
+      "pike",
+      "coal",
+      "hook",
+      "shield",
+      "guard",
+      "forge",
+      "wind"
+    ],
+    "pendingNonHuman": [],
+    "nonHumanRedrawn": [
+      "maskSpirit:0",
+      "entities:1",
+      "entities:2",
+      "maskSpirit:3",
+      "maskSpirit:4"
+    ]
+  }
+}

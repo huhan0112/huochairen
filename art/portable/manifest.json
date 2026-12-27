@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "residents": [
     "villager",
     "merchant",
@@ -11,6 +11,17 @@
     "disciple",
     "outlaw",
     "renegade"
+  ],
+  "combat": [
+    "bow",
+    "saber",
+    "pike",
+    "coal",
+    "hook",
+    "shield",
+    "guard",
+    "forge",
+    "wind"
   ],
   "nonHuman": [
     "knife",
@@ -34,7 +45,8 @@
   "actions": [
     "actions.json",
     "yan.json",
-    "residents.json"
+    "residents.json",
+    "combat-actors.json"
   ],
   "frames": {
     "hero-front": {
@@ -128,10 +140,10 @@
         472
       ],
       "bounds": [
-        176,
+        160,
         50,
         371,
-        327
+        351
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -155,8 +167,8 @@
       "bounds": [
         224,
         50,
-        379,
-        335
+        399,
+        359
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -178,10 +190,10 @@
         472
       ],
       "bounds": [
-        195,
+        172,
         50,
         343,
-        335
+        355
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -203,7 +215,7 @@
         472
       ],
       "bounds": [
-        196,
+        160,
         43,
         390,
         469
@@ -228,7 +240,7 @@
         472
       ],
       "bounds": [
-        164,
+        144,
         44,
         385,
         465
@@ -255,7 +267,7 @@
       "bounds": [
         193,
         45,
-        411,
+        430,
         465
       ],
       "referenceHeight": 400,
@@ -278,10 +290,10 @@
         472
       ],
       "bounds": [
-        200,
+        148,
         50,
         371,
-        323
+        335
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -303,10 +315,10 @@
         472
       ],
       "bounds": [
-        180,
+        128,
         54,
         361,
-        319
+        335
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -330,8 +342,8 @@
       "bounds": [
         221,
         50,
-        391,
-        319
+        439,
+        335
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -353,10 +365,10 @@
         472
       ],
       "bounds": [
-        159,
+        140,
         50,
         371,
-        323
+        375
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -381,7 +393,7 @@
         135,
         50,
         348,
-        319
+        375
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -406,7 +418,7 @@
         227,
         50,
         431,
-        319
+        375
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -428,7 +440,7 @@
         472
       ],
       "bounds": [
-        200,
+        148,
         74,
         381,
         471
@@ -453,7 +465,7 @@
         472
       ],
       "bounds": [
-        182,
+        128,
         72,
         379,
         471
@@ -480,7 +492,7 @@
       "bounds": [
         200,
         74,
-        390,
+        419,
         471
       ],
       "referenceHeight": 400,
@@ -503,9 +515,9 @@
         472
       ],
       "bounds": [
-        204,
-        59,
-        379,
+        168,
+        51,
+        408,
         475
       ],
       "referenceHeight": 400,
@@ -528,9 +540,9 @@
         472
       ],
       "bounds": [
-        204,
+        168,
         59,
-        379,
+        400,
         475
       ],
       "referenceHeight": 400,
@@ -553,9 +565,9 @@
         472
       ],
       "bounds": [
-        200,
+        167,
         59,
-        347,
+        407,
         471
       ],
       "referenceHeight": 400,
@@ -580,8 +592,8 @@
       "bounds": [
         211,
         50,
-        391,
-        323
+        407,
+        383
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -605,8 +617,8 @@
       "bounds": [
         224,
         50,
-        370,
-        319
+        403,
+        387
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -628,10 +640,10 @@
         472
       ],
       "bounds": [
-        202,
+        168,
         50,
         343,
-        319
+        387
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -653,9 +665,9 @@
         472
       ],
       "bounds": [
-        203,
+        174,
         41,
-        373,
+        385,
         384
       ],
       "referenceHeight": 400,
@@ -678,7 +690,7 @@
         472
       ],
       "bounds": [
-        186,
+        154,
         41,
         348,
         384
@@ -705,7 +717,7 @@
       "bounds": [
         227,
         41,
-        393,
+        429,
         388
       ],
       "referenceHeight": 400,
@@ -728,7 +740,7 @@
         472
       ],
       "bounds": [
-        200,
+        148,
         74,
         427,
         387
@@ -753,10 +765,10 @@
         472
       ],
       "bounds": [
-        182,
+        153,
         72,
         447,
-        347
+        371
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -780,8 +792,8 @@
       "bounds": [
         132,
         74,
-        390,
-        343
+        422,
+        371
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -806,7 +818,7 @@
         145,
         39,
         371,
-        387
+        392
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -828,7 +840,7 @@
         472
       ],
       "bounds": [
-        159,
+        156,
         46,
         350,
         395
@@ -855,8 +867,8 @@
       "bounds": [
         221,
         46,
-        421,
-        391
+        422,
+        392
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -878,10 +890,10 @@
         472
       ],
       "bounds": [
-        182,
+        153,
         72,
         348,
-        319
+        371
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -905,8 +917,8 @@
       "bounds": [
         227,
         74,
-        406,
-        319
+        422,
+        371
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -928,10 +940,10 @@
         472
       ],
       "bounds": [
-        180,
+        128,
         54,
         361,
-        319
+        335
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -955,8 +967,8 @@
       "bounds": [
         221,
         50,
-        406,
-        319
+        439,
+        335
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -978,10 +990,10 @@
         472
       ],
       "bounds": [
-        189,
+        154,
         41,
         348,
-        319
+        381
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -1005,8 +1017,8 @@
       "bounds": [
         227,
         41,
-        406,
-        319
+        429,
+        385
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -1028,10 +1040,10 @@
         472
       ],
       "bounds": [
-        189,
+        156,
         46,
         350,
-        319
+        388
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -1055,8 +1067,8 @@
       "bounds": [
         221,
         46,
-        406,
-        319
+        422,
+        392
       ],
       "referenceHeight": 400,
       "frameCount": 1,

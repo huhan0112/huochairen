@@ -1,3 +1,6 @@
+import style from '../art/portable/style.json' with {type:'json'};
+const P=style.palette;
+import {drawInkSpirit} from './realms/ink-spirit.js';
 import {cos,sin,clamp,ease,DEPTH,PI,max} from './math.js';
 import {glow,oval,line,spear,gleam} from './paint.js';
 import {compression} from './feedback.js';
@@ -16,9 +19,9 @@ const size=[[3.30,3.53,0,3.92,3.62],[3.46,3.59,0,3.72,3.98]];
 function bar(c,e,top,guard){
   const s=clamp(1/c.getTransform().a,.9,1.48),w=(e.elite?63:42)*s;
   const y=top-7*s;
-  c.fillStyle='#231d18d9';c.fillRect(-w/2-1,y-1,w+2,5*s);
-  c.fillStyle=guard?'#f5c470':'#dd6040';c.fillRect(-w/2,y,w*e.hp/e.maxHp,3*s);
-  c.fillStyle='#fff1cc';c.fillRect(-w/2,y,w*e.hp/e.maxHp,.94*s);
+  c.fillStyle=P.ink+'d9';c.fillRect(-w/2-1,y-1,w+2,5*s);
+  c.fillStyle=guard?P.cloth:P.red;c.fillRect(-w/2,y,w*e.hp/e.maxHp,3*s);
+  c.fillStyle=P.paper;c.fillRect(-w/2,y,w*e.hp/e.maxHp,.94*s);
 }
 export function maskSpirit(c,e,g,art){
   const k=e.kind;
@@ -39,29 +42,28 @@ export function maskSpirit(c,e,g,art){
   const lean=(.14*drive-.135*ready+.09*set+.14*probe+(retreat?-.17:0)+(e.coverPoint&&guard?.08:0))*acc;
   c.save();c.translate(e.x,e.y*DEPTH);
   c.globalAlpha=spawn*life*(e.withdraw?ease(e.withdraw,1.22,.21):1);
-  glow(c,0,-1,e.r*1.75,'#1c2626',.64,.33);
-  oval(c,1,-2,e.r*.91,e.r*.27,'#1825254c');
+  glow(c,0,-1,e.r*1.75,P.dark,.64,.33);
+  oval(c,1,-2,e.r*.91,e.r*.27,P.dark+'4c');
   if(!dead&&e.hp<e.maxHp&&!e.withdraw)bar(c,e,yAnchor-(cy-y)*s-8,guard);
   const load=braced?1:answer?1-ease(u,.48,1):0;
   c.translate(cos(e.a)*(-4*ready+drive*5-4*load+probe*6)+cos(e.hitA)*hit*e.r*.51,
               yAnchor-lift*acc+(1-life)*21-9*(1-spawn)+load*4);
-  if(wind)glow(c,0,-4,e.r*2.3,'#ad2921',.15+.53*u);
+  if(wind)glow(c,0,-4,e.r*2.3,P.fold,.15+.53*u);
   c.save();c.scale(facing,1);
   c.rotate(-lean+energy*.025*acc+(1-life)*e.side*.84);
   c.scale(s*(1+.19*hit),s*(1-hit*.48));
-  const atlas=alt?art.readySpirits:art.spirits;
-  c.drawImage(atlas,x,y,w,h,x-cx,y-cy,w,h);
+  drawInkSpirit(c,e,{size:Math.max(w,h)*.88,flash:e.flash,fade:1-life});
   c.restore();
   if(wind&&u>.48){
     const v=ease(u,.48,.91);
-    glow(c,0,-1,23,'#fe5430',v*.72);
-    gleam(c,facing*-4,0,9*v,.66,'#fff3a5');
+    glow(c,0,-1,23,P.silk,v*.72);
+    gleam(c,facing*-4,0,9*v,.66,P.paper);
   }
-  if(guard)gleam(c,-facing*e.r*.46,-3,5,.6,'#ffcf6e');
-  if(e.flash>.02){glow(c,0,0,32,'#fff7bc',e.flash*5);gleam(c,0,-2,15,.41,'#ffebc5')}
+  if(guard)gleam(c,-facing*e.r*.46,-3,5,.6,P.cloth);
+  if(e.flash>.02){glow(c,0,0,32,P.paper,e.flash*5);gleam(c,0,-2,15,.41,P.paper)}
   if((k===4||k===0)&&t-e.blockAt<.24){
     const x=cos(e.a)*e.r,y=sin(e.a)*e.r*DEPTH;
-    glow(c,x,y,42,'#ffec91',.7);gleam(c,x,y,20,.68,'#fff9d2');
+    glow(c,x,y,42,P.paper,.7);gleam(c,x,y,20,.68,P.paper);
   }
   c.restore();
 }
@@ -69,9 +71,9 @@ export function maskSpirit(c,e,g,art){
 export function drawArrow(c,m){
   c.save();c.translate(m.x,m.y*DEPTH);c.scale(1,DEPTH);c.rotate(m.a);
   const x=m.tip||0;c.translate(x,0);c.lineCap='round';
-  line(c,[[-34,0],[0,0]],'#291919',4.3);
-  line(c,[[-29,0],[0,0]],'#ffdf9a',1.8);
-  for(const j of [-1,1])line(c,[[-23,0],[-35,j*6]],'#1d6c67',3.4);
-  spear(c,2,0,-13,0,7,'#ac2b21');gleam(c,1,0,5,.56,'#fffeef');
+  line(c,[[-34,0],[0,0]],P.ink,4.3);
+  line(c,[[-29,0],[0,0]],P.cloth,1.8);
+  for(const j of [-1,1])line(c,[[-23,0],[-35,j*6]],P.jade,3.4);
+  spear(c,2,0,-13,0,7,P.red);gleam(c,1,0,5,.56,P.paper);
   c.restore();
 }

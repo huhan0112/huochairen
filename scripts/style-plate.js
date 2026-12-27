@@ -2,6 +2,7 @@ import {master} from './ink-masters.js';
 import poses from '../art/portable/residents.json' with {type:'json'};
 import {inkLegs,inkGuard} from '../src/jianghu/ink-resident.js';
 import style from '../art/portable/style.json' with {type:'json'};
+import combatData from '../art/portable/combat-actors.json' with {type:'json'};
 import {drawHero} from '../src/swordsman.js';
 import {loadArt} from '../src/paint.js';
 import {Game} from '../src/game.js';
@@ -41,8 +42,8 @@ export async function render(originals,source){
   mountFighter(yan);for(let j=1;j<90;j++)animateFighter(yan,j*STEP);
   const ids=['hero',...Object.keys(style.residents),...poses.guards.map(id=>'guard-'+id),'wind'],density=4,w=288*density,H=208*density;
   const plate=canvas(3*w,2*H+Math.ceil((ids.length-2)/2)*128*density),ctx=plate.getContext('2d',{willReadFrequently:true});
-  const manifest={version:2,residents:Object.keys(style.residents),nonHuman:style.nonHuman.kinds,texture:'cast.png',size:[plate.width,plate.height],density,origin:'top-left',axes:'right,down',pivot:'frame-local ground',bounds:'frame-local inclusive alpha >= 24',style:'style.json',rig:'rig.json',actions:['actions.json','yan.json','residents.json'],frames:{}};
-  const board=canvas(1774,2685),c=board.getContext('2d');c.fillStyle='#f6eedc';c.fillRect(0,0,board.width,board.height);
+  const manifest={version:3,residents:Object.keys(style.residents),combat:Object.keys(combatData.roles),nonHuman:style.nonHuman.kinds,texture:'cast.png',size:[plate.width,plate.height],density,origin:'top-left',axes:'right,down',pivot:'frame-local ground',bounds:'frame-local inclusive alpha >= 24',style:'style.json',rig:'rig.json',actions:['actions.json','yan.json','residents.json','combat-actors.json'],frames:{}};
+  const board=canvas(1774,3500),c=board.getContext('2d');c.fillStyle='#f6eedc';c.fillRect(0,0,board.width,board.height);
   const label=(s,x,y,size=20,col='#193b3a',align='left')=>{c.fillStyle=col;c.textAlign=align;c.font=`${size}px "Microsoft YaHei",sans-serif`;c.fillText(s,x,y)};
   const rule=(y,color='#c4b597')=>{c.fillStyle=color;c.fillRect(46,y,1682,1)};
   const title=(y,n,s,note)=>{rule(y);label(n,47,y+39,23,'#a13623');label(s,116,y+40,26);label(note,1724,y+39,18,'#725f48','right')};
@@ -126,7 +127,28 @@ export async function render(originals,source){
     }
     label(style.residents[id].label,x,1716,18,'#193b3a','center');
   }
-  title(1741,'06','首轮概念稿   ·   仅参考气氛与身份','保留原画   /   原稿服装、金色、比例不作为制作标准');
-  c.drawImage(concept,0,1798,1774,887);
+  function combatSample(role,angle){
+    const boss=role==='forge'||role==='wind',e={role,x:0,y:0,a:angle,boss,elite:boss||role==='guard'||role==='shield',id:700+role.length,hp:100,maxHp:100,flash:0,dead:false,tornAt:undefined};
+    mountFighter(e);for(let j=1;j<80;j++)animateFighter(e,j*STEP);return e;
+  }
+  function combatShow(role,x,y,size,angle){
+    c.save();c.translate(x,y);c.scale(size/120,size/120);actor(c,g,combatSample(role,angle));c.restore();
+  }
+  title(1741,'06','杂兵、精英、首领 · 统一战斗层','同尺正侧样本   /   外轮廓、淡墨块面、限定色统一   /   40px 原寸在右下');
+  const combatIds=['bow','saber','pike','coal','hook','shield','guard','forge','wind'];
+  for(const [i,id] of combatIds.entries()){
+    const col=i%3,row=Math.floor(i/3),x=185+col*705,y=1870+row*235;
+    const spec=combatData.roles[id];
+    combatShow(id,x-74,y,110,Math.PI/2);combatShow(id,x+74,y,110,Math.PI);combatShow(id,x+260,y,40,Math.PI);
+    label(spec.label+' · '+id,x+92,y+75,18,'#193b3a','center');label('左/右   ·   '+(40*spec.scale).toFixed(1)+'px',x+92,y+99,14,'#7b6249','center');
+  }
+  label('批次顺序：杂兵 → 精英 → 首领。此段为真实战斗绘制函数导出的同尺样本，不是概念稿。',46,2587,18,'#7b6249');
+  title(2630,'07','居民纯黑剪影测试','去掉颜色与道具明暗，只看 40px 轮廓   /   目标至少 6 类可分');
+  function silhouette(id,x){
+    const temp=canvas(88,88),tc=temp.getContext('2d');const f=manifest.frames[id+'-right'];tc.save();tc.translate(44,82);tc.scale(.4,.4);inkLegs(tc,'right');tc.drawImage(plate,...f.rect,-f.pivot[0]/density,-f.pivot[1]/density,f.rect[2]/density,f.rect[3]/density);tc.restore();tc.globalCompositeOperation='source-in';tc.fillStyle='#101b21';tc.fillRect(0,0,88,88);c.drawImage(temp,x-44,2678-82);}
+  for(const [i,[id,r]] of Object.entries(style.residents).entries()){const x=100+i*176;silhouette(id,x);label(r.label,x,2728,16,'#193b3a','center');}
+  label('静态剪影可稳定分出：货郎/驿卒、游医、负伤剑客、隐士、弟子、山贼、竹间客等至少 7 类；村民与商人仍需场景语境辅助。',46,2766,17,'#7b6249');
+  title(2810,'08','首轮概念稿 · 仅参考气氛与身份','保留原画   /   原稿服装、金色、比例不作为制作标准');
+  c.drawImage(concept,0,2867,1774,887);
   return {board:board.toDataURL(),image:plate.toDataURL(),manifest};
 }
