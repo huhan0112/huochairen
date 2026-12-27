@@ -6,8 +6,10 @@ import {HERO_SCALE,cos,sin} from './math.js';
 
 // The same live contacts that would wound the player earn a counter. Neither
 // pressing a key in empty space nor standing inside a forecast is sufficient.
-// At 120 Hz the first 21 steps parry, then steps 22–34 only soften a hit.
-export const PARRY=.180, GUARD=.290, GUARD_CD=.68;
+// At 120 Hz the first 24 steps parry, then steps 25–34 only soften a hit.
+// The small extension gives a visible input a fair landing frame without
+// changing reach, damage, enemy commitment or the guard cooldown.
+export const PARRY=.205, GUARD=.290, GUARD_CD=.68;
 export const glanceable=m=>['arrow','knife','shield','pounce','sweep'].includes(m);
 export const kindOf=e=>e.cause||e.move?.kind||(e.kind===1?'pounce':e.kind===0?'knife':null);
 export function guard(g,dir){

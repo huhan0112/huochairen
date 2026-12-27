@@ -42,7 +42,9 @@ function steer(e,a,near){
 export function swarm(g,dt){
   const p=g.p,land=g.land,foes=g.foes;
   g.flow=mix(g.flow||0,(p.action?.kind==='dash'||p.action?.kind==='roll')?1:p.run,decay(4,dt));
-  g.waves.update(g,dt,spawn);
+  const refuge=g.jianghu?.towns?.safe(g);
+  if(!refuge)g.waves.update(g,dt,spawn);
+  else if(g.arrows?.length)g.arrows=g.arrows.filter(e=>e.mission&&g.saga?.battle?.id===e.mission);
   const retreatTime=Math.max(g.waves.phase===4?g.waves.resting:0,g.waves.breakOff||0);
   const resting=g.waves.phase===4||retreatTime>0;
   const wild=inField(g);
@@ -56,6 +58,7 @@ export function swarm(g,dt){
   }
   for(let j=foes.length-1;j>=0;j--){
     const e=foes[j];
+    if(refuge&&!e.mission&&!e.dead&&!e.withdraw){e.move=null;e.state='chase';e.withdraw=dt}
     const dx=p.x-e.x,dy=p.y-e.y,d=hypot(dx,dy);
     const behind=g.flow>.4 && dx*cos(p.moveA)+dy*sin(p.moveA)>120;
     const passed=behind && (Math.abs(e.x-g.cam.x)>g.cam.halfW+112||Math.abs(e.y-g.cam.y)>g.cam.halfH+139);
@@ -82,7 +85,7 @@ export function swarm(g,dt){
     }
     if(wild){
       advanceResponse(e,g.time);
-      if((resting||e.lastChance)&&!committed(e)){
+      if((resting||e.lastChance)&&!e.mission&&!committed(e)){
         clearResponse(e);
         if(!e.withdraw&&!e.dead&&e.elite&&e.hp<=e.maxHp*.25&&d<370&&foeVisible(g,e)){
           e.lastChance??=g.time+2;

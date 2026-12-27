@@ -15,7 +15,9 @@ function stamp(img,row,i){
   if(!stamps.has(key)){
     const tile=document.createElement('canvas');tile.width=tile.height=192;
     const c=tile.getContext('2d',{willReadFrequently:true});
-    c.imageSmoothingQuality='high';
+    // Bilinear bitmap sampling matches the original PNG crop. Higher levels
+    // on ImageBitmap build mipmaps for the entire plate on its first use.
+    if(img instanceof HTMLImageElement)c.imageSmoothingQuality='high';
     paintFrame(c,img,row,i,0,0,192);
     const pixels=c.getImageData(0,0,192,192),a=pixels.data;
     for(let j=0;j<a.length;j+=4){
@@ -27,11 +29,23 @@ function stamp(img,row,i){
   }
   return stamps.get(key);
 }
+// HTMLImageElement.decode() can leave CPU canvas reads waiting for a second
+// decode. Decode the embedded bytes into a bitmap before the first drop.
+async function decodePlate(src){
+  const prefix='data:image/png;base64,';
+  if(typeof createImageBitmap==='function'&&Uint8Array.fromBase64&&src.startsWith(prefix)){
+    try{
+      const bytes=Uint8Array.fromBase64(src.slice(prefix.length));
+      return await createImageBitmap(new Blob([bytes],{type:'image/png'}));
+    }catch{ /* Fall through to the browser's image loader. */ }
+  }
+  const img=new Image();img.src=src;
+  await img.decode();return img;
+}
 function plate(series){
   if(!plates[series]){
-    const img=new Image();
-    img.src=[journey,spirits,engines][series];
-    plates[series]={img,ready:img.decode()};
+    const entry=plates[series]={img:null};
+    entry.ready=decodePlate([journey,spirits,engines][series]).then(img=>entry.img=img);
   }
   return plates[series];
 }
@@ -46,19 +60,19 @@ if(!customElements.get('ink-gear'))customElements.define('ink-gear',class extend
   connectedCallback(){
     if(this.firstChild)return;
     const row=+this.dataset.row,i=+this.dataset.part;
-    const {img,ready}=plate(Math.floor(row/4));
+    const {ready}=plate(Math.floor(row/4));
     const el=document.createElement('canvas');
     el.width=el.height=192;
     el.style.cssText='display:block;width:100%;height:100%;pointer-events:none';
     this.append(el);
-    ready.then(()=>{
-      if(!this.isConnected)return;
+    ready.then(img=>{
+      if(!this.isConnected){el.remove();return}
       const c=el.getContext('2d');c.imageSmoothingQuality='high';
       c.drawImage(stamp(img,row,i),0,0);
     },()=>{
       // A damaged offline image must not leave an unlabeled, empty tile.
       const name=piece(Math.floor(row/4),row%4,i)?.name;
-      if(this.isConnected&&name)this.textContent=name.slice(0,2);
+      if(name)this.textContent=name.slice(0,2);
     });
   }
 });
@@ -69,13 +83,12 @@ export function preloadGearPlates(){
 }
 export function preloadDrops(items){
   for(const {series,q,i} of items){
-    const {img,ready}=plate(series);
-    ready.then(()=>stamp(img,series*4+q,i),()=>{});
+    plate(series).ready.then(img=>stamp(img,series*4+q,i),()=>{});
   }
 }
 export function drawDrop(c,series,q,i,size){
   const {img}=plate(series);
-  if(!img.complete||!img.naturalWidth)return false;
+  if(!img)return false;
   c.save();
   c.drawImage(stamp(img,series*4+q,i),-size*.5,-size*.5,size,size);
   c.restore();return true;

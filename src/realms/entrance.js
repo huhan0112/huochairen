@@ -5,7 +5,7 @@ import {clamp} from '../math.js';
 export function entrance(host,b,road,duel,controls,minimal,sound){
   host.innerHTML=`<div class="movie"><img class="road" id="pan" alt=""><img class="scene" id="duel" alt="${b.boss}披甲出战">
     <div class="matte"></div><canvas id="dust" width="1440" height="810"></canvas>
-    <div class="inscription" id="title"><div class="role">${b.rooms[2][0]}　／　${b.title}</div><h2>${b.boss}<span class="seal">决战</span></h2><div class="quote">${b.line}</div></div>
+    <div class="inscription" id="title"><div class="role">${b.rooms[2][0]}　／　${b.title}</div><h2>${b.boss}<span class="seal">决战</span></h2><div class="quote">${b.line}</div><div class="purpose">此战目的　${b.rooms[2][6]||b.purpose||b.theme}</div></div>
     <div id="ink"></div>${controls}</div>`;
   const parts=Object.fromEntries([...host.querySelectorAll('[id]')].map(node=>[node.id,node]));
   const $=id=>parts[id],forge=b.id==='forge',film={t:0,ready:false,stroke:false};

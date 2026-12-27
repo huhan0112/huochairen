@@ -1,3 +1,8 @@
+import buildings from '../art/chronicle-buildings.png';
+import {prepareTownArt} from './chronicle/streets.js';
+import {crossing} from './chronicle/ink.js';
+import {newSaga} from './chronicle/state.js';
+import {threshold} from './chronicle/realms.js';
 import {init,GameLoop} from 'kontra';
 import {Wanderings} from './jianghu/field.js';
 import {loadBook} from './jianghu/atlas.js';
@@ -21,7 +26,7 @@ import {AudioBus} from './sound.js';
 
 import {Ceremony,loadShards,progress} from './attune.js';
 import {Archive,restore,snapshot,NAMES} from './archive.js';
-import {newScroll} from './scroll-record.js';
+import {newScroll,injuryName} from './scroll-record.js';
 import {decision,download,lifeText} from './scroll-ui.js';
 import {resetArt} from './weapon-art.js';
 import {TRIAL_HERBS} from './medicine.js';
@@ -29,19 +34,23 @@ import {example} from './seal/trial.js';
 import {gallery,prepare} from './gallery.js';
 import {fieldTouch} from './field-touch.js';
 import {drawFind,drawSwap} from './find.js';
+import {HERB} from './seal/loot.js';
+import {interruptOutfit,drawOutfit} from './chronicle/wardrobe.js';
 import {FieldKit} from './field-kit.js';
 import {tourData} from './wardrobe-tour.js';
 import {mapleRoad,atShrine,waymark,nearest} from './maple-road.js';
+import {createTutorial,restoreTutorial,updateTutorial,markTutorial,skipTutorial} from './tutorial.js';
+import {hudGoal} from './mainline.js';
 
 async function boot(){
   const {canvas,context}=init('scroll');
   const q=new URLSearchParams(location.search),manual=q.has('probe');
   const sound=new AudioBus();
   let [art,shards,landscape,storyArt]=await Promise.all([
-    loadArt(),loadShards(),loadLandscape(),loadStory(),prepare(),loadBook(closeups)
+    loadArt(),loadShards(),loadLandscape(),loadStory(),prepare(),loadBook(closeups),prepareTownArt(buildings)
   ]);
   art.landscape=landscape;art.drawFerry=drawFerry;
-  let g=null,renderer=null,ceremony=null;
+  let g=null,renderer=null,ceremony=null,passageFilm=null,pendingInspection=null;
   let interrupted=false,revision=0,retry=0;
   let keys=new Set(),mx=null,my=null,left=false,skill=null,pause=false;
   let click=false,guard=false,evade=null,sword=null,heldCard=-1,lastSave=0,numbers=true;
@@ -68,24 +77,39 @@ async function boot(){
     else if(fromBag){browse('bag');return}
     draw();
   }});
-  function openBook(type,fromBag=false){
+  function openBook(type,fromBag=false,reference=false){
     if(!g||interrupted||road.active||expedition.active||ceremony||g.p.down)return;
     if(g.p.action?.kind==='herb'&&type!=='map')return menu.toast('收药后再进入秘境');
+    if(type==='map'&&g.saga?.log.has('spool')){
+      markTutorial(g.tutorial,'map');updateTutorial(g);
+    }
     flush();menu.dismiss();save();canvas.inert=true;touch?.update(false,false,false,false);
-    expedition.open(g,art,type,{fromBag,paused:pause,guest:book.slot===null,shrine:()=>browse()});
+    expedition.open(g,art,type,{fromBag,reference,paused:pause,guest:book.slot===null,shrine:()=>browse()});
   }
   road.openMaterials=()=>openBook(g.run.level>=30?'forge':g.run.level>=20?'wind':'goods',true);
   function browse(type=null,reward){
     if(!g||interrupted||road.active||expedition.active||ceremony||g.p.down||pause&&!type)return;
     if(!type&&!atShrine(g))return;
     if(!type&&g.p.action?.kind==='herb')return menu.toast('收药后再进入丹枫谷');
+    if(type==='bag'&&g.saga?.log.has('spool')){
+      markTutorial(g.tutorial,'bag');updateTutorial(g);
+    }
     flush();menu.dismiss();save();canvas.inert=true;
     touch?.update(false,false,false,false);
     road.enter(g,art,{type,reward,numbers,where:pause?'暂停':'山野',guest:book.slot===null});
   }
   const menu=gallery(book,play,sound,preview);
   const journey=new JourneyUI({game:()=>g,save,flush,draw,sound,toast:(...args)=>menu.toast(...args),
-    inspect:reward=>browse('bag',reward),
+    cross(info){passageFilm={...info,time:0};sound.play('rise');flush();draw()},
+    resource(id){
+      if(id==='workshop')browse('bag',{workshop:true});
+      else if(id==='medicine')browse('bag',{id:'item-'+HERB.id});
+      else openBook(id,false,true);
+    },
+    inspect(reward){
+      if(g.run.choices)pendingInspection=reward;
+      else browse('bag',reward);
+    },
     images:storyArt&&{...storyArt,garden:art.garden,scenery:landscape.story},blocked:()=>blocked||interrupted,
     battle(site){
       if(g.p.down||g.run.choices||pause||interrupted||!g.jianghu||g.jianghu.done(site))return;
@@ -94,15 +118,36 @@ async function boot(){
       expedition.openGuard(g,art,site,{fromBag:false,guest:book.slot===null,paused:false});
     }
   });
+  function fieldAction(){
+    const j=g.jianghu,p=j?.focus;
+    if(g.saga&&j?.isStoryPoint(p))return {kind:'event',label:p.name==='打开驿匣'?'开匣':p.site.actor?'交谈':'互动'};
+    const gate=g.passage.nearbyRealm(g);
+    if(gate)return {kind:gate.kind,label:'入关'};
+    if(g.passage.atGate(g))return {kind:'gate',label:'入渡'};
+    if(atShrine(g))return {kind:'maple',label:'触印'};
+    return p?{kind:'event',label:p.site.actor?'交谈':'互动'}:null;
+  }
+  function interact(){
+    if(pause||ceremony||g.p.down)return false;
+    g.jianghu?.refresh(g);
+    const target=fieldAction();
+    if(!target)return false;
+    if(target.kind==='event')return journey.interact();
+    if(target.kind==='maple')browse();else openBook(target.kind);
+    return true;
+  }
   const touch=fieldTouch(command=>{
     if(!g||interrupted||pause||ceremony||road.active||expedition.active||journey.active||g.p.down)return;
     sound.unlock();
-    if(command==='shrine'){
-      if(atShrine(g))return browse();
-      g.passage.toggleGuide(g);
-    }
+    if(command==='interact'){interact();return}
+    else if(command==='ledger')return journey.openLedger();
+    else if(command==='map')return openBook('map');
+    else if(command==='shrine')g.passage.toggleGuide(g);
     else if(command==='leave')return back(false);
     else if(command==='bag')return browse('bag');
+    else if(command==='skip-tutorial'){
+      if(skipTutorial(g.tutorial)){save('tutorial/skip');menu.toast('已跳过新手引路 · 以后可按 L 查看下一步');}
+    }
     else if(command==='guard')guard=true;
     else if(command==='sword'){
       const i=SWORDS.indexOf(g.p.weapon);
@@ -111,8 +156,9 @@ async function boot(){
     draw();
   });
   function showPad(){
-    if(touch)touch.update(!!g&&!road.active&&!expedition.active&&!journey.active&&!ceremony&&!pause&&!interrupted&&!g.p.down,
-      !!g&&atShrine(g),tracking());
+    if(!touch)return;
+    const show=!!g&&!road.active&&!expedition.active&&!journey.active&&!ceremony&&!passageFilm&&!pause&&!interrupted&&!g.p.down;
+    touch.update(show,show&&fieldAction()?.label,tracking(),!!g?.tutorial&&!g.tutorial.done,!!g?.jianghu,!!g?.saga);
   }
   // Only deterministic pigments are prepared. No game, RNG state, archive
   // write, live world or player clock is touched before a slot is chosen.
@@ -165,7 +211,7 @@ async function boot(){
   }
   save.preserve=()=>{if(!book.preserve())menu.toast('副本未能保存，主卷仍可继续写入')};
   save.blocked=()=>blocked;
-  save.hold=(label,retry,abandon=null)=>{
+  save.hold=(label,retry,abandon=null,title='未写入 · 奖励尚未入袋')=>{
     if(blocked)return;
     blocked=true;flush();sound.pause(true);menu.dismiss();
     const resume=fn=>()=>{blocked=false;sound.pause(pause||document.hidden);fn()};
@@ -179,13 +225,13 @@ async function boot(){
       const discard=conflict||!abandon?()=>location.reload():resume(abandon);
       actions.push([conflict?'载入最新画卷':'放弃本次结果',()=>decision('确认离开？','本次未写入的结果将丢失，已保存的进度不受影响。',[
         ['返回',show],['确认放弃',discard,'danger']],{locked:true}),'danger']);
-      decision(conflict?'画卷已在另一窗口改动':'未写入 · 奖励尚未入袋',label+'\n'+
+      decision(conflict?'画卷已在另一窗口改动':title,label+'\n'+
         (conflict?'此页无法覆盖新记录。':'请检查存储空间。结果仅保留在当前窗口，强行关闭会丢失。'),actions,{locked:true});
     };
     show();
   };
-  function checkpoint(receipt,label){
-    if(!save(receipt))save.hold(label,()=>checkpoint(receipt,label));
+  function checkpoint(receipt,label,title){
+    if(!save(receipt))save.hold(label,()=>checkpoint(receipt,label,title),null,title);
   }
   function endScroll(){
     blocked=true;flush();sound.pause(true);
@@ -205,6 +251,8 @@ async function boot(){
   function play(i,file){
     if(interrupted)return false;
     flush();pause=false;saveFailed=blocked=conflict=false;
+    const firstFormalScroll=i!==null&&!file.data&&!file.legacy&&!file.showcase&&!file.visit&&!file.ferry&&!file.jianghu;
+    const legacyMainlineResume=i!==null&&!!file.data&&!file.data.saga&&!file.showcase&&!file.visit&&!file.ferry&&!file.jianghu;
     // A guest runs the very same overworld and challenge, without a slot.
     if(file.showcase)file={data:tourData(),raw:null,showcase:true};
     if(file.ferry)file={data:ferryTour(),raw:null,ferry:true};
@@ -217,6 +265,8 @@ async function boot(){
     const seed=seedFor(file.data);
     const next=file.data?restore(file.data,playSound):
       new Game({seed,sound:playSound,wide:true,quiet:!!file.jianghu||manual&&q.has('quiet')});
+    next.tutorial=file.data?restoreTutorial(file.data,false):
+      i!==null&&!file.showcase&&!file.visit&&!file.ferry&&!file.jianghu?createTutorial(true):createTutorial(false);
     if(file.jianghu){
       next.run=example(0);next.p.hp=next.p.maxHP=next.run.stats.life;
     }
@@ -229,7 +279,11 @@ async function boot(){
     if(!next.jianghu&&!file.visit&&!file.ferry&&!file.showcase){
       next.jianghu=new Wanderings(next,null,{demo:!!file.jianghu});
     }
-    next.showcase=!!file.showcase;
+    if(next.jianghu&&!file.jianghu&&!next.jianghu.demo){
+      next.saga??=newSaga(next,!!file.data);
+      next.jianghu.bindTowns(next);
+    }
+    next.showcase=!!file.showcase;next.touchControls=!!touch;
     if(file.visit||next.showcase){
       const tree={...nearest(next),kind:'maple'};
       next.passage.reveal(tree.x,tree.y);
@@ -245,13 +299,22 @@ async function boot(){
     }
     g=next;renderer=view;g.fx.reduced=reduced;g.fx.shakeScale=shakeScale;
     g.feedback.visible=numbers;
-    ceremony=null;canvas.style.cursor='crosshair';
+    ceremony=pendingInspection=null;canvas.style.cursor='crosshair';
     sound.pause(false);
     if(g.run.choices)beginChoice();
     lastSave=g.time;draw();
     if(next.showcase)browse('bag');
     if(file.ferry)openBook('gate');
     if(file.jianghu)journey.openLedger(true);
+    else if(firstFormalScroll||legacyMainlineResume){
+      const goal=hudGoal(next);
+      next.jianghu.message=(firstFormalScroll?'第一卷已展开':'主线已接续')+' · '+goal.step;
+      if(firstFormalScroll&&!next.tutorial?.flags?.prologue){
+        journey.openPrologue(read=>{if(read)journey.openLedger()});
+      }else{
+        journey.openLedger();
+      }
+    }
   }
   // Rebuild resource objects and captured frames only. Restarting the Game
   // here would lose queued choices, the current combo and unsaved world edits.
@@ -339,6 +402,7 @@ async function boot(){
   canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('pointermove',pointer);
   canvas.addEventListener('pointerdown',e=>{
+    if(passageFilm){passageFilm=null;flush();draw();return}
     if(interrupted||road.active||expedition.active||journey.active||performance.now()<journey.ignoreClickUntil)return;
     if(e.pointerType==='touch')canvas.setPointerCapture(e.pointerId);
     if(!g||pause)return;
@@ -375,6 +439,11 @@ async function boot(){
   window.addEventListener('keydown',e=>{
     if(interrupted||blocked||e.altKey||e.metaKey)return;
     if(e.ctrlKey&&!(journey.story.active&&e.key==='Control'))return;
+    if(passageFilm){
+      e.preventDefault();
+      if(!e.repeat&&['Escape','Space','Enter','KeyF'].includes(e.code)){passageFilm=null;flush();draw()}
+      return;
+    }
     if(expedition.active){expedition.key(e);return}
     if(road.active){road.key(e);return}
     if(journey.active){journey.key(e);return}
@@ -397,13 +466,7 @@ async function boot(){
     if(k==='KeyM'){sound.mute();return}
     if(k==='KeyL'&&!pause&&!ceremony&&!g.p.down&&g.jianghu){e.preventDefault();journey.openLedger();return}
     if(k==='KeyF'){
-      if(!pause&&!ceremony&&!g.p.down){
-        const site=g.passage.nearbyRealm(g);
-        if(site){e.preventDefault();openBook(site.kind);return}
-      }
-      if(!pause&&!ceremony&&!g.p.down&&g.passage.atGate(g)){e.preventDefault();openBook('gate');return}
-      if(!pause&&!ceremony&&!g.p.down&&atShrine(g)){e.preventDefault();browse();return}
-      if(!pause&&!ceremony&&!g.p.down&&journey.interact()){e.preventDefault();return}
+      if(interact()){e.preventDefault();return}
       if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
       else if(document.documentElement.requestFullscreen){
         document.documentElement.requestFullscreen().catch(()=>menu.toast('浏览器未允许全屏，可按 F11 切换'));
@@ -411,6 +474,7 @@ async function boot(){
       return;
     }
     if(ceremony){
+      if(k==='Space'){ceremony.skip();draw();return}
       if(/^Digit[123]$/.test(k))choose(Number(k[5])-1);
       return;
     }
@@ -423,6 +487,10 @@ async function boot(){
     if(k==='KeyN'){
       g.feedback.visible=numbers=!numbers;
       if(!numbers)g.feedback.numbers.length=0;
+      draw();return;
+    }
+    if(k==='KeyU'&&g.tutorial&&!g.tutorial.done){
+      if(skipTutorial(g.tutorial)){save('tutorial/skip');menu.toast('已跳过新手引路 · 以后可按 L 查看下一步');}
       draw();return;
     }
     if(k==='KeyP'){pause=!pause;flush();sound.pause(pause);if(pause)save();draw();return}
@@ -453,52 +521,71 @@ async function boot(){
   });
   function step(dt,controls=null){
     if(!g||blocked||road.active||interrupted||document.hidden)return;
+    if(passageFilm){passageFilm.time+=dt;if(passageFilm.time>6)passageFilm=null;return}
     if(expedition.active){expedition.step(dt,controls);return}
     if(journey.active){journey.update(dt);return}
     if(pause)return;
+    if(!ceremony&&g.run.choices){beginChoice();return}
     if(ceremony){
       const ready=ceremony.ready();
       if(ceremony.update(dt)){
         ceremony=null;
         canvas.style.cursor='crosshair';
         if(g.run.choices)beginChoice();
+        else if(pendingInspection){
+          const reward=pendingInspection;pendingInspection=null;
+          browse('bag',reward);
+        }
       }else if(!ready&&ceremony.ready()&&ceremony.hover>=0)canvas.style.cursor='pointer';
       return;
     }
     const before=g.stats.downs,finds=g.travel.book.fieldDrops,epoch=g.passage.epoch;
     const action=controls||input();
     g.tick(dt,action);
+    interruptOutfit(g,action);
+    const tutorialChanged=updateTutorial(g,action);
+    if(tutorialChanged&&g.tutorial.done)menu.toast('引路已成 · 按 L 重读来信与下一步');
     if(g.ended){endScroll();return}
     if(blocked)return;
-    if(g.jianghu?.message){menu.toast(g.jianghu.message);g.jianghu.message='';if(!g.jianghu.unwritten)save()}
-    if(g.jianghu?.unwritten){
-      const id=g.jianghu.unwritten;g.jianghu.unwritten=null;
-      checkpoint('reveal/'+id,'破岩与藏物记录等待写入');
+    const reborn=before!==g.stats.downs,reveal=g.jianghu?.unwritten;
+    if(g.jianghu?.message){
+      menu.toast(g.jianghu.message);g.jianghu.message='';
+      if(!reveal&&!reborn)save();
+    }
+    // One snapshot covers both the fatal hit and anything uncovered that tick.
+    if(reveal)g.jianghu.unwritten=null;
+    if(reborn){
+      checkpoint('rebirth/'+g.stats.downs,'最后一击　'+injuryName(g.lastInjury)+'。保存后原地满血复起，回归初境。'+
+        (reveal?'本次发现的藏物将一同保存。':''),'重生尚未写入');
+      if(blocked)return;
+    }else if(reveal){
+      checkpoint('reveal/'+reveal,'破岩与藏物记录等待写入');
       if(blocked)return;
     }
     if(!g.run.choices&&g.notedLevel!==g.run.level){
       g.notedLevel=g.run.level;
-      if(g.run.level===5)menu.toast('丹枫谷初印已开 · T 查看山河图');
-      if(g.run.level===10&&!g.passage.done&&!g.passage.hasFerry)menu.toast('十级已至 · T 打开山河图，循声寻渡');
+      if(g.run.level===5&&!g.saga?.world)menu.toast('丹枫谷初印已开 · T 查看山河图');
+      if(g.run.level===10&&!g.passage.done&&!g.passage.hasFerry)menu.toast('凡身圆满 · T 打开山河图，循声寻渡');
       const b=volumeAt(g.run.level);
-      if(b&&barrier(g.passage,g.run.level))menu.toast(b.level+' 级已至 · T 打开山河图，寻找'+b.name);
+      if(b&&barrier(g.passage,g.run.level))menu.toast(threshold(b.level)+'已至 · T 打开山河图，寻找'+b.name);
     }
     if(g.passage.message){menu.toast(g.passage.message);g.passage.message=''}
     const full=barrier(g.passage,g.run.level)&&!g.run.choices&&g.run.xp>=need(g.run.level);
     if(full&&!g.notedCap){
       const b=volumeAt(g.run.level);
       if(b)menu.toast(g.passage.volumes[b.id].seals===7?'材料齐备 · Tab 行囊中突破'+b.realm:
-        b.level+' 级圆满 · 经验保留，按 T 寻找'+b.name);
-      else menu.toast(g.passage.ready(g.run)?'材料齐备 · Tab 行囊中鸣钟开脉':'十级圆满 · 经验保留，按 T 查看沉钟渡线索');
+        threshold(b.level)+'圆满 · 修为保留，按 T 寻找'+b.name);
+      else menu.toast(g.passage.ready(g.run)?'材料齐备 · Tab 行囊中鸣钟开脉':'凡身圆满 · 修为保留，按 T 查看沉钟渡线索');
     }
     g.notedCap=full;
     if(!g.p.down&&g.travel.rest.size&&(action.mx||action.my||g.p.action||g.time-g.lastCombat<1.5))g.travel.advance(dt);
     if(g.run.choices)beginChoice();
-    else if(before!==g.stats.downs||epoch!==g.passage.epoch||finds!==g.travel.book.fieldDrops||g.time-lastSave>=5)save();
+    else if(!reborn&&!reveal&&(tutorialChanged||epoch!==g.passage.epoch||finds!==g.travel.book.fieldDrops||g.time-lastSave>=5))save();
   }
   function draw(){
     showPad();
     if(!g||road.active||interrupted)return;
+    if(passageFilm){crossing(context,canvas.width,canvas.height,passageFilm.time,passageFilm.from,passageFilm.to,g.fx.reduced);return}
     if(expedition.active){expedition.paint();return}
     if(journey.story.active){journey.story.draw();return}
     if(ceremony)ceremony.draw();
@@ -506,7 +593,10 @@ async function boot(){
       renderer.draw();
       if(journey.active)return;
       progress(context,g,pause,!!touch);
-      if(!pause){waymark(context,g,!!g.passage.focus,!!touch);drawFind(context,g,!!touch);drawSwap(context,g,!!touch);journey.paint(context,g,renderer)}
+      if(!pause){
+        waymark(context,g,!!g.passage.focus,!!touch);drawFind(context,g,!!touch);drawSwap(context,g,!!touch);
+        journey.paint(context,g,renderer);drawOutfit(context,g,!!touch);
+      }
     }
   }
   // High-refresh monitors can request several renders per 120 Hz tick.

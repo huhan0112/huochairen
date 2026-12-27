@@ -8,6 +8,7 @@ import {STEP} from '../../math.js';
 import {loadArt} from '../../paint.js';
 import {loadBook} from '../../jianghu/atlas.js';
 import {GUARDS,rankName} from '../../jianghu/routes.js';
+import {realmLabel} from '../../chronicle/realms.js';
 import painting from '../../../art/jianghu/bamboo-intro.jpg';
 import brush from '../../../art/brush.woff2';
 
@@ -73,7 +74,7 @@ duel.host.setAttribute('aria-label','青竹剑客试剑');
 function refresh(){
   for(const b of hall.querySelectorAll('[data-site]'))b.setAttribute('aria-pressed',b.dataset.site===variant);
   for(const b of hall.querySelectorAll('[data-rank]'))b.setAttribute('aria-pressed',+b.dataset.rank===rank);
-  $('match').textContent='试用侠客 '+levels[rank]+' 级　·　剑客一人，守卫'+(variant==='a'?'一':'两')+'人';
+  $('match').textContent='试用侠客 '+realmLabel(levels[rank])+'　·　剑客一人，守卫'+(variant==='a'?'一':'两')+'人';
   $('mute').setAttribute('aria-pressed',sound.muted);
   $('reduced').setAttribute('aria-pressed',reduced);
   duel.labels();

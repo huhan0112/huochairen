@@ -1,3 +1,4 @@
+import {paintStreet,worldMood} from './chronicle/streets.js';
 import {queueField,vignette,person,stone} from './jianghu/world-art.js';
 import {DEPTH,WIDE_ZOOM,HERO_SCALE,clamp,max,min,cos,sin,abs,PI,TAU,ease} from './math.js';
 import {glow,oval,offscreen} from './paint.js';
@@ -156,7 +157,8 @@ export class Renderer{
     if(g.travel)for(const shrine of nearbyShrines(g.land,p.x,p.y))queue.push({shrine,y:shrine.y});
     queue.sort((a,b)=>a.y-b.y);
     for(const e of queue){
-      if(e.realm){
+      if(e.house||e.streetSign)paintStreet(c,g,e);
+      else if(e.realm){
         const s=e.realm;
         gateMark(c,s.kind,s.x,s.y*DEPTH,1,opened(g.passage.volumes[s.kind]),g.fx.reduced?0:g.time);
       }else if(e.shrine)drawShrine(c,g,art,e.shrine,g.travel.remaining(e.shrine.id));
@@ -200,6 +202,7 @@ export class Renderer{
     this.ground.airPass(c,g,this.w,this.h,true);
     c.resetTransform();
     c.drawImage(this.film,0,0,W,H);
+    worldMood(c,g,W,H);
     if(g.hurtFlash>0||p.hp<=p.maxHP*.4){
       const health=p.hp/p.maxHP,pulse=g.fx.reduced?0:g.feedback.pulse/.45;
       const danger=p.down?0:health<=.1?.31:health<=.2?.19:health<=.4?.072:0;

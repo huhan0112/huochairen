@@ -6,7 +6,10 @@ const chapters=[
   {id:'near',name:'近处地点',empty:'附近尚无可指路的地点。',verb:'指路'},
   {id:'history',name:'江湖纪事',empty:'卷中尚无纪事。结识旅人、办完一桩事，经过便会记在这里。'},
   {id:'pages',name:'地方小景',empty:'尚未游历五地。'},
-  {id:'demo',name:'江湖试游',empty:'眼下没有可前往的地点。',verb:'前往'}
+  {id:'settlements',verb:'指路',name:'城镇与聚落',empty:'山野里还没有留下城镇记录。'},
+  {id:'demo',name:'江湖试游',empty:'眼下没有可前往的地点。',verb:'前往'},
+  {id:'story',name:'本卷主线',empty:'卷中尚无行迹。',verb:'查看'},
+  {id:'resources',name:'物资用途',empty:'尚无物资记录。',verb:'查看'}
 ];
 const focus=node=>node.focus({preventScroll:true});
 function paint(canvas,id){
@@ -16,8 +19,8 @@ function paint(canvas,id){
 // The owner controls the game clock, route and travel. The ledger holds only
 // the highlighted row and scroll position for each chapter while it is open.
 export class Ledger{
-  constructor({close,track,visit}){
-    this.close=close;this.track=track;this.visit=visit;
+  constructor({close,track,visit,resource}){
+    this.close=close;this.track=track;this.visit=visit;this.resource=resource;
     this.host=document.createElement('section');
     this.host.id='jianghu-ledger';this.host.hidden=true;
     this.root=this.host.attachShadow({mode:'open'});
@@ -28,6 +31,7 @@ export class Ledger{
           '<nav role="tablist" aria-label="手册篇目"></nav>'+
           '<button class="close" type="button" aria-keyshortcuts="Escape L">合卷 <kbd>Esc</kbd></button></header>'+
         '<div class="summary"><span></span><strong></strong></div>'+
+        '<section class="goals" aria-label="下一步"></section>'+
         '<section id="entries" role="tabpanel" tabindex="0"></section>'+
         '<footer><span><kbd>←</kbd> <kbd>→</kbd> 切换篇目</span>'+
           '<span><kbd>↑</kbd> <kbd>↓</kbd> 选行</span><span class="action"></span>'+
@@ -43,12 +47,14 @@ export class Ledger{
       b.innerHTML='<canvas width="365" height="86" aria-hidden="true"></canvas><span></span>';
       b.lastElementChild.textContent=name;
       b.onclick=()=>this.open(i);
-      this.nav.append(b);return b;
+      if(id==='story')this.nav.prepend(b);
+      else if(id==='resources')this.nav.querySelector('#tab-settlements').before(b);
+      else this.nav.append(b);return b;
     });
     this.host.addEventListener('contextmenu',e=>e.preventDefault());
   }
   get active(){return !this.host.hidden}
-  show({near=[],history=[],pages=[],demo=null}){
+  show({near=[],history=[],pages=[],settlements=[],demo=null,goals=[],story=null,resources=null}){
     const fresh=!this.active;
     if(fresh){
       this.previous=document.activeElement;
@@ -58,9 +64,11 @@ export class Ledger{
       this.cursor=chapters.map(()=>0);this.cursor[0]=Math.max(0,near.findIndex(v=>v.selected));
       this.scroll=chapters.map(()=>0);
     }
-    this.data=[near,history,pages,demo];
-    this.pages=demo?4:3;this.tabs[3].hidden=!demo;
-    this.open(fresh||this.page>=this.pages?0:this.page,fresh);
+    this.data=[near,history,pages,settlements,demo,story?.rows,resources];
+    this.goals=goals;this.story=story;
+    this.order=[5,0,1,2,6,3,4].filter(i=>this.data[i]);
+    this.tabs.forEach((b,i)=>b.hidden=!this.data[i]);
+    this.open(fresh||!this.data[this.page]?this.order[0]:this.page,fresh);
   }
   open(i,fresh=false){
     if(!this.active||!this.data[i])return;
@@ -70,10 +78,23 @@ export class Ledger{
     this.tabs.forEach((b,n)=>{b.setAttribute('aria-selected',String(i===n));b.tabIndex=i===n?0:-1});
     this.list.setAttribute('aria-labelledby',this.tabs[i].id);
     this.list.dataset.chapter=id;
-    this.summary.textContent=i===0?'选一处指路。已追踪的地点与家书去处排在前面。':
-      i===1?'最近八十则相逢与收获。':i===2?'三片残拓拼成一景。鎏金宝箱可得本地金印。':'试游可直接前往据点、相逢之处或藏宝地。';
-    this.count.textContent=i===0?'已完成 '+items.filter(v=>v.done).length+' / '+items.length:
+    this.summary.textContent=id==='resources'?'随身物资与破境信物　／　从何处得，往何处用':id==='story'?this.story.heading+'　／　'+this.story.title:i===0?'选一处指路。已追踪的地点与家书去处排在前面。':
+      i===1?'各卷抉择与近来相逢，重读不会改变结果。':i===2?'三片残拓拼成一景。鎏金宝箱可得本地金印。':i===3?'聚落可步行抵达。问居民借驿道，可重访去过的地方。':'试游可直接前往据点、相逢之处或藏宝地。';
+    const goalHost=this.root.querySelector('.goals');
+    goalHost.replaceChildren();
+    const goals=this.goals||[];
+    goalHost.hidden=i!==0||!goals.length;
+    if(i===0&&goals.length){
+      const title=document.createElement('strong');title.textContent='下一步';
+      goalHost.append(title,...goals.map(goal=>{
+        const item=document.createElement('span');
+        item.textContent=goal.detail?goal.text+'　·　'+goal.detail:goal.text;
+        return item;
+      }));
+    }
+    this.count.textContent=id==='resources'?'按当前画卷记录':id==='story'?this.story.count:i===0?'已完成 '+items.filter(v=>v.done).length+' / '+items.length:
       i===2?'成景 '+items.filter(v=>v.rubbings===3).length+' / 5　金印 '+items.filter(v=>v.stamp).length+' / 5':
+      i===3?'聚落 '+items.length+' 处　·　大型 1　·　中型 3　·　小型 5':
       '共 '+items.length+(i===1?' 则':' 处');
     this.command.hidden=!verb||!items.length;
     this.command.innerHTML=verb?'<kbd>Enter</kbd> '+verb:'';
@@ -92,10 +113,19 @@ export class Ledger{
         else paint(icon,v.icon);
         row.querySelector('b').textContent=v.name;
         row.querySelector('span').textContent=v.detail||'';
+        if(id==='story'||id==='resources'){
+          const title=row.querySelector('b'),caption=document.createElement('small');
+          caption.textContent=(n===0&&id==='story'?'下一步 · ':'')+v.caption;title.prepend(caption);
+          if(v.reward){
+            const hint=document.createElement('small');hint.textContent=v.reward;
+            row.querySelector('span').append(hint);
+          }
+          row.dataset.entry=v.id;
+        }
         if(verb){
           row.type='button';
           const end=document.createElement('em');
-          end.textContent=v.selected?'指路中':verb;
+          end.textContent=v.action||(v.selected?'指路中':verb);
           row.append(end);
           if(v.selected){row.classList.add('tracked');row.setAttribute('aria-current','location')}
           if(v.done)row.classList.add('done');
@@ -120,8 +150,13 @@ export class Ledger{
   accept(){
     const v=this.data[this.page][this.cursor[this.page]];
     if(!this.active||!v)return;
-    if(this.page===0)this.track(v.id);
-    if(this.page===3)this.visit(v.id);
+    if(this.page===0||this.page===3)this.track(v.id);
+    if(this.page===4)this.visit(v.id);
+    if(this.page===6){if(v.id==='pages')this.open(2);else this.resource(v.id);return}
+    if(this.page===5){
+      const i=chapters.findIndex(item=>item.id===v.id);
+      if(i>=0)this.open(i);else this.track(v.id);
+    }
   }
   key(e){
     if(!this.active||e.altKey||e.ctrlKey||e.metaKey)return;
@@ -130,7 +165,8 @@ export class Ledger{
     if(e.isComposing||e.repeat&&!['ArrowUp','ArrowDown','PageUp','PageDown'].includes(code))return;
     if(code==='Escape'||code==='KeyL'){this.close();return}
     if(code==='ArrowLeft'||code==='ArrowRight'){
-      this.open((this.page+(code==='ArrowLeft'?-1:1)+this.pages)%this.pages);
+      const i=this.order.indexOf(this.page),n=this.order.length;
+      this.open(this.order[(i+(code==='ArrowLeft'?-1:1)+n)%n]);
       return;
     }
     const n=this.cursor[this.page],row=this.rows[n];

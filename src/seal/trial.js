@@ -19,6 +19,10 @@ import {plainSeries,schoolOf,dressed,empty,trials,settle} from './loot.js';
 import {SealWaves,tickHazards,RADIUS} from './duel.js';
 export {RADIUS};
 const {cos,sin,hypot}=Math;
+const sealLimits={
+  normal:{flashes:22,rings:42,stains:112,ghosts:8},
+  reduced:{flashes:12,rings:28,stains:72,ghosts:0}
+};
 const tierHistory=[1,0,2,1,4,3,1,0,4,2,3,0,1,4,3,2,0,1,2,3];
 export function example(d){
   return new Journey({history:Array.from({length:trials[d].level-1},(_,i)=>
@@ -59,6 +63,8 @@ export class SealTrial extends Game{
       this.steel={...this.steel,name:piece(this.series[5],gear[5],5).name};this.p.weapon=this.steel;
     }
     this.refreshGear();this.p.hp=this.p.maxHP;
+    // Practice and other trials inherit combat here, but keep their own scenery.
+    if(new.target===SealTrial)this.fx.budgets=sealLimits;
     this.fx.reduced=reduced;
     // The first five slots drive the costume. The sword has its own socket.
     setLook(this.p,travel?.look??visualMask);

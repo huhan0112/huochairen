@@ -96,6 +96,10 @@ export function advancePhrase(g,e,m){
 export function nextLink(g,e,m){
   if(e.phrase&&m.link<chain.length-1&&!g.p.down)link(g,e,m.link+1);
 }
+export function practiceSection(g){
+  if(g.book!==0||g.room!==2)return 0;
+  return g.flag?2:g.phase===2?3:g.phase===1?1:0;
+}
 export function breakdown(g){
   const m=g.lastBlow;
   if(m==='贯崖冲')return '冲锋不能弹反。看他沉肩提枪，横向 Shift 闪开。站在止马石前可以诱他撞石。';

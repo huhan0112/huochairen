@@ -18,6 +18,8 @@ const rewards={
   rub:['旧路题名','两张拓印拼成山形。你在卧石缺口抄到旧路名「云外关」。',11],
   fire:['借火人','青烟绕松，旅人伸手烤火。暖意驱散了行路的疲惫。',1,0,15],
   reply:['纸鸢飞过了山','行脚人用小指勾开活扣。信上只有一棵歪松，树下添了两个小人。他笑了，把信折好贴在心口。',3],
+  return_aid:['替她留一味药','寻鸢人的手被鸢线勒出红痕。你留下枫露草，她把新线圈系在纸鸢尾端。',10,0,0,1],
+  return_knot:['重新系好鸢线','你替寻鸢人把松脱的线圈打成活扣。她说，等风来时，这只纸鸢会先替你报平安。',10],
   lamps:['三盏长明','夜路重新亮起来。守灯人留下一株枫露草。',12,1],
   verse:['听雨成句','二声，一声，又三声。石上旧诗渐显「隔竹听山雨，空阶又一秋」。',4],
   passage:['让路之约','你放下剑，山贼收起拒马，交出一张过隘的路引。',7],
@@ -37,12 +39,12 @@ const check=v=>{if(!v)throw Error('江湖见闻记录不完整')};
 const count=(n,cap=1e9)=>Number.isSafeInteger(n)&&n>=0&&n<=cap;
 const finite=n=>Number.isFinite(n)&&Math.abs(n)<=1e10;
 const tile='-?\\d{1,8},-?\\d{1,8}';
-const id=new RegExp('^(?:road:home|(?:a|b|wild|story):'+tile+'|(?:small|large|rare):[1-9]\\d{0,8}|(?:cave|cache):'+tile+'#\\d{1,3}|letter:reply)$');
+const id=new RegExp('^(?:road:home|(?:a|b|wild|story):'+tile+'|(?:small|large|rare):[1-9]\\d{0,8}|(?:cave|cache):'+tile+'#\\d{1,3}|letter:(?:reply|return))$');
 const timings={small:180,large:1800,rare:3600};
 const byKind={
   road:['returned','kept','exposed'],doctor:['medicine'],injured:['bind','aid'],trade:['permit'],
   villager:['home'],challenge:['copy'],rare:['insight'],raid:['passage'],
-  field:['herb','letter','release'],hills:['rub'],forest:['fire'],bowl:['lamps'],bamboo:['verse']
+  field:['herb','letter','release','return_aid','return_knot'],hills:['rub'],forest:['fire'],bowl:['lamps'],bamboo:['verse']
 };
 export const validOutcome=(kind,code)=>kind==='forest'&&code==='reply'||
   Object.prototype.hasOwnProperty.call(byKind,kind)&&byKind[kind].includes(code);
@@ -83,22 +85,29 @@ export function checkJournal(v){
   }
   rows(v.notes,3);
   if(v.version===2)check(count(v.legacyCount,v.notes.length));
-  let herbs=0,letters=0,replies=0;
-  for(const [key,kind,code] of v.notes){
+  let herbs=0,letter=false,fire=false,replied=false;
+  for(const [index,[key,kind,code]] of v.notes.entries()){
     const row=receipt(code),type=key.split(':')[0];
     check(row);
-    if(type==='letter'){check(kind==='forest'&&code==='reply');replies++}
-    else if(/^((bonus)|(loot))[1-5]$/.test(code)){
+    // The fire may predate the letter. A reply needs both, and a return
+    // must belong to the audited part of a v2 journal, never its legacy prefix.
+    if(key==='letter:reply'){
+      check(code==='reply'&&kind==='forest'&&letter&&fire);
+      replied=true;
+    }else if(key==='letter:return'){
+      check(v.version===2&&index>=v.legacyCount&&replied&&kind==='field'&&
+        (code==='return_aid'||code==='return_knot'));
+    }else if(/^((bonus)|(loot))[1-5]$/.test(code)){
       check((type==='wild'&&kind==='wild')||(hidden.has(key)&&kind===type)||
         (cleared.has(key)&&kind===(type==='large'?'raid':'guard')));
     }else{
-      check(code!=='reply'&&validOutcome(kind,code));
+      check(code!=='reply'&&code!=='return_aid'&&code!=='return_knot'&&validOutcome(kind,code));
       check(type==='story'?REGIONS.includes(kind):type==='road'?kind==='road':
         type==='large'?kind==='raid':type==='rare'?kind==='rare':type==='small'&&!REGIONS.includes(kind)&&!['raid','rare'].includes(kind));
     }
-    if(code==='letter')letters++;
+    if(code==='letter'){check(!letter);letter=true}
+    if(code==='fire')fire=true;
     herbs+=row.herbs;
   }
-  check(letters<=1&&replies<=letters);
   return herbs;
 }

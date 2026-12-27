@@ -1,3 +1,4 @@
+import {threshold,realmLabel} from '../chronicle/realms.js';
 import range from './art/wind-range.png';
 import pass from './art/wind-pass.png';
 import wind from './art/wind-stage.png';
@@ -29,16 +30,42 @@ export function relic(b,i){
   return `<span class="icon token" role="img" aria-label="${b.rooms[i][1]}" style="background-position:${i*50}% ${books.indexOf(b)*100}%"></span>`;
 }
 export function displayRelics(node){
-  if(!node.style.getPropertyValue('--relics'))node.style.setProperty('--relics',`url("${relics}")`);
+  // The embedded atlas is too large for a CSS custom property in Chromium.
+  // Attach one direct rule to the persistent shadow root, outside #main.
+  const root=node.getRootNode();
+  if(root.querySelector('style[data-relics]'))return;
+  const sheet=document.createElement('style');
+  sheet.dataset.relics='';
+  sheet.textContent=`.icon.token{background-image:url("${relics}")}`;
+  root.append(sheet);
 }
 export function gateStatus(g,b){
   const x=g.passage.volumes[b.id];
   if(x.inherited)return '旧卷承继 · 已悟'+b.gift;
   if(x.advanced)return '已突破 · 已悟'+b.gift;
   if(complete(x))return '三关已过 · 信物齐备';
-  if(g.run.level<b.level)return b.level+' 级开启';
+  if(g.run.level<b.level)return threshold(b.level)+'开启';
   if(x.elapsed<0)return '发现入口后开放五分钟';
   return fmtTime(secondsLeft(x))+(opened(x)?' 后闭门':' 后开门');
+}
+// Only committed first clears are coloured in. A win awaiting a successful
+// write still belongs to the current room, even when every enemy is down.
+export function realmProgress(host){
+  const b=host.visit.book,x=host.pass.volumes[b.id],current=host.game.room;
+  const stamps=b.rooms.map(([room,name,n],i)=>{
+    const taken=count(x,b,i)>0,here=i===current;
+    const label=taken?(host.options.guest?'已取得':'已入卷'):here?
+      (host.scene==='unwritten'?'待保存':host.scene==='lost'?'可重试':'本关'):
+      i===nextRoom(x)?'下一关':'未过关';
+    return `<li class="${taken?'taken':here?'here':'later'}"${here?' aria-current="step"':''}>
+      <span>${room}</span>${relic(b,i)}<span>${name} ×${n}</span><b>${label}</b></li>`;
+  }).join('');
+  return `<ol class="realmProgress" aria-label="三关首胜信物">${stamps}</ol>`;
+}
+export function returnNotice(host){
+  const b=host.visit.book,x=host.pass.volumes[b.id],room=b.rooms[nextRoom(x)];
+  const gate=opened(x)?'山门尚开，'+fmtTime(secondsLeft(x))+' 后闭门':'山门已闭，'+fmtTime(secondsLeft(x))+' 后再开';
+  return `<p class="returnNotice">${gate}。${host.scene==='lost'?'重试不限时':'继续挑战不受闭门影响'}。<br>退回山野后，再入关从「${room[0]}」重打。${host.options.guest?'试游不存档。':''}</p>`;
 }
 export function realmLedger(host,main,b,btn){
   const g=host.field,p=g.passage,x=p.volumes[b.id],hero=g.run;
@@ -49,10 +76,10 @@ export function realmLedger(host,main,b,btn){
   const found=p.known.has(landmarkKey(target));
   const place=p.direction(g.p,target)+(found?' · '+Math.ceil(distance(g.p,target)/10)+' 步':' · 未探明');
   const ready=canBreak(g,b);
-  const hint=x.advanced?b.bonus:x.seals===7&&hero.level<b.level?'信物已保留，重新升到 '+b.level+' 级并积满经验即可突破。':
-    x.seals===7?ready?'信物齐备，确认后消耗一次，溢出经验保留。':
-    '信物齐备，尚需 '+Math.max(0,need(b.level)-hero.xp)+' 点经验。':
-    hero.level<b.level?'尚未达到 '+b.level+' 级。可先探明山门，等级达标时开始计时。':
+  const hint=x.advanced?b.bonus:x.seals===7&&hero.level<b.level?'信物已保留，重新升到 '+threshold(b.level)+'并积满修为即可突破。':
+    x.seals===7?ready?'信物齐备，确认后消耗一次，溢出修为保留。':
+    '信物齐备，尚需 '+Math.max(0,need(b.level)-hero.xp)+' 点修为。':
+    hero.level<b.level?'尚未达到 '+threshold(b.level)+'。可先探明山门，修为足够时开始计时。':
     near&&nextRoom(x)===2?'首领战限服一株枫露草，服下即消耗，重试不返还。':
     near?'开放五分钟，闭门十分钟。入关后不限时，离开保留已过关卡。':
     '在山门前按 F 入关。入关后不限时，战败可重试当前关。';
@@ -61,17 +88,19 @@ export function realmLedger(host,main,b,btn){
     found?btn('trackRealm','追踪山门',true):btn('map','山河图辨向',true);
   host.realmTarget=target;
   main.className='shelf realmLedger';
-  main.innerHTML=`<div class="meta overview"><h3>${b.level} 级 · ${b.realm}　／　${b.theme}</h3>
-    <span class="jade">${place}　·　<span data-clock></span></span></div>
+  main.innerHTML=`<div class="meta overview"><h3>${threshold(b.level)} · ${b.realm}　／　${b.theme}</h3>
+    <span class="jade">${place}　·　<span data-clock></span></span>
+    <p class="realmPurpose"><b>当前行动目的</b>　${b.purpose}</p></div>
     <div class="cards">${b.rooms.map(([room,name,amount,foes,tip,story],i)=>{
       const taken=x.seals&(1<<i),current=!x.advanced&&nextRoom(x)===i;
       const state=x.advanced?'used':taken?'taken':current?'next':'';
       return `<section class="card ${state}"><div class="source">${order[i]}　${room}</div>
         <div class="roomArt" data-room="${i}">${relic(b,i)}</div>
         <div class="row"><h2>${name}</h2><span class="amount">${x.inherited?'承继':x.advanced?'已用':count(x,b,i)+' / '+amount}</span></div>
-        <p>${taken?story:tip}</p><div class="meta"><span class="jade">${foes}</span><small>${x.inherited?'免补领':taken?'已过关':'首胜 × '+amount}</small></div></section>`;
+        <p>${taken?story:tip}</p><div class="meta"><span class="jade">${foes}</span><small>${x.inherited?'免补领':taken?'已过关':'首胜 × '+amount}</small></div>
+        <div class="roomPurpose"><b>${x.inherited?'旧卷':'印记'}</b>　${taken?b.clues[i]:b.rooms[i][6]}</div></section>`;
     }).join('')}</div>
-    <div class="row ledger"><div><h2>${b.realm} · ${b.gift}</h2><small>${b.level} 级　→　${b.level+1} 级</small></div>
+    <div class="row ledger"><div><h2>${b.realm} · ${b.gift}</h2><small>${threshold(b.level)}　→　${realmLabel(b.level+1)}</small></div>
     <div class="instructions"><p>${hint}</p><p class="jade">${x.advanced?'突破效果已生效':b.bonus}</p></div>
     ${btn('realmRules','开门规则')}${go}</div>`;
   for(const el of main.querySelectorAll('[data-room]'))

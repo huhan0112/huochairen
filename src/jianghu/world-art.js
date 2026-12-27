@@ -5,6 +5,8 @@ import {STORIES,REGIONS,appearance,title,isGuard,rankName} from './routes.js';
 import {definition,drawSprite,drawSurface,drawChest,paintSprite} from './atlas.js';
 import {samplePatrol} from './field.js';
 import {drawWalker,waiting} from './walk-art.js';
+import {routeRibbon} from '../chronicle/compass.js';
+import {queueTowns,marker} from '../chronicle/streets.js';
 
 const rockTypes={rock:'s',rocks:'m',peak:'l',ridge:'l'};
 const {abs,cos,sin,min,max}=Math;
@@ -83,6 +85,15 @@ export function stone(c,g,e,shadow=false){
 const nearFrame=(s,cam,pad)=>abs(s.x-cam.x)<cam.halfW+pad&&abs(s.y-cam.y)<cam.halfH+pad;
 export function queueField(c,g,queue){
   const j=g.jianghu;
+  if(j.towns){
+    queueTowns(c,g,queue);
+    for(const s of j.towns.visible)if(!s.actor)marker(c,g,s,s.x,s.y*DEPTH);
+    for(const e of g.foes)if(e.mission&&!e.dead&&!e.withdraw){
+      const y=e.y*DEPTH-80;
+      line(c,[[e.x-12,y],[e.x-3,y-6],[e.x+2,y+2],[e.x+12,y-4]],'#ffeabb',4);
+      line(c,[[e.x-12,y],[e.x-3,y-6],[e.x+2,y+2],[e.x+12,y-4]],'#a72719',2.4);
+    }
+  }
   for(const s of j.locals){
     if(!nearFrame(s,g.cam,616))continue;
     queue.push({encounter:s,y:s.y});
@@ -133,7 +144,8 @@ export function person(c,g,n){
     if(id.endsWith('-idle'))waiting(c,id,x,y,scale,flip,j.clock+j.watchTime+n.s.x);
     else drawSprite(c,id,x,y,{scale,flip});
   }
-  if(n.role==='passer'||j.done(n.s)&&!(n.s.kind==='forest'&&j.hasLetter()))return;
+  if(n.s.kind==='resident'){marker(c,g,n.s,x,y);return}
+  if(n.role==='passer'||j.done(n.s)&&!(n.s.kind==='forest'&&j.hasLetter())&&!j.returnReady(n.s))return;
   const badge=STORIES[n.s.kind]?.[3];
   if(badge)paintSprite(c,badge,x-14,y-110,28,28);
 }
@@ -234,7 +246,7 @@ export function vignette(c,g,s){
       for(let k=1;k<=3;k++)twig(c,...spot('reed'+k,(k-2)*172,0),k,opened||[2,1,3].slice(0,n).includes(k));
       sprite('bamboo_s_a',0,160,115,'listen');if(!opened)item(4,0,158,52,'listen');break;
   }
-  if(!opened||s.kind==='forest'&&j.hasLetter()){
+  if(!opened||s.kind==='forest'&&j.hasLetter()||j.returnReady(s)){
     for(const p of j.points){
       if(p.site!==s||p.part==='remember'||dist(g.p,p)>483)continue;
       const v=g.fx.reduced?0:sin(g.time*3.6)*2;
@@ -265,11 +277,12 @@ export function fieldHints(c,g,renderer){
   if(!j||g.p.down||j.dialog)return;
   const p=j.focus,ratio=renderer.ratio,w=c.canvas.width/ratio,h=c.canvas.height/ratio;
   c.save();c.setTransform(ratio,0,0,ratio,0,0);
+  routeRibbon(c,g,w,h);
   if(p){
     const s=p.site;
     const label=j.clears.has(s.id)&&!j.done(s)?'打开宝箱':isGuard(s)&&!j.done(s)&&s.kind!=='raid'?p.name+' · '+rankName(j.rank(s)):p.name;
-    placard(c,w*.5,h*.5+69,label,'F',isGuard(s)&&!j.done(s));
-  }else if(j.tracked){
+    placard(c,w*.5,h*.5+69,label,g.touchControls?'':'F',isGuard(s)&&!j.done(s));
+  }else if(j.tracked&&!g.saga){
     const to=j.guide(j.tracked),d=dist(g.p,to),dir=bearing(g.p,to);
     const dx=to.x-g.p.x,dy=(to.y-g.p.y)*DEPTH,a=Math.atan2(dy,dx);
     const seen=j.demo||g.passage?.seen(to.x,to.y);
@@ -278,8 +291,9 @@ export function fieldHints(c,g,renderer){
       placard(c,x,y,(to.name||title(j.tracked))+' · '+dir+' '+Math.ceil(d/10)+'步');
     }else placard(c,w*.5,h-54,title(j.tracked)+' · '+dir+'方');
   }
-  if(j.demo||g.time-g.openedAt<12&&!g.showcase){
-    placard(c,132,h-33,j.demo?'江湖试游 · 不存档':'江湖手册','L');
+  if(!g.touchControls&&(j.demo||g.saga&&!g.showcase)){
+    const guide=g.tutorial&&!g.tutorial.done;
+    placard(c,guide?117:95,h-33,j.demo?'江湖试游 · 不存档':guide?'手册　U 跳过引路':'江湖手册','L');
   }
   c.restore();
 }

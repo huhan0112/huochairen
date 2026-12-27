@@ -9,6 +9,8 @@ import {SWORDS} from './weapons.js';
 import {poseAt,cloth} from './rig.js';
 import {STEP,CAMERA_LIFT} from './math.js';
 import {newScroll,validScroll,validMarker,biography,SlotLock} from './scroll-record.js';
+import {sagaSnapshot,auditSaga,loadSaga,questBarrier} from './chronicle/state.js';
+import {tutorialSnapshot} from './tutorial.js';
 
 const prefix='inkbound.scroll.hero.';
 const validTile=k=>typeof k==='string'&&/^-?\d{1,8},-?\d{1,8}$/.test(k);
@@ -96,7 +98,8 @@ export function snapshot(g,world=pack(g.land.edits)){
   }
   if(g.ended)throw Error('绝命画卷已终');
   if(g.scroll)Object.assign(recovery,{scroll:{...g.scroll,retired:[...g.scroll.retired]},medicine:g.medicine||0});
-  return {...recovery,...(g.jianghu&&!g.jianghu.demo?{jianghu:g.jianghu.snapshot(!!g.scroll)}:{}),...(g.passage?{passage:g.passage.snapshot()}:{}),schema:g.scroll?8:g.passage?7:kit?(kit.workshop||kit.glamour?6:5):3,...(kit?{kit}:{}),updated:Date.now(),seed:g.land.seed,
+  return {...recovery,...(g.saga&&g.scroll?{saga:sagaSnapshot(g.saga)}:{}),...(g.jianghu&&!g.jianghu.demo?{jianghu:g.jianghu.snapshot(!!g.scroll)}:{}),...(g.passage?{passage:g.passage.snapshot()}:{}),
+    ...(g.tutorial?{tutorial:tutorialSnapshot(g.tutorial)}:{}),schema:g.scroll?8:g.passage?7:kit?(kit.workshop||kit.glamour?6:5):3,...(kit?{kit}:{}),updated:Date.now(),seed:g.land.seed,
     forming:[...g.land.growing].filter(e=>e.hp<e.maxHp).map(e=>[e.id,Math.min(e.span,Math.max(0,g.time-e.germ))]),
     until:clocks(g.land),legacy:[...g.land.legacy],waves:g.waves.snapshot(),
     x:p.x,y:p.y,angle:p.a,hp:p.down?p.maxHP:p.hp,sword:g.travel?SWORDS[g.travel.sword].id:p.weapon.id,
@@ -125,10 +128,12 @@ function inspect(data){
         row[0].length<=30&&finite(row[1],2.14)&&row[1]>=0));
     verifyWaves(data.waves);
   }
+  if(data.saga!==undefined)check(data.schema===8&&data.jianghu?.version===2);
   let journal;
   if(data.jianghu!==undefined){
     check(data.schema>=7);
     journal=auditJournal(data);
+    auditSaga(data,journal);
     check(journal.herbs===(data.kit?.foundHerbs??0)&&(!journal.aid||data.kit));
   }else check(data.kit?.foundHerbs===undefined);
   if(data.schema===8&&data.kit)check(Number.isSafeInteger(data.kit.spentHerbs)&&data.kit.spentHerbs>=0);
@@ -149,14 +154,14 @@ function inspect(data){
   }else check(data.kit===undefined);
   check(data.hp<=life+.0001);
   const milestone=volumeAt(j.level);
-  if(data.schema>=7)check(validRecords(data.passage,j.level,data.downs));
+  if(data.schema>=7)check(validRecords(data.passage,j.level,data.downs,!!data.saga?.world));
   if(data.realmEffects!==undefined){
     const t=data.realmEffects,v=data.passage?.volumes;
     check(v&&Array.isArray(t)&&t.length===4);
     for(const [i,span] of [1.2,4,5,12].entries())check(finite(t[i],span+1e-5)&&t[i]>=0);
     check(t[0]<=t[1]&&t[2]<=t[3]&&(!t[1]||v.wind.advanced)&&(!t[3]||v.forge.advanced));
   }
-  const held=data.schema>=7&&(j.level===10&&data.passage.stage<4||
+  const held=data.schema>=7&&(questBarrier(data.saga,j.level)||j.level===10&&data.passage.stage<4||
     milestone&&!data.passage.volumes?.[milestone.id].advanced);
   if(data.schema>=7&&j.level>10)check(data.passage.stage===4);
   check(j.level===100?r.xp===0:r.choices||held||r.xp<(data.schema===2?oldCost:need)(j.level));
@@ -215,7 +220,9 @@ export function restore(data,sound=()=>{}){
   g.stats.killed=data.kills;g.stats.downs=data.downs;g.killsToHeal=data.heal;
   if(data.schema>=7)g.passage=new Passage(g,data.passage);
   if(data.schema===8){g.scroll={...data.scroll,retired:[...data.scroll.retired]};g.medicine=data.medicine}
+  if(data.saga)g.saga=loadSaga(data.saga);
   if(data.jianghu)g.jianghu=new Wanderings(g,data.jianghu);
+  if(g.saga)g.jianghu.bindTowns(g);
   if(data.skills)[p.cooldown.q,p.recharge.q,p.cooldown.e,p.recharge.e]=data.skills;
   if(data.realmEffects)effectClocks.forEach((k,i)=>{g[k]=data.realmEffects[i]?g.time+data.realmEffects[i]:0});
   g.spawnIn=.03;

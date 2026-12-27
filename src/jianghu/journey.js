@@ -6,6 +6,14 @@ import {Meeting} from './meetings.js';
 import {StoryScreen} from './dialogue/screen.js';
 import {REGIONS,GUARDS,STORIES,TITLES,regionName,title,symbol,appearance} from './routes.js';
 import {fieldHints} from './world-art.js';
+import {ChronicleMeeting,chronicleHistory} from '../chronicle/meeting.js';
+import {journalGuide} from '../chronicle/guide.js';
+import {resourceGuide} from '../chronicle/resources.js';
+import {hudGoal} from '../mainline.js';
+import {table} from '../chronicle/script.js';
+import {pinErrand} from './settlements.js';
+
+const prologueAction=(id,label,note='')=>({id,label,note});
 
 function scenarios(){
   const out=[];
@@ -30,15 +38,17 @@ const tours=scenarios();
 // Event conversations freeze enemies and the encounter clocks. Witnesses
 // still look around. Ledger, pause, hidden tab and battle freeze both.
 export class JourneyUI{
-  constructor({game,save,flush,toast,battle,inspect,sound,draw,images,blocked=()=>false}){
-    Object.assign(this,{game,save,flush,toast,battle,inspect,sound,draw});
+  constructor({game,save,flush,toast,battle,inspect,resource,sound,draw,cross,images,blocked=()=>false}){
+    Object.assign(this,{game,save,flush,toast,battle,inspect,resource,sound,draw,cross});
     this.panel=new EventPanel({choose:id=>this.choose(id)});
     this.story=new StoryScreen({images,sound,blocked,send:(id,after)=>this.choose(id,after)});
-    this.ledger=new Ledger({close:()=>this.close(),track:id=>this.track(id),visit:id=>this.visit(id)});
+    this.ledger=new Ledger({close:()=>this.close(),track:id=>this.track(id),visit:id=>this.visit(id),
+      resource:id=>{this.close();this.resource(id)}});
     this.current=null;this.ignoreClickUntil=0;
   }
   get active(){return this.story.active||this.panel.active||this.ledger.active}
   key(e){
+    if(this.prologueActive&&e.code==='KeyL'){e.preventDefault();if(!e.repeat)this.choose('read');return}
     if(this.story.active)this.story.key(e);
     else if(this.panel.active)this.panel.key(e);
     else if(this.ledger.active)this.ledger.key(e);
@@ -48,9 +58,34 @@ export class JourneyUI{
     if(!g?.jianghu||g.p.down)return;
     this.flush();this.sound.pause(true);
     const model=g.jianghu.ledger(g);
+    model.goals=g.jianghu.nextGoals(g);
+    if(g.saga){
+      model.history=[...chronicleHistory(g),...model.history];
+      model.story=journalGuide(g);
+      model.resources=resourceGuide(g,model.pages);
+    }
+    model.settlements=g.jianghu.settlements?.(g)||[];
     if(g.jianghu.demo)model.demo=tours;
     this.ledger.show(model);
-    if(demoPage&&model.demo)this.ledger.open(3);
+    if(demoPage&&model.demo)this.ledger.open(4);
+  }
+  // The first page of a formal scroll gets one short, skippable scene.
+  // It establishes the red line, the first witness and the only
+  // immediate objective without mutating saga progress.
+  openPrologue(after=()=>{}){
+    const g=this.game();
+    if(!g?.saga||g.tutorial?.flags?.prologue)return after();
+    this.close();
+    this.prologueAfter=after;this.prologueActive=true;
+    this.flush();this.sound.pause(true);
+    this.panel.show({
+      phase:'talk',event:'卷首引子 · 纸鸢初渡',title:'一根线先落在驿门',
+      body:'风把一只旧纸鸢拖过山口。驿卒何七追了三趟，仍只捡回半截红线。\n\n线头在你脚边轻轻一颤，像有人隔着整座山河敲门。',
+      place:'第一卷　／　断鸢驿',who:'驿门外的红线',icon:'item-10',seal:'卷首',
+      aside:'断鸢驿　·　找何七，接住他手里的断线。',
+      chronicle:true,prologue:true,reduced:g.fx.reduced,
+      actions:[prologueAction('begin','去找何七',g.touchControls?'左侧摇杆移动 · 靠近点交谈':'WASD 行走 · 靠近按 F'),prologueAction('read','翻开手册',g.touchControls?'查看本卷主线':'L 查看本卷主线')]
+    });
   }
   close(){
     if(this.story.active){this.story.hide();this.ignoreClickUntil=performance.now()+220}
@@ -60,39 +95,59 @@ export class JourneyUI{
     this.flush();this.sound.pause(document.hidden||!document.hasFocus());this.draw();
   }
   track(id){
-    const j=this.game().jianghu,s=j.track(id);
-    this.close();this.toast(s?'循路前往 · '+title(s):'已收起江湖指路');
+    const g=this.game(),j=g.jianghu;
+    if(g.p.down||g.ended)return;
+    if(id.startsWith('visit:')){
+      const pin=pinErrand(g,table.get(id.slice(6)));
+      this.close();if(pin)this.toast('故人回访 · '+pin.name);
+      return;
+    }
+    if(id==='purpose')id='quest';
+    if(id==='quest'||id==='errand'){
+      if(id==='quest'){j.tracked=null;j.towns.pinned=null;g.passage.pin('')}
+      this.close();
+      if(id==='quest'){
+        const goal=hudGoal(g);
+        this.toast([goal.step,goal.direction].filter(Boolean).join(' · '));
+      }else this.toast('委托地点已标在主线下方');
+      return;
+    }
+    if(j.demo&&j.returnSite?.id===id&&j.visit?.id!==id&&j.returnReady(j.returnSite))return this.visit(id);
+    const s=j.track(id);
+    this.close();this.toast(s?'循路前往 · '+(s.name||title(s)):'已收起江湖指路');
   }
   // This route exists only in a slotless gallery tour. Real scrolls always
   // generate sites from their own coordinates, including secret rolls.
   visit(id){
     const g=this.game(),j=g?.jianghu,entry=tours.find(s=>s.id===id);
-    if(!j?.demo||!entry)return false;
-    const s={...entry,x:-214,y:38};
-    if(REGIONS.includes(s.kind)||s.kind==='guard'){
-      const [a,b]=[...g.land.atlas.opening].find(([,z])=>z===s.zone)[0].split(',').map(Number);
-      const data=j.getArea(g.land,a,b).find(v=>v.kind===s.kind&&v.variant===s.variant);
-      if(data){s.x=data.x;s.y=data.y}
-    }
-    if(s.kind==='guard')s.id=entry.id;
+    if(!j?.demo||!entry||g.p.down||g.ended)return false;
+    const located=REGIONS.includes(entry.kind)||entry.kind==='guard';
+    const s=(located?j.tourLocation(g,entry):null)??{...entry,x:-214,y:38};
     if(s.kind==='cave'||s.kind==='cache')s.revealedAt=g.time;
     j.visit=s;j.tracked=null;j.bloom=j.activity=j.lamps=null;
-    // Returning to the kite after delivery plays the epilogue in the tour too.
-    const epilogue=s.kind==='field'&&j.notes.get(s.id)?.code==='letter'&&j.notes.has('letter:reply');
-    if(!epilogue)j.notes.delete(s.id);
-    j.clears.delete(s.id);j.progress.delete(s.id);
-    j.chests.delete(s.id);j.social.delete(s.id);j.pendingWishes.delete(s.id);
-    if(s.kind==='field'&&j.hasLetter()){j.letter=false;j.notes.delete('story_field')}
-    if(s.kind==='forest'&&j.notes.has('letter:reply'))j.notes.delete('letter:reply');
+    // The fire can be lit before the letter is found. Preserve either route
+    // across tour visits, but still let the player replay the herb choice.
+    const keep=s.kind==='forest'||s.kind==='field'&&(j.stage(s)||j.notes.get(s.id)?.code==='letter');
+    if(!keep){
+      j.notes.delete(s.id);j.clears.delete(s.id);j.progress.delete(s.id);
+      j.chests.delete(s.id);j.social.delete(s.id);j.pendingWishes.delete(s.id);
+    }
     j.watchTime=0;j.dirty=true;
     const p=g.p,dx=s.kind==='hills'?-160:s.kind==='bamboo'?0:0,dy=s.kind==='bamboo'?160:0;
     Object.assign(p,{x:s.x+dx,y:s.y+dy+75,vx:0,vy:0,kx:0,ky:0,a:-Math.PI/2,action:null,feet:null,silk:null});
     if(s.kind==='road'){p.x=s.x+70;p.y=s.y}
     g.land.stream(p.x,p.y,g.cam.halfW,g.cam.halfH);g.land.separate(p,12);
+    const echo=s.kind==='field'&&j.notes.get(s.id)?.code==='letter'&&j.notes.has('letter:reply');
+    if(echo){
+      j.collect(g);
+      const paper=j.points.find(v=>v.site===s&&v.part==='remember');
+      if(paper){p.x=paper.x;p.y=paper.y+12;g.land.separate(p,12)}
+    }
+    if(j.returnReady(s)||keep&&j.stage(s))j.tracked=s;
     g.cam.x=p.x;g.cam.y=p.y-CAMERA_LIFT;g.fx.particles.length=0;g.fx.trails.length=0;g.fx.ghosts.length=0;
     p.pose=poseAt(p);cloth(p,STEP);g.started=false;j.refresh(g);
     this.close();
-    this.toast(title(s)+' · F 交互，L 可另选一处');
+    this.toast(echo?'断鸢家书 · 按 F 读回音':title(s)+' · F 交互，L 可另选一处');
     return true;
   }
   interact(){
@@ -101,7 +156,7 @@ export class JourneyUI{
     if(!j)return false;
     j.refresh(g);if(!j.focus)return false;
     this.flush();this.sound.pause(true);
-    this.current=new Meeting(g,j.focus,this.save);
+    this.current=j.focus.site.kind==='resident'?new ChronicleMeeting(g,j.focus,this.save):new Meeting(g,j.focus,this.save);
     this.scan=0;
     if(this.story.show(this.current))this.sound.pause(document.hidden||!document.hasFocus());
     else this.panel.show(this.current.model);
@@ -109,6 +164,16 @@ export class JourneyUI{
     return true;
   }
   choose(id,after){
+    if(this.prologueActive){
+      if(id!=='begin'&&id!=='read'&&id!=='cancel')return;
+      const g=this.game();
+      if(g?.tutorial)g.tutorial.flags.prologue=true;
+      this.prologueActive=false;this.close();
+      this.save?.('tutorial/prologue');
+      const next=this.prologueAfter||(()=>{});
+      this.prologueAfter=null;next(id==='read');
+      return;
+    }
     const current=this.current;
     if(!current||this.save.blocked?.())return;
     const value=current.choose(id);
@@ -121,6 +186,8 @@ export class JourneyUI{
     }
     if(value?.battle){this.close();this.battle(value.battle);return}
     if(value?.reward){this.close();this.inspect(value.reward);return}
+    if(value?.visit&&this.visit(value.visit))return;
+    if(value?.cross){this.close();this.cross(value.cross);return}
     if(value?.closed){this.close();return}
     if(this.story.active&&after){after(value);this.story.draw(true);return}
     if(this.story.active)this.story.hide();

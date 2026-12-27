@@ -92,10 +92,10 @@ export class AudioBus{
       this.zz=ZZFX;
       this.volume=a.createGain();
       this.volume.gain.value=this.muted||this.paused?0:.41;
-      // A successful parry shares the steel sample but has its own +4 dB
+      // A successful parry shares the steel sample but has its own +5 dB
       // send and rate limit. A nearby shield hit must not swallow this cue.
       this.parry=a.createGain();
-      this.parry.gain.value=10**(4/20);
+      this.parry.gain.value=10**(5/20);
       this.parry.connect(this.volume);
       const compressor=a.createDynamicsCompressor();
       compressor.threshold.value=-12;compressor.knee.value=12;

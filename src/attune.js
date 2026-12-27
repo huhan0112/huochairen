@@ -1,4 +1,9 @@
+import {realmPainting} from './chronicle/ink.js';
+import {hudGoal} from './mainline.js';
+import {heroRealm,worldOf,realmAt,realmLabel,isBoundaryLevel,growthHint} from './chronicle/realms.js';
 import {skillFor} from './skills.js';
+import {injuryName} from './scroll-record.js';
+import {glanceable} from './riposte.js';
 import {barrier,progressLabel,volumeAt} from './realms/journey.js';
 import {RANKS,GIFTS,preview,need} from './growth.js';
 import {PI,TAU,cos,sin,max,min,clamp,frac,ease,mix,hypot,DEPTH,HERO_SCALE} from './math.js';
@@ -7,9 +12,9 @@ import crystal from '../art/shards.png';
 
 const brush='"Scroll Brush","KaiTi",serif',book='"Songti SC",SimSun,serif',numbers='Georgia,"Microsoft YaHei",sans-serif';
 const pearl='#fff5d9',gold='#f7ce87',pale='#cbded6';
-function text(c,t,x,y,size,col=pearl,font=book,weight=500){
+function text(c,t,x,y,size,col=pearl,font=book,weight=500,width=Infinity){
   c.textAlign='center';c.textBaseline='middle';c.font=weight+' '+size+'px '+font;
-  c.fillStyle=col;c.fillText(t,x,y);
+  c.fillStyle=col;if(Number.isFinite(width))c.fillText(t,x,y,width);else c.fillText(t,x,y);
 }
 function diamond(c,x,y,r,color){
   poly(c,[[x,y-r],[x+r*.68,y],[x,y+r],[x-r*.68,y]],color);
@@ -36,7 +41,12 @@ export class Ceremony{
   constructor(renderer,shards){
     this.r=renderer;this.shards=shards;
     this.g=renderer.game;this.cards=this.g.run.choices.slice();
-    this.level=this.g.run.level;this.stats=this.g.run.stats;
+    this.level=this.g.run.level;this.world=worldOf(this.g);
+    this.realm=realmAt(this.level,this.world);this.boundary=isBoundaryLevel(this.level);
+    // A returned traveller may already have settled this chapter. Read the
+    // saved objective once, after settlement, instead of guessing by rank.
+    if(this.boundary&&this.g.saga&&this.g.jianghu?.towns)this.next=hudGoal(this.g);
+    this.hint=growthHint(this.g);this.stats=this.g.run.stats;
     const kit=this.g.travel;
     this.descriptions=this.cards.map(card=>preview(this.stats,card,kit?.fitted?kit.attributes(this.g.run,card):undefined));
     this.fast=this.g.fx.reduced;
@@ -73,6 +83,10 @@ export class Ceremony{
     return Math.abs(k)<=1&&Math.abs(dx-k*this.col)<this.col*.467&&dy>-174&&dy<268?k+1:-1;
   }
   ready(){return this.choice<0&&this.time>=(this.fast?.16:.56)}
+  skip(){
+    if(!this.boundary||this.choice>=0)return;
+    this.time=Math.max(1.75,this.time);this.fast=true;
+  }
   choose(i){
     if(!this.ready()||!this.cards[i])return false;
     this.choice=i;this.out=0;
@@ -118,10 +132,22 @@ export class Ceremony{
     if(fade>.001){
       c.save();c.globalAlpha=fade;
       const offset=this.fast?0:16*(1-fade);
-      text(c,'破 境',0,-263+offset,73,pearl,brush);
-      ornament(c,0,-263+offset,106);
-      text(c,'第 '+this.level+' 级   ·   选择一枚碎片',0,-202+offset,20,gold,book,600);
-      text(c,this.tall?'点选碎片    ·    战斗已暂停':'按 1 / 2 / 3 或点击选择     ·     战斗已暂停',0,307,16,'#c4d3cd',numbers);
+      const label=realmLabel(this.level,this.world);
+      if(this.boundary){
+        c.save();c.translate(0,-264+offset);realmPainting(c,this.realm,t,this.fast,this.tall,this.world);c.restore();
+        text(c,'破境 · '+label,0,-266+offset,this.world?40:48,pearl,brush,500,this.tall?298:390);
+        text(c,this.realm.principle,0,-207+offset,this.tall?14:20,gold,book,600,this.tall?392:995);
+      }else{
+        text(c,label,0,-265+offset,this.world?41:55,pearl,brush);
+        if(!this.tall)ornament(c,0,-265+offset,this.world?221:139);
+        text(c,'凝聚碎片　·　'+this.hint,0,-205+offset,this.tall?15:19,gold,book,600);
+      }
+      if(this.boundary){
+        const dest=this.next?'下一步 · '+this.next.chapter+'　'+this.next.step:this.realm.insight;
+        text(c,dest,0,this.tall?279:297,this.tall?16:19,gold,book,600,this.tall?385:990);
+      }
+      const skip=this.boundary&&!this.fast&&t<1.75?'     ·     空格略过演出':'';
+      text(c,this.tall?'点选碎片    ·    战斗已暂停':'按 1 / 2 / 3 或点击选择     ·     战斗已暂停'+skip,0,this.boundary&&!this.tall?327:307,16,'#c4d3cd',numbers);
       c.restore();
     }
     for(let i=0;i<3;i++)this.tall?this.row(c,i,fade,q):this.card(c,i,fade,q);
@@ -261,16 +287,16 @@ export function progress(c,g,pause=false,touch=false){
   c.save();c.resetTransform();c.translate(w/2,h-24*s);c.scale(s,s);
   if(!ceiling){
     glow(c,0,0,104,'#102e2a',.75,.21);
-    text(c,'满级  ·  100',0,0,15,pearl,numbers,600);
+    text(c,heroRealm(g)+' · 圆满',0,0,15,pearl,numbers,600);
   }else{
     glow(c,0,0,extent+138,'#152f2d',.54,.115);
-    const start=-extent+54,end=extent-67;
+    const start=-extent+(worldOf(g)?148:94),end=extent-77;
     const full=barrier(g.passage,level)&&amount>=1,b=volumeAt(level);
     const total=full?(b?progressLabel(g.passage,b):['圆满 · 取铜','圆满 · 采珠','圆满 · 问钟','齐备 · 开脉'][g.passage.stage]):g.run.xp+' / '+ceiling;
-    const lx=-extent+14,rx=extent-9;
+    const lx=-extent+(worldOf(g)?66:33),rx=extent-9;
     glow(c,lx,0,59,'#0e2827',.68,.38);glow(c,rx,0,80,'#0e2827',.69,.29);
     c.shadowColor='#102320';c.shadowBlur=3*s;
-    text(c,level+' 级',lx,0,16,pearl,numbers,700);
+    text(c,heroRealm(g),lx,0,15,pearl,book,700);
     text(c,total,rx,0,14,pearl,numbers,600);
     line(c,[[start,0],[end,0]],'#17342fe3',6);
     c.shadowBlur=0;
@@ -289,17 +315,24 @@ export function progress(c,g,pause=false,touch=false){
       c.restore();
     }
   }
-  if(!pause&&g.age<5.5&&!g.deathNotice&&!g.stats.downs&&!g.travel?.find){
+  // Tour stops use this row for their own interaction and travel hints.
+  if(!pause&&!g.saga&&g.age<5.5&&!g.jianghu?.demo&&!g.deathNotice&&!g.stats.downs&&!g.travel?.find){
     c.globalAlpha=ease(g.age,5.5,3.8);
     glow(c,0,-36,302,'#102827',.82,.083);
-    text(c,touch?'按住挥剑  ·  点「弹」格挡  ·  阵亡重置等级和碎片':'左键挥剑  ·  右键弹反  ·  Shift 闪避  ·  T 山河图  ·  1 / 2 / 3 换武器',0,-36,14.5,pearl,numbers);
+    text(c,touch?'按住挥剑  ·  点「弹」格挡  ·  阵亡重置修为和碎片':'左键挥剑  ·  右键弹反  ·  Shift 闪避  ·  T 山河图  ·  1 / 2 / 3 换武器',0,-36,14.5,pearl,numbers);
     c.globalAlpha=1;
   }
-  if(g.deathNotice>0){
+  if(g.deathNotice>0&&!pause){
+    const mode=g.scroll?'普通画卷':'临时试游';
+    const counter=glanceable(g.lastInjury)?(touch?'临击点「弹」':'临击按右键弹反'):(touch?'点「冲」闪避':'按 Shift 闪避');
     c.globalAlpha=clamp(g.deathNotice/.48);
-    c.shadowBlur=5*s;
-    glow(c,0,-103,236,'#102827',.85,.24);
-    text(c,'普通画卷  ·  墨散重生  ·  回到 1 级',0,-103,25,pearl,brush);
+    c.shadowBlur=0;
+    glow(c,0,-106,345,'#102827',.94,.26);
+    glow(c,0,-106,298,'#102827',.87,.23);
+    c.shadowColor='#071c1b';c.shadowBlur=4*s;
+    text(c,mode+'  ·  墨散重生',0,-134,24,pearl,brush);
+    text(c,'回归初境  ·  保留行囊、地图与突破',0,-104,15,pearl,numbers);
+    text(c,'最后一击　'+injuryName(g.lastInjury)+'  ·  '+counter,0,-79,15,gold,numbers,600);
   }
   if(pause){
     c.resetTransform();c.globalAlpha=1;c.fillStyle='#081e22a8';c.fillRect(0,0,w,h);
@@ -319,7 +352,7 @@ export function progress(c,g,pause=false,touch=false){
     text(c,pauseTip(g.p.weapon),0,211,15,pearl,numbers);
     text(c,'服药前 0.7 秒受伤会被打断　·　冷却 18 秒　·　首领战限一株',0,241,14,pearl,numbers);
     text(c,g.scroll?.mode==='permadeath'?'绝命画卷 · 山野身亡后不可再续，副本可重试':
-      (g.scroll?'普通画卷':'临时试游')+' · 阵亡重回一级，保留行囊、地图与突破',0,108,15,gold,numbers);
+      (g.scroll?'普通画卷':'临时试游')+' · 阵亡回归初境，保留行囊、地图与突破',0,108,15,gold,numbers);
   }
   c.restore();
 }

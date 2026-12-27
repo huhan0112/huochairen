@@ -1,3 +1,4 @@
+import {threshold} from './chronicle/realms.js';
 import {fmtTime,distance,compassAngle,titleOf,landmarkKey} from './passage.js';
 import {volumeFor,opened,secondsLeft} from './realms/journey.js';
 import {DEPTH,dist} from './math.js';
@@ -7,6 +8,8 @@ import {createSeal} from './seal/controller.js';
 import {commitSeal} from './settlement.js';
 import {bagDrink,doseProblem} from './medicine.js';
 import {resetArt} from './weapon-art.js';
+import {outfitIds} from './glamour.js';
+import {showOutfit} from './chronicle/wardrobe.js';
 import {useRoot} from './seal/root.js';
 import page from './seal/screen.html';
 import css from './seal/screen.css';
@@ -17,10 +20,13 @@ export const atShrine=g=>dist(g.p,nearest(g))<=REACH;
 // A single lazily mounted overlay. No iframe, duplicate game clock, storage
 // namespace or postMessage bridge. The caller keeps the field Game alive.
 export function mapleRoad(sound,save,leave){
-  let el,api,field;
+  let el,api,field,beforeOutfit,savedSkin,savedWish;
+  function rememberLook(){
+    savedSkin=field.travel.book.glamour?.slice();savedWish=field.travel.book.wish;
+  }
   const host={sound,get active(){return !!el&&!el.hidden},get blocked(){return !!save.blocked?.()},
     enter(g,art,{type,reward,numbers,where,guest}){
-      field=g;
+      field=g;g.outfitNotice=null;beforeOutfit=outfitIds(g.travel);rememberLook();
       if(!el){
         el=document.createElement('section');el.id='maple';el.setAttribute('aria-label','丹枫谷与行囊');
         el.style.cssText='position:fixed;inset:0;z-index:12';
@@ -35,7 +41,7 @@ export function mapleRoad(sound,save,leave){
       }
       el.hidden=false;
       const kit=g.travel;
-      api.enter({kit,field:g,passage:g.passage,showcase:!!g.showcase,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
+      api.enter({kit,field:g,world:g.saga?.world,passage:g.passage,showcase:!!g.showcase,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
         hp:g.p.hp,herbReason:()=>doseProblem(g,true),useHerb(after){
           return bagDrink(g,n=>{this.hp=g.p.hp;after?.(n)});
         },sword:kit.sword,id:type?null:nearest(g).id,where,numbers,guest,reduced:g.fx.reduced,shakeScale:g.fx.shakeScale},type,reward);
@@ -43,12 +49,29 @@ export function mapleRoad(sound,save,leave){
     key:e=>api.key(e),
     get screen(){return api},
     equip(gear,t,series){
-      field.travel.equip(field,gear,t.sword,series);
-      t.look=field.p.look;t.hp=field.p.hp;save();
+      const {travel:kit,p,run}=field;
+      // A new grip can add pose fields and move foot locks in place. Stage
+      // them on a draft so a failed write leaves the live actor untouched.
+      const before={...kit},draft={...p},stats=run.stats,blade=kit.book.quickBlade;
+      for(const k of ['plantL','plantR','unwrap'])if(p[k])draft[k]={...p[k]};
+      let saved=false;
+      try{
+        field.p=draft;kit.equip(field,gear,t.sword,series);saved=save();
+      }finally{
+        field.p=p;
+        if(!saved){Object.assign(kit,before);kit.book.quickBlade=blade;run.stats=stats}
+      }
+      if(!saved)return false;
+      Object.assign(p,draft);rememberLook();
+      t.look=p.look;t.hp=p.hp;return true;
     },
     archiveKit(t){
       field.travel.restyle(field.p);t.look=field.p.look;
-      return save();
+      if(save()){rememberLook();return true}
+      const b=field.travel.book;
+      if(savedSkin)b.glamour=savedSkin.slice();else delete b.glamour;
+      b.wish=savedWish;field.travel.restyle(field.p);t.look=field.p.look;
+      return false;
     },
     remember(d){if(field.travel.lastTier!==d){field.travel.lastTier=d;save()}},
     start(){resetArt(field.p)},
@@ -59,7 +82,13 @@ export function mapleRoad(sound,save,leave){
     },
     leave(finished,settings){
       el.hidden=true;
+      showOutfit(field,beforeOutfit);
       if(finished)field.p.immune=Math.max(field.p.immune,1.25);
+      if(field.jianghu?.towns){
+        field.jianghu.change();field.jianghu.refresh(field);
+        if(finished&&field.travel.book.total===1&&field.jianghu.towns.main?.id==='mapleSeal')
+          field.jianghu.message='枫下村 · 陆伯正等你带回那半声钟';
+      }
       field=null;leave(settings);
     }
   };
@@ -73,9 +102,11 @@ export function waymark(c,g,tracking,touch=false){
   const pass=g.passage,tree=nearbyShrines(g.land,p.x,p.y)[0];
   const gate=pass?.gate,here=pass?.nearbyRealm(g,525)||(gate&&distance(p,gate)<525?gate:dist(p,tree)<525?tree:null);
   const manual=tracking&&pass?.focusSite();
-  const hintSite=pass?.guide(g);
+  const candidate=pass?.guide(g);
+  const hintSite=!g.saga||pass?.requestedGuide===candidate?.kind||g.jianghu?.towns?.main===candidate?.kind?candidate:null;
+  if(g.jianghu?.isStoryPoint(g.jianghu.focus))return;
   const interact=here&&distance(p,here)<=(here.kind==='bell'||volumeFor(here.kind)?150:REACH);
-  const aim=interact?here:manual||hintSite||(!pass?.hidden&&here);
+  const aim=interact?here:manual||hintSite||(!g.saga&&!pass?.hidden&&here);
   if(!aim)return;
   const bell=aim.kind==='bell',book=volumeFor(aim.kind),near=dist(p,aim)<=(bell||book?150:REACH);
   const x=book&&pass.volumes[book.id];
@@ -84,9 +115,9 @@ export function waymark(c,g,tracking,touch=false){
   const heading=found?Math.atan2(aim.y-p.y,aim.x-p.x):compassAngle(pass.bearing(p,aim));
   const angle=Math.atan2(Math.sin(heading)*DEPTH,Math.cos(heading));
   const steps=found?Math.ceil(dist(aim,p)/10):0;
-  const hint=near&&book?(x.advanced?'已悟'+book.gift:g.run.level<book.level?book.level+' 级开启':x.seals===7?'查看材料':
-    (opened(x)?'入关 ':'开门 ')+fmtTime(secondsLeft(x))):near?(bell?(pass.done?'已开脉':g.run.level<10?'十级开启':pass.stage===3?'查看材料':pass.open?'入渡 '+fmtTime(pass.remaining):'开渡 '+fmtTime(pass.remaining)):
-    rest?'歇印 '+Math.ceil(rest)+' 秒':g.run.level<5?'五级开启':'触印'):pass.direction(p,aim)+(found?' · '+steps+' 步':' · 未探明');
+  const hint=near&&book?(x.advanced?'已悟'+book.gift:g.run.level<book.level?threshold(book.level)+'开启':x.seals===7?'查看材料':
+    (opened(x)?'入关 ':'开门 ')+fmtTime(secondsLeft(x))):near?(bell?(pass.done?'已开脉':g.run.level<10?'凡身圆满开启':pass.stage===3?'查看材料':pass.open?'入渡 '+fmtTime(pass.remaining):'开渡 '+fmtTime(pass.remaining)):
+    rest?'歇印 '+Math.ceil(rest)+' 秒':g.run.level<5?'凡身初成开启':'触印'):pass.direction(p,aim)+(found?' · '+steps+' 步':' · 未探明');
   const key=near?'F':'G',w=c.canvas.width,h=c.canvas.height;
   const s=Math.min(w/348,Math.max(w/1750,Math.min(h/765,1.7),.84));
   const size=near?1.07:1,unit=s*size;

@@ -1,3 +1,4 @@
+import {realmLabel} from '../chronicle/realms.js';
 import alea from 'alea';
 import {SERIES} from '../catalogue.js';
 import {WISH_RATE} from '../workshop.js';
@@ -46,10 +47,10 @@ function progress(b){
   return `<div class="folioCount"><strong>本卷守印 ${n(b.total)} 次</strong>　${filled(b.best)} / 6 部位　·　${next}<br>烬印保底 ${b.dry} / ${LIMIT}　·　墨晶 ${n(b.crystals)}</div>`;
 }
 export class Book{
-  constructor(state,refresh,notify){
+  constructor(state,refresh,notify,getArt){
     this.state=state;this.refresh=refresh;this.notify=notify;
     this.rng=alea('maple-ledger',Date.now());this.sim=collection();this.sampleTier=0;
-    this.room=new FittingRoom(state,refresh,notify,icon);
+    this.room=new FittingRoom(state,refresh,notify,icon,getArt);
     $('folio').onclick=e=>this.command(e.target.closest('button'));
   }
   command(b){
@@ -77,14 +78,14 @@ export class Book{
     const back=pages.querySelector('[data-home]');
     if(back)back.firstChild.nodeValue=`返回${s.travel?.where??'谷口'} `;
     $('pageName').textContent=type==='loot'?'掉落簿':'行囊';
-    $('pageKicker').textContent=type==='loot'?'丹 枫 谷　 /　枫 印 拾 遗':(s.travel?.level??trials[s.d].level)+' 级';
+    $('pageKicker').textContent=type==='loot'?'丹 枫 谷　 /　枫 印 拾 遗':realmLabel(s.travel?.level??trials[s.d].level,s.travel?.world);
     pages.querySelector('header').setAttribute('aria-label',type==='loot'?'掉落簿':'侠客与行囊');
     pages.querySelectorAll('.tabs [data-show]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.show===type));
     const paper=$('folio');
     if(type==='loot'){
       paper.innerHTML='<div class="bookCols"><section><h3>每次守印，必得一件</h3>'+
         '<table class="ledger"><thead><tr><th>难度</th>'+qs.map((q,i)=>'<th><span class="legend" '+cssRank(i)+'><i></i>'+q.name+'</span></th>').join('')+
-        '</tr></thead><tbody>'+trials.map((t,i)=>'<tr class="'+(i===s.d?'sel':'')+'"><td>'+t.name+' <small>Lv.'+t.level+'</small></td>'+oddsRow(t)+'</tr>').join('')+
+        '</tr></thead><tbody>'+trials.map((t,i)=>'<tr class="'+(i===s.d?'sel':'')+'"><td>'+t.name+' <small>'+realmLabel(t.level)+'</small></td>'+oddsRow(t)+'</tr>').join('')+
         '</tbody></table><p>首胜加赠不同部位的普通行装，三档共用一次。</p>'+
         '<dl class="details"><dt>补缺</dt><dd>主奖励连续两次重复部位后，优先补齐空位。</dd>'+
         '<dt>祈愿</dt><dd>'+(s.book.wish<0?'三系均等':'已选'+SERIES[s.book.wish])+'。行囊的图鉴工坊可把目标系列占比从 1/3 提至 '+Math.round(100*WISH_RATE)+'%，适用于守印和野外，品质不变。</dd>'+

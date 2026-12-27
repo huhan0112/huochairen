@@ -8,6 +8,8 @@ import {Land} from './world.js';
 import {nearbyShrines} from './maple-shrine.js';
 import {Waves} from './waves.js';
 import {Passage} from './passage.js';
+import {questBarrier,patrolDefeat} from './chronicle/state.js';
+import {advanceOnce} from './settlement.js';
 import {barrier} from './realms/journey.js';
 import {massOf,resist,impactTime} from './inertia.js';
 import {poseAt,changePose,cloth} from './rig.js';
@@ -83,14 +85,15 @@ export class Game{
     this.advanceLevel();
     return true;
   }
-  advanceLevel(){
+  advanceLevel(transaction=false){
     // A milestone holds surplus XP until the player confirms the ritual.
-    if(barrier(this.passage,this.run.level))return false;
-    return this.run.advance();
+    if(barrier(this.passage,this.run.level)||questBarrier(this.saga,this.run.level))return false;
+    return transaction?advanceOnce(this.run):this.run.advance();
   }
   grant(e){
     // At the level cap loot still applies. Trials override grant.
     this.travel?.kill(this,e);
+    const missionXP=this.jianghu?.towns?.defeat(this,e)||0;
     if(this.run.level>=MAX_LEVEL)return;
     const value=e.xp??killXP(this.run.level,e.kind);
     // Walking stores up to four normal foes' worth of travel credit. It
@@ -98,7 +101,7 @@ export class Game{
     // cannot farm it. Not a multiplier on elites, equipment or healing.
     const bonus=Math.floor(this.roadCredit||0);
     if(bonus){this.roadCredit-=bonus;this.survey={xp:bonus,road:true,at:this.time}}
-    this.run.earn(value+bonus);
+    this.run.earn(value+bonus+missionXP+patrolDefeat(this,e));
     this.lastEarn=this.time;
     // Light trails are purely visual. Save/reload and merging particles
     // cannot drop or duplicate any of the experience credited on a kill.
@@ -630,7 +633,7 @@ export class Game{
           // observe the corpse on this tick, before the next AI update.
           if(inField(this)&&e.state==='rush'&&e.move?.kind==='arrow'&&!e.move.spent){
             const {x,y,kind,mat,strength,timer,move}=e;
-            this.arrows.push({x,y,kind,mat,strength,timer,move,state:'rush',anim:0});
+            this.arrows.push({x,y,kind,mat,strength,timer,move,state:'rush',anim:0,mission:e.mission});
           }
           e.move=null;e.state='fallen';e.timer=0;
         }

@@ -52,9 +52,12 @@ export function steadySite(p,previous,next){
 export const cellKey=(x,y)=>x+','+y;
 export const REVEAL=720, GRID=160, OPEN=300, CYCLE=900;
 export const GOODS=[
-  {name:'潮纹铜片',n:3,phase:'断桥取铜',source:'断桥渡卫',role:'拼合钟身',note:'绕到盾后，或用重剑破盾。三名渡卫各守一片。'},
-  {name:'凝潮珠',n:2,phase:'逆流定潮',source:'江心潮眼',role:'平息潮声',note:'弓手满弦时横移，击破两处潮眼。潮眼发亮时先退开。'},
-  {name:'回音钟舌',n:1,phase:'钟腹问心',source:'守钟人',role:'敲响心钟',note:'横锤临身时右键弹反。震地不可弹反，重锤落地前按 Shift 闪避。'}
+  {name:'潮纹铜片',n:3,phase:'断桥取铜',source:'断桥渡卫',role:'接回断桥',note:'绕到盾后，或用重剑破盾。三名渡卫各守一片。',
+    purpose:'取回散落在渡卫手中的铜片，拼出断桥缺失的桥纹。',clue:'渡卫盾上的缺口，恰好拼成一张渡牌。',after:'铜片一合，断桥向江心伸出一截。水下还有两股逆流，正把桥板往回推。'},
+  {name:'凝潮珠',n:2,phase:'逆流定潮',source:'江心潮眼',role:'定住潮眼',note:'弓手满弦时横移，击破两处潮眼。潮眼发亮时先退开。',
+    purpose:'击破两处潮眼，借凝潮珠稳住通往旧码头的水路。',clue:'浪底露出一排小脚印，终点在钟腹。',after:'水面平了。旧码头下面，守钟人还在一遍遍数当夜没上岸的名字。'},
+  {name:'回音钟舌',n:1,phase:'钟腹问心',source:'守钟人',role:'唤醒守钟人',note:'横锤临身时右键弹反。震地不可弹反，重锤落地前按 Shift 闪避。',
+    purpose:'让钟舌再响一回，唤醒困在沉船那一夜的守钟人。',clue:'守钟人喊的最后一个名字，是他自己。',after:'另一半钟声从江底升起。守钟人终于踏上旧码头，空船里留着半截白缨。'}
 ];
 const checked=ok=>{if(!ok)throw Error('山河图或开脉记录损坏')};
 const coords=k=>typeof k==='string'&&/^-?\d{1,8},-?\d{1,8}$/.test(k);
@@ -337,17 +340,22 @@ export class Passage{
   // selection supersedes it. No hidden site is ever placed in the pin list.
   pin(key){
     if(key&&!this.known.has(key))return false;
-    this.shelved='';this.focus=key;this.pinHeading='';this.hidden=false;this.muted='';
+    this.shelved='';this.focus=key;this.pinHeading='';this.hidden=false;this.muted='';this.requestedGuide='';
     return true;
   }
   toggleGuide(g){
     const kind=this.guideKind(g);
+    if(g.saga&&kind&&!this.focus&&!this.shelved&&!this.requestedGuide&&
+      this.guide(g)&&g.jianghu?.towns?.main!==kind){
+      this.requestedGuide=kind;this.hidden=false;return true;
+    }
+    this.requestedGuide='';
     if(this.focus||this.guide(g)){
       this.shelved=this.focus||this.shelved;this.focus='';this.pinHeading='';this.muted=kind;this.hidden=true;return false;
     }
     this.muted='';this.hidden=false;
     if(this.shelved&&this.pin(this.shelved))return true;
-    if(this.guide(g))return true;
+    if(this.guide(g)){this.requestedGuide=kind;return true}
     return this.toggle(g);
   }
   // A request for a rumour gives one bearing in words. It never registers a

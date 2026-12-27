@@ -113,7 +113,13 @@ export function auditJournal(data){
     if(isDeed(code)){
       const d=social.get(id),{land}=sources();
       check(d&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&Math.max(Math.abs(d.x),Math.abs(d.y))<=1e10);
-      if(id==='road:home')check(match(firstMeeting(land),{id,kind,...d}));
+      if(id==='letter:return'){
+        check(kind==='field');
+        const origin=v.notes.find(([key,,outcome])=>outcome==='letter');
+        check(origin);
+        const site=sources().lookup(origin[0]);
+        check(site.kind==='field'&&match({zone:site.zone,x:site.x,y:site.y},d));
+      }else if(id==='road:home')check(match(firstMeeting(land),{id,kind,...d}));
       else{
         check(type==='small');
         check(location(land,d.x,d.y)===d.zone);
@@ -121,7 +127,7 @@ export function auditJournal(data){
       }
       check(match(deed(d,code,standing.get(d.zone)),d));
       standing.set(d.zone,d.after);social.delete(id);
-      if(code==='aid')audit.aid++;
+      if(code==='aid'||code==='return_aid')audit.aid++;
     }
   }
   check(!chests.size&&!social.size);

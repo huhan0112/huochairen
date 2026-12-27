@@ -19,18 +19,18 @@ export function materialGuide(g,selected){
   const atBank=local&&distance(g.p,local)<=150;
   const target=atBank?local:known||local;
   const ready=p.ready(run),exp=need(10),remaining=Math.max(0,exp-run.xp);
-  const rank=level<10?'当前 '+level+' 级 · 十级开启':remaining?'经验 '+run.xp+' / '+exp:'十级圆满';
+  const rank=level<10?'凡身圆满开渡':remaining?'修为 '+run.xp+' / '+exp:'凡身圆满';
   const guide={rows,next,rank,ready,canEnter:false,action:'map',button:'查看山河图',target};
   if(p.done)return {...guide,rank:'已开脉',title:'三物已用',detail:'经脉已通，三关已结算。',time:'本次开脉已完成，无需再入渡。'};
   const title=next?next.room+'　缺 '+next.name+' × '+(next.n-next.count):'三物齐备';
   if(!next){
-    const detail=ready?'鸣钟升至十一级，超出所需的 '+(run.xp-exp)+' 点经验将保留。':
-      level<10?'材料已保留，重新升至十级并积满经验即可开脉。':'回山野再得 '+remaining+' 点经验，即可鸣钟开脉。';
+    const detail=ready?'鸣钟后踏入「入墨一重」，超出所需的 '+(run.xp-exp)+' 点修为将保留。':
+      level<10?'材料已保留，重新升至凡身圆满并积满修为即可开脉。':'回山野再得 '+remaining+' 点修为，即可鸣钟开脉。';
     return {...guide,title,detail,time:'无需再入渡，已领取的材料不会重复结算。',
       ...(ready?{action:'ascend',button:'鸣钟开脉　→'}:{action:'field',button:'返回山野　→'})};
   }
-  if(level<10)return {...guide,title,detail:'未到十级，暂不能入渡。五级可先去丹枫谷收集行装。',
-    time:p.tide<0?'达到十级并发现渡口后，首次开放五分钟。':'已发现渡口，重回十级后可在退潮时入渡。'};
+  if(level<10)return {...guide,title,detail:'未到凡身圆满，暂不能入渡。凡身初成可先去丹枫谷收集行装。',
+    time:p.tide<0?'达到凡身圆满并发现渡口后，首次开放五分钟。':'已发现渡口，重回凡身圆满后可在退潮时入渡。'};
   if(!target){
     const direction=p.direction(g.p,p.signs.bell);
     return {...guide,title,detail:'沉钟渡在'+direction+'。循钟声走近江岸，找到铜钟后按 F。',

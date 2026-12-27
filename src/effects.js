@@ -12,10 +12,57 @@ const PALETTES={
   shade:['#0b2126','#191720','#292735','#703333','#d83f20'],
   animal:['#715339','#e7c696','#fff9e8','#c89b63']
 };
+const fieldLimits={flashes:27,rings:55,stains:165,ghosts:10};
+// Game also checks the particle count before drawing from the shared RNG.
+// Keep the simulation queue independent of scene-specific display limits.
+const particleLimit=510;
+
+function age(list,dt){
+  let last=0;
+  for(const e of list){
+    e.life-=dt;
+    if(e.life<=0)continue;
+    list[last++]=e;
+  }
+  if(last!==list.length)list.length=last;
+}
+
+function advanceParticles(list,dt){
+  if(!list.length)return;
+  const spark=exp(-2.3*dt),leaf=exp(-2.7*dt),air=exp(-1.9*dt),ground=exp(-13*dt);
+  let last=0;
+  for(const e of list){
+    e.life-=dt;
+    if(e.life<=0)continue;
+    e.x+=e.vx*dt;e.y+=e.vy*dt;e.z+=e.vz*dt;
+    e.vz-=e.g*dt;e.rot+=e.spin*dt;
+    let decay=e.kind==='spark'?spark:e.kind==='leaf'?leaf:air;
+    if(e.z<0){
+      e.z=0;e.vz*=-.24;decay=ground;e.spin*=.62;
+    }
+    e.vx*=decay;e.vy*=decay;
+    list[last++]=e;
+  }
+  if(last!==list.length)list.length=last;
+}
+
 export class Effects {
   constructor(){
     this.particles=[];this.rings=[];this.flashes=[];this.stains=[];this.ghosts=[];this.trails=[];
-    this.shake=0;this.shakeA=0;this.shakeScale=1;this.reduced=false;this.light=0;
+    this.shake=0;this.shakeA=0;this.shakeScale=1;this.light=0;
+    this.limits=fieldLimits;this.reduced=false;
+  }
+  get reduced(){return this._reduced}
+  set reduced(value){
+    this._reduced=!!value;
+    if(!this.budgets)return;
+    this.limits=this._reduced?this.budgets.reduced:this.budgets.normal;
+    if(this._reduced)this.shake=this.light=0;
+    // Keep the newest impacts when switching modes during a fight.
+    for(const key in this.limits){
+      const list=this[key],excess=list.length-this.limits[key];
+      if(excess>0)list.splice(0,excess);
+    }
   }
   push(list,v,limit){
     if(list.length>=limit)list.shift();
@@ -23,10 +70,10 @@ export class Effects {
   }
   particle(kind,x,y,z,vx,vy,vz,g,color,size,life){
     this.push(this.particles,{kind,x,y,z,vx,vy,vz,g,color,size,life,max:life,
-      rot:rand(-PI,PI),spin:rand(-14,14)},this.reduced?195:510);
+      rot:rand(-PI,PI),spin:rand(-14,14)},this.reduced?195:particleLimit);
   }
   flash(x,y,z,r,a,color,life=.125) {
-    this.push(this.flashes,{x,y,z,r,a,color,life,max:life},27);
+    this.push(this.flashes,{x,y,z,r,a,color,life,max:life},this.limits.flashes);
   }
   shakeAt(a,n){
     if(this.reduced)return;
@@ -34,10 +81,10 @@ export class Effects {
     this.shake=min(7.5,max(this.shake,n));
   }
   ring(x,y,z,r,col,dur,tilt=0){
-    this.push(this.rings,{x,y,z,r,col,life:dur,max:dur,tilt},55);
+    this.push(this.rings,{x,y,z,r,col,life:dur,max:dur,tilt},this.limits.rings);
   }
   stain(x,y,size,col,life=4,typ='ink'){
-    this.push(this.stains,{x,y,size,col,life,max:life,typ,a:rand(-PI,PI),s:Math.random()},165);
+    this.push(this.stains,{x,y,size,col,life,max:life,typ,a:rand(-PI,PI),s:Math.random()},this.limits.stains);
   }
   impact(e,who,pt,a,strong,kill){
     const [x,y,z]=pt;
@@ -102,7 +149,7 @@ export class Effects {
     this.flash(x,y,5,38,a,w.edge,.095);
     if(wet)this.ring(x,y,0,39,'#ffffff',.34);
     else this.stain(x,y,26,'#203c3c',.72);
-    const count=min(16,510-this.particles.length);
+    const count=min(16,particleLimit-this.particles.length);
     for(let j=0;j<count;j++){
       const angle=a+(j%2?-1:1)*rand(.65,2.3),speed=rand(74,291);
       const col=wet?'#e2fffe':j%3===0?w.edge:j%3===1?'#21363a':'#bc9f66';
@@ -114,7 +161,7 @@ export class Effects {
     if(this.reduced)return;
     this.push(this.ghosts,{x:p.x,y:p.y,pose:p.pose,weapon:p.weapon,life,max:life,
         look:p.look,style:p.style,parts:p.parts,outfit:p.outfit,fabric:p.fabric,
-        dir:p.action?.dir,dash:p.action?.kind==='dash'},10);
+        dir:p.action?.dir,dash:p.action?.kind==='dash'},this.limits.ghosts);
   }
   kick(x,y,a,dash,wet){
     if(wet)this.ring(x,y,0,dash?56:30,'#effff4',.52);
@@ -128,24 +175,9 @@ export class Effects {
     if(this.inkRest>0)this.inkRest-=dt;
     this.shake*=exp(-22*dt);this.light*=exp(-15*dt);
     if(this.reduced)this.shake=0;
-    for(const arr of [this.flashes,this.ghosts,this.particles,this.rings,this.stains]){
-      let last=0;
-      for(const e of arr){
-        e.life-=dt;
-        if(e.life<=0)continue;
-        if(arr===this.particles){
-          e.x+=e.vx*dt;e.y+=e.vy*dt;e.z+=e.vz*dt;
-          e.vz-=e.g*dt;e.rot+=e.spin*dt;
-          let drag=e.kind==='spark'?2.3:e.kind==='leaf'?2.7:1.9;
-          if(e.z<0){
-            e.z=0;e.vz*=-.24;drag=13;e.spin*=.62;
-          }
-          e.vx*=exp(-drag*dt);e.vy*=exp(-drag*dt);
-        }
-        arr[last++]=e;
-      }
-      arr.length=last;
-    }
+    age(this.flashes,dt);age(this.ghosts,dt);
+    advanceParticles(this.particles,dt);
+    age(this.rings,dt);age(this.stains,dt);
     for(let j=this.trails.length-1;j>=0;j--){
       const t=this.trails[j];
       t.age+=dt;

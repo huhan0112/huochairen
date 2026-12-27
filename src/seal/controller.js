@@ -1,3 +1,5 @@
+import {threshold} from '../chronicle/realms.js';
+import {hudGoal} from '../mainline.js';
 import {skillKey,collectSkill,skillHelp,clearCombatInput} from '../skills.js';
 import {SWORDS} from '../weapons.js';
 import {warnAt} from '../threats.js';
@@ -35,17 +37,18 @@ let guard=0,unsealTime=0,interrupted=false,paintRevision=0,retry=0;
 // The battle only draws to this canvas. Let the browser accelerate full-screen
 // cloud, terrace and wash compositing. Keep the context-loss recovery below.
 const context=()=>$('play').getContext('2d',{alpha:false});
+const flight=$('dropFlight');
 let procession,scenery,elapsed=0,idle=0,passageRaf=0,lastSceneFrame=null;
 let prior='home',finished=false;
 const keys=new Set(),paperBook=new Book(state,(onlyBook=false)=>{
   let saved=true;
   if(host){
     if(onlyBook)saved=host.archiveKit(state.travel);
-    else host.equip(state.gear,state.travel,state.series);
+    else if(!host.equip(state.gear,state.travel,state.series))return false;
   }
   if(procession)procession.cast(state);
   refresh();return saved;
-},notice);
+},notice,()=>art??host?.art);
 const active=()=>!host||host.active;
 function exit(){
   if(!host)return home();
@@ -84,6 +87,9 @@ function resetInput(){
 }
 function setScene(s){
   if(scene==='bag')paperBook.room.close();
+  if(scene==='settling'&&s!=='settling'){
+    flight.hidden=true;flight.width=flight.height=0;
+  }
   scene=s;$('page').dataset.scene=s;$('page').classList.toggle('quiet',reduced);
   $('crossing').hidden=s!=='intro';
   $('gate').hidden=s!=='home';$('returnArt').hidden=s!=='art';
@@ -101,17 +107,19 @@ function setScene(s){
 }
 function refresh(){
   const {d,book:b}=state;
+  $('mapleStory').textContent=!b.total?'墨蚀咬断叶脉，枫印将熄。击退山魈，听清树根里的钟声。':
+    '树根连着江底的沉钟。再守一回，收集遗落在枫下的行装。';
   $('bagCount').textContent=CATALOGUE.reduce((n,x)=>n+owned(b,x),0)+' 件';
-  $('difficulties').innerHTML=trials.map((t,i)=>'<button data-tier="'+i+'" aria-pressed="'+(i===d)+'"'+(state.travel&&t.level>state.travel.level?' disabled':'')+'>'+t.name+'<small>'+t.level+' 级'+(state.travel&&t.level>state.travel.level?'解锁':'')+'</small></button>').join('');
+  $('difficulties').innerHTML=trials.map((t,i)=>'<button data-tier="'+i+'" aria-pressed="'+(i===d)+'"'+(state.travel&&t.level>state.travel.level?' disabled':'')+'>'+t.name+'<small>'+threshold(t.level)+(state.travel&&t.level>state.travel.level?'解锁':'')+'</small></button>').join('');
   $('tierNote').textContent=trials[d].copy;
   $('entryGift').textContent=!b.total?'首胜额外获赠一件白装':d===2?'必得一件　·　'+b.dry+' / '+LIMIT:b.repeat>=2?'下次必补未得部位':'必得一件装备与一株枫露草';
   const t=state.travel,rest=t?.kit.remaining(t.id)||0;
   $('start').disabled=$('stone').disabled=!ready||!allowed(d);
-  $('start').querySelector('span').textContent=!ready?'展卷中':rest?'歇印 '+Math.ceil(rest)+' 秒':allowed(d)?'入谷守印':'五级开启';
+  $('start').querySelector('span').textContent=!ready?'展卷中':rest?'歇印 '+Math.ceil(rest)+' 秒':allowed(d)?'入谷守印':'凡身初成开启';
   if(t){
     $('gate').querySelector('.hint').textContent=t.guest?'试药限一株 · 不写入画卷':'本场限一株 · 服下即消耗，重试不返还';
     if(rest)$('tierNote').textContent='回到山野游历，枫印才会复苏。';
-    else if(t.level<trials[0].level)$('tierNote').textContent='初印五级开启，可先赏景、翻看掉落簿。';
+    else if(t.level<trials[0].level)$('tierNote').textContent='凡身初成后可触印，可先赏景、翻看掉落簿。';
   }
 }
 function home(){
@@ -150,7 +158,7 @@ function hud(){
   const p=g.p,w=g.waves,k=w.phase,boss=w.boss;
   if(stage!==k||guard!==w.phaseTwo){
     stage=k;guard=w.phaseTwo;
-    const label=k===1?'破阵':k===2?'古印松动':k===5?'合印':w.phaseTwo?'山魈 · 折枝':'朱枫山魈';
+    const label=k===1?'循叶破阵':k===2?'叶脉显形':k===5?'半声钟鸣':w.phaseTwo?'山魈 · 折枝':'山魈 · 除墨蚀';
     $('stage').innerHTML='<span>'+g.rule.name+' · </span>'+label;
   }
   const hints=['侧闪狐影，避开短刀','绕开正面，先制弓手','横移避箭，绕击盾卫'];
@@ -169,7 +177,7 @@ function hud(){
   if(life.hidden!==hidden)life.hidden=hidden;
   if(!hidden)healthBar(life.querySelector('i'),100*boss.hp/boss.maxHp);
   const dt=g.time-w.phaseAt,call=$('announce');
-  let flash=dt<1.1?(k===1?'破阵':k===2?'朱印初裂':k===5?'枫印已成':w.phaseTwo?'折枝再战':'山魈现身'):'';
+  let flash=dt<1.1?(k===1?'找回叶脉':k===2?'铜纹显现':k===5?'半声钟鸣':w.phaseTwo?'守住枫印':'清除墨蚀'):'';
   const swapping=g.swapNotice&&g.time-g.swapNotice.at<1.35;
   if(swapping)flash=g.swapNotice.text;
   call.classList.toggle('swap',!!swapping);
@@ -190,6 +198,10 @@ function renderSummary(won){
   const t=g.time.toFixed(1);
   setScene(won?'won':'lost');
   const title=won?'枫印已成':'此印未成';
+  const field=state.travel?.field,first=won&&state.book.total===1;
+  const next=field?.saga&&field.jianghu?.towns?hudGoal(field):null;
+  const story=first?'<div class="sealAfter"><b>树根里传来半声钟响</b><br>枫印一亮，水纹就沿着树根往江边走。沉钟渡那口哑钟，在水下应了另半声。'+
+    (next?'<strong>下一步　'+next.step+(next.direction?'　'+next.direction:'')+'</strong>':'')+'</div>':'';
   const note=won?'<span aria-hidden="true" style="display:inline-grid;width:2em;height:2em;vertical-align:middle;margin-right:.36em">'+
     materialIcon()+'</span>另得枫露草 ×1 · '+(host?'此树游历 90 秒后复苏':'点选装备查看。'):'失守不消耗首胜和保底。';
   $('result').innerHTML='<span class="serial">丹 枫 谷　/　'+g.rule.name+'</span><h2>'+title+'</h2>'+
@@ -197,17 +209,21 @@ function renderSummary(won){
     (won?'<div class="treasure">'+items.map((item,i)=>rewardTile(item,i,state)).join('')+'</div>':
       '<p class="resNotes">'+(moveName[g.lastInjury]?'败于'+moveName[g.lastInjury]+'　·　':'')+
        (advice[g.lastInjury]||'看清对手起势，趁收招时回身接剑。')+'</p>')+
-    '<p class="note">'+note+'　'+(g.tier===2?'烬印计数 '+state.book.dry+' / '+LIMIT:'已集齐 '+filled(state.book.best)+' / 6 部位')+'</p>'+
+    '<p class="note">'+note+'　'+(g.tier===2?'烬印计数 '+state.book.dry+' / '+LIMIT:'已集齐 '+filled(state.book.best)+' / 6 部位')+'</p>'+story+
     '<div class="endBtns">'+(host&&won?'<button data-show="bag">查看行囊</button><button data-leave class="red"><kbd>F</kbd> 返回山野</button>':
     '<button data-home>返回谷口</button>'+(host?'<button data-leave>返回山野</button>':won?'<button data-show="bag">查看行囊</button>':'')+'<button data-run class="red"><kbd>F</kbd> 再战</button>')+'</div>';
   refresh();
 }
 function reveal(elapsed){
-  draw();
-  const items=g.reward;
-  $('announce').classList.add('in');
-  hudText('announce',items.length>1?'枫印已成　·　首胜双礼':'枫印已成　·　'+qualities[items[0].q].name+'行装');
-  treasureFlight(view,items,Math.min(1,elapsed/580),reduced,atlas);
+  if(scene!=='settling')return;
+  // run() already painted the final battle frame. Only the drops move.
+  const {width,height}=view.c.canvas;
+  if(flight.width!==width||flight.height!==height){
+    flight.width=width;flight.height=height;
+  }
+  const c=flight.getContext('2d');
+  c.clearRect(0,0,width,height);
+  treasureFlight(c,view,g.reward,Math.min(1,elapsed/580),reduced,atlas);
 }
 function finish(){
   finished=true;
@@ -219,6 +235,9 @@ function finish(){
   if(reduced||manual&&!gameArgs.has('reveal'))return renderSummary(true);
   preloadDrops(g.reward);
   setScene('settling');unsealTime=performance.now();
+  flight.hidden=false;
+  $('announce').classList.add('in');
+  hudText('announce',g.reward.length>1?'枫印已成　·　首胜双礼':'枫印已成　·　'+qualities[g.reward[0].q].name+'行装');
   function animate(ts){
     if(scene!=='settling')return;
     const elapsed=Math.max(0,ts-unsealTime);

@@ -141,7 +141,7 @@ export class Atelier{
   changed(message){
     const saved=this.sample||this.room.refresh(true)!==false;
     this.paint();
-    this.room.notify(saved?message:'变更仅在本次游玩生效，请检查存档或存储空间');
+    this.room.notify(saved?message:'未能保存，已还原原先的外观和祈愿');
   }
   confirm(mode,x=this.chosen){
     if(this.pending)return;

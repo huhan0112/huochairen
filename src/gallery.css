@@ -102,6 +102,10 @@ button:focus-visible{outline:2px solid #9e4126}
 #gallery .ways .jianghu,#gallery .ways .visit,#gallery .ways .ferry,#gallery .ways .showcase{padding-inline:.49em;letter-spacing:.015em}
 #gallery .ways{display:grid;grid-template-columns:repeat(4,1fr);gap:.12em 0}
 #gallery .ways .manage{grid-column:1/-1;justify-self:center;margin-bottom:.38em}
+#gallery .ways .drawer-toggle{grid-column:1/-1;justify-self:center;color:#245c53;font-size:.82em;padding:.25em .8em;border:1px solid #98713b75}
+#gallery .ways .drawer-toggle:hover,#gallery .ways .drawer-toggle:focus{color:#98331e;background:#fff0c952}
+#gallery .ways .trial-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+#gallery .ways .trial-actions[hidden]{display:none}
 #gallery .ways .jianghu,#gallery .ways .visit,#gallery .ways .ferry,#gallery .ways .showcase{padding-inline:.2em;font-size:.75em}
 #gallery .hint{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:.6em;letter-spacing:0}
 #gallery .hint span{max-width:100%;white-space:normal;text-wrap:balance}

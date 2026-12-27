@@ -1,9 +1,12 @@
+import {threshold} from './chronicle/realms.js';
 import alea from 'alea';
 import {createNoise2D} from 'simplex-noise';
 import {GRID,landmarkKey,titleOf,rankOf,cellKey} from './passage.js';
 import {clamp} from './math.js';
 import {offscreen} from './paint.js';
 import {gateMark} from './realms/landmark.js';
+import {chartGuide} from './chronicle/guide.js';
+import {samePage} from './jianghu/settlements.js';
 const {floor,ceil,abs,max,min,round}=Math;
 const font='STXingkai,KaiTi,serif';
 // Original circular marker from the signed-off map. The small cinnabar
@@ -79,6 +82,7 @@ function landscape(c,a,x,y,w){
 export class Chart{
   constructor(host,g,art,select){
     this.host=host;this.g=g;this.art=art;this.select=select;
+    this.guide=chartGuide(g);
     this.canvas=host.querySelector('canvas');this.legend=host.querySelector('.landmarks');
     this.x=g.p.x;this.y=g.p.y;this.homeZoom=this.zoom=clamp(.51*host.clientHeight/Math.max(host.clientWidth,1),.29,.42);
     this.land=offscreen(1,1);this.stencil=offscreen(1,1);
@@ -109,6 +113,7 @@ export class Chart{
     let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
     for(const [key,rows] of this.g.passage.pages){
       const [x,y]=key.split(',').map(Number);
+      if(!samePage(this.g,{x:(x+.5)*GRID*16}))continue;
       for(let j=0;j<16;j++)if(rows[j]){
         const v=rows[j],u=x*16;
         l=min(l,u+31-Math.clz32(v&-v));r=max(r,u+32-Math.clz32(v));
@@ -139,6 +144,7 @@ export class Chart{
     const firstX=floor((this.x-w*.5/z)/(GRID*16)),firstY=floor((this.y-h*.5/z)/(GRID*16));
     const lastX=floor((this.x+w*.5/z)/(GRID*16)),lastY=floor((this.y+h*.5/z)/(GRID*16));
     for(let u=firstX;u<=lastX;u++)for(let v=firstY;v<=lastY;v++){
+      if(!samePage(g,{x:(u+.5)*GRID*16}))continue;
       const rows=pass.pages.get(cellKey(u,v));if(!rows)continue;
       for(let j=0;j<16;j++){
         if(!rows[j])continue;
@@ -228,7 +234,8 @@ export class Chart{
       c.globalAlpha=1;
     }
     const near=[];
-    for(const [key,s] of pass.known){
+    for(const s of this.guide.marks){
+      const key=landmarkKey(s);
       const x=X(s.x),y=Y(s.y);
       if(x< -520||x>w+520||y< -480||y>h+480)continue;
       near.push({key,s,x,y});
@@ -249,13 +256,33 @@ export class Chart{
     const markup=[];
     const fits=(x,y,rx,ry)=>x>rx&&x<w-rx&&y>ry&&y<h-ry&&labels.every(b=>abs(b.x-x)>b.rx+rx||abs(b.y-y)>b.ry+ry);
     const place=(x,y,rx,ry)=>labels.push({x,y,rx,ry});
-    place(px,py,38,43);place(152,92,152,92);place(w-55,65,46,58);
+    place(px,py,38,43);place(196,124,196,124);place(w-55,65,46,58);
     place(w-50,h-132,46,132);place(123,h-38,120,39);
     const at=(x,y)=>'left:'+100*x/w+'%;top:'+100*y/h+'%;';
     if(px>-44&&px<w+44&&py>-44&&py<h+44){
       const dir=(g.p.run>.1?g.p.moveA:g.p.a)*180/Math.PI+90;
       markup.push('<div class="marker" style="'+at(px,py)+'">'+badge.replace('@',dir)+'</div>');
     }
+    const {target,name,towns}=this.guide;
+    const routeMark=(p,key,text,story)=>{
+      const x=X(p.x),y=Y(p.y);
+      if(x<0||x>w||y<0||y>h)return;
+      const rx=story?109:78;
+      const offset=[[0,-88],[0,87],[124,0],[-124,0],[117,-65],[-117,65],[0,-143],[0,142]]
+        .find(([a,b])=>fits(x+a,y+b,rx,29));
+      if(!offset)return;
+      const [dx,dy]=offset;
+      place(x+dx,y+dy,rx,29);
+      const chosen=this.selected===key||(!story&&g.jianghu.towns.pinned===p);
+      out.save();out.beginPath();out.moveTo(x,y);out.lineTo(x+dx,y+dy);
+      out.strokeStyle=story?'#a33a22':'#4a665b';out.lineWidth=1.6;out.stroke();
+      out.fillStyle=story?'#a33a22':'#194e40';out.strokeStyle='#fff8dc';out.lineWidth=2;
+      out.beginPath();out.arc(x,y,6,0,2*Math.PI);out.fill();out.stroke();out.restore();
+      const label=story?'主线 · '+text.slice(0,6):text;
+      markup.push('<button data-site="'+key+'" class="spot '+(story?'storyMark':'townMark')+(chosen?' selected':'')+'" style="'+at(x+dx,y+dy)+'">'+label+'</button>');
+    };
+    if(target)routeMark(target,'quest',name||'此处',true);
+    for(const town of towns)routeMark(town,'town:'+town.id,town.name,false);
     for(const {key,s,x,y} of near.sort((a,b)=>(b.key===this.selected)-(a.key===this.selected))){
       if(x<0||x>w||y<0||y>h)continue;
       const bell=s.kind==='bell';
@@ -264,7 +291,7 @@ export class Chart{
       const mini=!ax&&!ay;
       if(!mini)place(x+ax,y+ay,82,26);
       const color=this.selected===key||pass.focus===key?' selected':'';
-      markup.push('<button data-site="'+key+'" class="spot'+color+(mini?' mini':'')+'" title="'+titleOf(s)+'" style="'+at(x+ax,y+ay)+'">'+(mini?'◆':titleOf(s)+' <small>'+rankOf(s)+'级</small>')+'</button>');
+      markup.push('<button data-site="'+key+'" class="spot'+color+(mini?' mini':'')+'" title="'+titleOf(s)+'" style="'+at(x+ax,y+ay)+'">'+(mini?'◆':titleOf(s)+' <small>'+threshold(rankOf(s))+'</small>')+'</button>');
       if(!mini&&Math.hypot(px-x,py-y)>33){
         out.beginPath();out.moveTo(x+ax,y+ay);out.lineTo(x,y);out.strokeStyle='#6d4a23';out.lineWidth=1.4;out.stroke();
         out.save();out.translate(x,y);out.rotate(Math.PI/4);out.fillStyle=bell?'#9c341d':'#214e44';

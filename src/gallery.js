@@ -1,3 +1,4 @@
+import {realmLabel} from './chronicle/realms.js';
 import valley from '../art/valley-wide.png';
 import portrait from '../art/valley-tall.png';
 import brush from '../art/brush.woff2';
@@ -25,7 +26,8 @@ export function gallery(book,onPlay,sound,onPreview){
     <i class="roller top"></i><i class="roller bottom"></i>
     <h1>画中行<span class="seal">侠<br>客</span></h1>
     <div class="rule">选择画卷</div><div class="slots"></div>
-    <div class="ways"><button class="manage"></button><button class="jianghu" title="试游五地据点、野外奇遇和三类宝藏。临时画卷不写入存档。">江湖试游</button><button class="visit" title="30 级侠客，古枫旁起步。本次试游不写入画卷。">丹枫谷试游</button><button class="ferry" title="十级圆满，试闯沉钟渡。临时画卷不写入存档">沉钟渡试游</button><button class="showcase" title="60 级临时侠客，试穿十二套行装并实战，不写入画卷">行装试穿</button></div><div class="hint"></div></div>`;
+    <div class="ways"><button class="manage"></button><button class="drawer-toggle" type="button" aria-expanded="false">试游与试穿</button>
+      <div class="trial-actions" hidden><button class="jianghu" title="试游五地据点、野外奇遇和三类宝藏。临时画卷不写入存档。">江湖试游</button><button class="visit" title="引气十重侠客，古枫旁起步。本次试游不写入画卷。">丹枫谷试游</button><button class="ferry" title="凡身圆满，试闯沉钟渡。临时画卷不写入画卷。">沉钟渡试游</button><button class="showcase" title="结印十重临时侠客，试穿十二套行装并实战，不写入画卷">行装试穿</button></div></div><div class="hint"></div></div>`;
   const leaves=root.querySelector('#leaves');
   for(let i=0;i<16;i++){
     const leaf=document.createElement('i');
@@ -41,6 +43,14 @@ export function gallery(book,onPlay,sound,onPreview){
   const showcase=root.querySelector('.showcase');
   const ferry=root.querySelector('.ferry');
   const jianghu=root.querySelector('.jianghu');
+  const drawerToggle=root.querySelector('.drawer-toggle');
+  const trialActions=root.querySelector('.trial-actions');
+  drawerToggle.onclick=()=>{
+    const open=trialActions.hidden;
+    trialActions.hidden=!open;
+    drawerToggle.setAttribute('aria-expanded',String(open));
+    drawerToggle.textContent=open?'收起试游与试穿':'试游与试穿';
+  };
   jianghu.onclick=()=>{
     if(mode!=='pick')return;
     sound.unlock();
@@ -70,7 +80,7 @@ export function gallery(book,onPlay,sound,onPreview){
     clearTimeout(timer);notice.hidden=false;notice.textContent=msg;
     if(!sticky)timer=setTimeout(()=>notice.hidden=true,3300);
   }
-  const summary=d=>d?`${new Journey(d.run).level} 级　·　沉钟渡 ${Math.min(3,d.passage?.stage||0)} / 3　·　第 ${d.schema} 版\n${new Date(d.updated).toLocaleString('zh-CN')}`:'空位';
+  const summary=d=>d?`${realmLabel(new Journey(d.run).level,d.saga?.world)}　·　沉钟渡 ${Math.min(3,d.passage?.stage||0)} / 3　·　第 ${d.schema} 版\n${new Date(d.updated).toLocaleString('zh-CN')}`:'空位';
   let busy=false;
   async function locked(i,fn){
     if(busy)return;
@@ -107,7 +117,7 @@ export function gallery(book,onPlay,sound,onPreview){
   }
   function remove(i){
     mode='confirm';button.style.visibility='hidden';heading.textContent='删除档案';
-    slots.innerHTML='<div class="dialog" role="alertdialog"><strong>删除「'+NAMES[i]+'」？</strong><p>等级、碎片、行囊与地图记录将永久清除。<br>其他画卷不受影响。</p><div class="actions"><button>取消</button><button class="danger">确认删除</button></div></div>';
+    slots.innerHTML='<div class="dialog" role="alertdialog"><strong>删除「'+NAMES[i]+'」？</strong><p>境界、碎片、行囊与地图记录将永久清除。<br>其他画卷不受影响。</p><div class="actions"><button>取消</button><button class="danger">确认删除</button></div></div>';
     const [cancel,confirm]=slots.querySelectorAll('button');
     cancel.onclick=()=>show('manage');cancel.focus();
     slots.querySelector('p').textContent='清空当前画卷后方可复用。旧版来源与已有普通备份仍会保留。';
@@ -142,7 +152,8 @@ export function gallery(book,onPlay,sound,onPreview){
   }
   function show(next='pick'){
     mode=next;root.hidden=false;button.style.visibility='visible';
-    const manage=mode==='manage';jianghu.hidden=ferry.hidden=visit.hidden=showcase.hidden=manage;
+    const manage=mode==='manage';trialActions.hidden=true;drawerToggle.hidden=manage;drawerToggle.setAttribute('aria-expanded','false');drawerToggle.textContent='试游与试穿';
+    jianghu.hidden=ferry.hidden=visit.hidden=showcase.hidden=manage;
     heading.textContent=book.preview?(manage?'管理预览档案':'预览画卷 · 独立存档'):(manage?'管理档案':'选择画卷');
     slots.innerHTML='';
     button.innerHTML=manage?'返回画卷':pen+'管理档案';
@@ -159,8 +170,9 @@ export function gallery(book,onPlay,sound,onPreview){
       const row=document.createElement('div');
       const filled=!!data||damaged||!!ended,hard=ended||data?.scroll?.mode==='permadeath';
       row.className='slot'+(filled?' populated':'')+(hard?' hard':'')+(manage?' managing':'');
-      const label=damaged?'档案异常，请先备份':ended?'绝命画卷 · 已终':data?(legacy?'旧卷':modeName(data.scroll.mode))+' · '+new Journey(data.run).level+' 级 · '+elapsed(data.elapsed)+(data.run.choices?' 待选':''):'';
-      const action=manage||damaged?'':'<span class="enter">'+(ended?'生平':legacy?'升级':data?'继续':'新建')+'</span>';
+      const line=data?.saga?' · 主线进行中':data?' · 待接入主线':'';
+      const label=damaged?'档案异常，请先备份':ended?'绝命画卷 · 已终':data?(legacy?'旧卷':modeName(data.scroll.mode))+' · '+realmLabel(new Journey(data.run).level,data.saga?.world)+line+' · '+elapsed(data.elapsed)+(data.run.choices?' 待选':''):'';
+      const action=manage||damaged?'':'<span class="enter">'+(ended?'生平':legacy?'升级':data?'继续主线':'开始第一卷')+'</span>';
       row.innerHTML='<button class="entry" data-slot="'+i+'"><span class="chap">'+digits[i]+'</span><span class="titles"><b>'+NAMES[i]+'</b>'+(label?'<small>'+label+'</small>':'')+'</span>'+action+'</button>';
       const entry=row.querySelector('.entry');
       entry.disabled=manage||!!damaged;entry.onclick=()=>open(i);

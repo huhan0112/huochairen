@@ -77,7 +77,7 @@ export class Duo extends SealTrial{
         // can never bypass the objective or create a second kill receipt.
         let life=hp;
         Object.defineProperty(e,'hp',{enumerable:true,get:()=>life,set:value=>{
-          const floor=book?(this.armored?1:0):(this.phase===2?0:hp*.35);
+          const floor=book?(this.armored?1:0):(this.phase===2?0:e.maxHp*.35);
           life=max(floor,value);
         }});
         this.boss=e;

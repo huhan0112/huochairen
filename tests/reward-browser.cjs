@@ -15,6 +15,7 @@ async function tour(browser,mode,viewport){
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
     p.on('requestfailed',r=>errors.push(r.failure()?.errorText||'Request failed'));
     p.on('request',r=>{if(/^https?:/i.test(r.url()))errors.push('Remote request')});
+    if(mode==='legacy')await p.addInitScript(()=>{Uint8Array.fromBase64=undefined});
     await p.goto(url,{timeout:90000});
     await p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
     const press=k=>p.keyboard.press(k),shot=name=>p.screenshot({path:path.join(out,name+'.png')});
@@ -48,7 +49,7 @@ async function tour(browser,mode,viewport){
       const count=()=>p.evaluate(()=>[ink.g.jianghu.chests.size,ink.g.travel.book.herbs,
         ink.g.travel.book.crystals,ink.g.travel.book.earned.join(',')]);
       const missing=mode==='missing';
-      const routes=missing?['紫金宝箱']:['破旧木箱','紫金宝箱','石下暗藏','幽穴藏珍'];
+      const routes=missing||mode==='legacy'?['紫金宝箱']:['破旧木箱','紫金宝箱','石下暗藏','幽穴藏珍'];
       for(const [i,name] of routes.entries()){
         if(i){
           await press('l');
@@ -56,9 +57,14 @@ async function tour(browser,mode,viewport){
         }
         await p.locator('#jianghu-ledger .entry').filter({has:p.locator('b').getByText(name,{exact:true})}).click();
         await press('f');
-        // Fail only the next decode, after the scene and chest are visible.
+        // Fail both decoders for the next plate after the chest is visible.
         // This disposable context cannot poison the normal thumbnail cache.
         if(missing)await p.evaluate(()=>{
+          const bitmap=window.createImageBitmap;
+          if(bitmap)window.createImageBitmap=function(){
+            window.createImageBitmap=bitmap;
+            return Promise.reject(new DOMException('Missing test bitmap','EncodingError'));
+          };
           const original=HTMLImageElement.prototype.decode;
           HTMLImageElement.prototype.decode=function(){
             HTMLImageElement.prototype.decode=original;
@@ -78,7 +84,16 @@ async function tour(browser,mode,viewport){
             assert.match(await row.locator('small').innerText(),/史诗/);
             continue;
           }
-          await row.locator('.token :is(svg,canvas,.goldSeal)').first().waitFor();
+          if(item.kind==='stamp'||item.kind==='rubbing'){
+            const seal=row.locator(`.token .materialSeal.${item.kind}`);
+            const [glyph,caption]=item.kind==='stamp'?['印','金印']:['拓','残拓'];
+            await seal.locator('b').waitFor();
+            await seal.locator('i').waitFor();
+            assert.equal(await seal.locator('b').textContent(),glyph);
+            assert.equal(await seal.locator('i').textContent(),caption);
+            continue;
+          }
+          await row.locator('.token :is(svg,canvas)').first().waitFor();
           if(item.kind==='gear')await p.waitForFunction(id=>{
             const c=document.querySelector('#jianghu-event').shadowRoot.querySelector(`li[data-item="${id}"] canvas`);
             return c?.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v);
@@ -90,7 +105,7 @@ async function tour(browser,mode,viewport){
             await p.setViewportSize(size);
             assert.ok(await panel.locator('.copy').evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1));
           }
-          await shot(missing?'missing-plate':'chest');
+          if(mode!=='legacy')await shot(missing?'missing-plate':'chest');
         }
         const before=await count(),gear=items.find(v=>v.kind==='gear');
         const inspect=panel.locator('nav [data-do=inspect]:visible');
@@ -106,7 +121,7 @@ async function tour(browser,mode,viewport){
           assert.ok((await p.locator('.compareNames').innerText()).includes(gear.name));
           assert.deepEqual(await worn(),actual);assert.deepEqual(await count(),before);
           assert.equal(await p.evaluate(id=>ink.g.travel.book.unseen.has(id),gear.id),false);
-          if(name==='紫金宝箱')await shot('chest-comparison');
+          if(name==='紫金宝箱'&&mode!=='legacy')await shot('chest-comparison');
           await press('Tab');
         }else await press('Escape');
         await press('f');
@@ -116,7 +131,7 @@ async function tour(browser,mode,viewport){
         assert.match(await panel.locator('.aside').innerText(),/不再结算/);
         assert.doesNotMatch(await panel.locator('.rewards').innerText(),/新获/);
         assert.deepEqual(await count(),before);await press('Escape');
-        checks.push(name+(missing?'缺图回退、品质、数量与重访':gear?'开箱、直达对比、未自动穿戴和重访':'图文、数量与重访'));
+        checks.push((mode==='legacy'?'兼容解码 · ':'')+name+(missing?'缺图回退、品质、数量与重访':gear?'开箱、直达对比、未自动穿戴和重访':'图文、数量与重访'));
       }
     }
     assert.deepEqual(await saves(),[]);
@@ -127,6 +142,7 @@ async function tour(browser,mode,viewport){
   const browser=await chromium.launch({channel,headless:true});
   try{
     await tour(browser,'rewards',viewports[0]);
+    await tour(browser,'legacy',viewports[0]);
     await tour(browser,'missing',viewports[0]);
     await tour(browser,'wheel',viewports[1]);
     assert.deepEqual(errors,[]);

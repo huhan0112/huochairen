@@ -12,6 +12,34 @@ const eyes={
 const phases={talk:'交谈',choice:'抉择',warning:'慎行',result:'见闻'};
 const write=(node,value)=>{if(node.textContent!==(value||''))node.textContent=value||''};
 const focus=button=>button?.focus({preventScroll:true});
+// The thread is part of the page, never a line drawn to a hidden map site.
+const flight=`<svg class="flight" viewBox="0 0 1000 310" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="wingInk" x1="0" x2=".66" y2="1">
+      <stop stop-color="#0e3835"/><stop offset="1" stop-color="#41655a"/>
+    </linearGradient>
+    <g id="wing">
+      <path d="M0 -8 Q32 -55 94 -42 Q72 -28 73 -3 L36 13 0 7Z" fill="url(#wingInk)" stroke="#503923" stroke-width="2"/>
+      <path d="M7 -9 Q40 -44 86 -40 Q48 -29 52 -4 L16 4Z" fill="#edcc8e"/>
+      <path d="M12 -9 Q30 -31 65 -34 Q40 -21 41 -6 L17 0Z" fill="#ac3924"/>
+      <path d="M52 -6 L37 11 M60 -8 L50 5 M67 -12 L62 1 M76 -27 Q32 -12 5 6" stroke="#e1be77" stroke-width="2" fill="none"/>
+      <circle cx="32" cy="-15" r="7" fill="#fff1bd"/><circle cx="32" cy="-15" r="4" fill="#183f3c"/>
+      <path d="M3 5 Q12 41 50 77 Q24 68 1 46 L-2 9Z" fill="#a63321" stroke="#724326" stroke-width="2"/>
+      <path d="M4 13 Q20 52 43 71 L17 53Z" fill="#fbda88"/>
+    </g>
+  </defs>
+  <path class="thread" d="M-8 81 C185 157 201 23 359 78 S620 146 729 81 S879 14 897 82" fill="none" stroke="#a53320" stroke-width="2.1"/>
+  <g transform="translate(828 54) rotate(18) scale(.66)">
+    <g class="swallow">
+      <use href="#wing"/><use href="#wing" transform="scale(-1 1)"/>
+      <path d="M0 -43 L12 -21 5 30 0 49 -6 29 -12 -21Z" fill="#f4da95" stroke="#663b20" stroke-width="2"/>
+      <path d="M0 -39 L6 -14 0 19 -6 -14Z" fill="#a13224"/>
+      <path d="M-82 -39 Q0 6 82 -39 M0 -41 V47" stroke="#594227" fill="none" stroke-width="1.4"/>
+      <circle cy="-8" r="6" fill="#d69943" stroke="#f3d594" stroke-width="2"/>
+    </g>
+  </g>
+  <path d="M896 82 q10 16 20 7 m-20 -7 q-5 19 4 26" stroke="#a53320" stroke-width="2.6" fill="none"/>
+</svg>`;
 
 function rewardCard(item){
   const card=document.createElement('li'),gear=item.kind==='gear'&&byId(item.id);
@@ -21,9 +49,14 @@ function rewardCard(item){
   if(gear)art.innerHTML=gearIcon(gear.series,gear.q,gear.i);
   else if(item.kind==='herb')art.innerHTML=materialIcon();
   else if(item.kind==='crystal')art.innerHTML=crystalIcon;
-  else if(item.kind==='stamp'){
-    const mark=document.createElement('b');mark.className='goldSeal';
-    mark.textContent=item.name.slice(0,2);art.append(mark);
+  else if(item.kind==='stamp'||item.kind==='rubbing'){
+    // The two map materials need a shape of their own. A text-only badge made
+    // a chest look as if it had granted another title, especially beside gear.
+    const mark=document.createElement('span');mark.className='materialSeal '+item.kind;
+    mark.setAttribute('aria-hidden','true');
+    const glyph=document.createElement('b');glyph.textContent=item.kind==='stamp'?'印':'拓';
+    const caption=document.createElement('i');caption.textContent=item.kind==='stamp'?'金印':'残拓';
+    mark.append(glyph,caption);art.append(mark);
   }else{
     const print=document.createElement('canvas');print.width=print.height=112;
     paint(print,'item-11');art.append(print);
@@ -71,7 +104,7 @@ export class EventPanel{
     this.root=this.host.attachShadow({mode:'open'});
     this.root.innerHTML='<style>'+style+'</style>'+
       '<section class="scene" role="dialog" aria-modal="true" aria-labelledby="event-title" aria-describedby="story" tabindex="-1">'+
-        '<header><span class="seal">偶遇</span><div><h1 id="event-title"></h1><div class="place"></div></div></header>'+
+        flight+'<header><span class="seal">偶遇</span><div><h1 id="event-title"></h1><div class="place"></div></div></header>'+
         '<div class="witness" role="status" aria-live="polite" aria-atomic="true" hidden>'+
           '<canvas width="126" height="126" aria-hidden="true"></canvas><div><b></b><div></div></div></div>'+
         '<section class="sheet">'+
@@ -139,7 +172,10 @@ export class EventPanel{
     write(this.caption,phase==='talk'&&model.who?model.who:model.title||model.who||phases[phase]);
     write(this.story,model.body);
     // The original sentence remains the accessible description of the dialog.
-    this.story.classList.toggle('transcript',!!model.items?.length);
+    this.scene.classList.toggle('chronicle',!!model.chronicle);
+    this.scene.classList.toggle('prologue',!!model.prologue);
+    this.scene.classList.toggle('still',!!model.reduced);
+    this.story.classList.toggle('transcript',!!model.items?.length&&!model.chronicle);
     this.rewards.hidden=!model.items?.length;
     this.rewards.replaceChildren(...(model.items||[]).map(rewardCard));
     const diff=model.comparison,bar=this.comparison;
@@ -151,7 +187,7 @@ export class EventPanel{
       write(bar.querySelector('strong'),diff.delta?diff.after+(diff.delta>0?' ↑':' ↓'):'持平');
     }
     this.aside.classList.toggle('secondary',!!diff);
-    write(this.back.querySelector('span'),phase==='warning'?'收手':phase==='result'?'合卷':'离开');
+    write(this.back.querySelector('span'),model.prologue?'跳过引子':phase==='warning'?'收手':phase==='result'?'合卷':'离开');
     this.witness.hidden=!witness;
     if(witness){
       paint(this.eye,state);

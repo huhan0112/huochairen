@@ -22,7 +22,7 @@ canvas { display: block }
   height: min(85vh,980px);
   padding: 3.5em 3.6em 3em;
   display: grid;
-  grid-template-rows: auto auto minmax(0,1fr) auto;
+  grid-template-rows: auto auto auto minmax(0,1fr) auto;
   isolation: isolate;
 }
 .paper { position: absolute; width: 100%; height: 100%; inset: 0; z-index: -1; filter: drop-shadow(0 .65em 1.15em #261c1382) }
@@ -53,7 +53,7 @@ nav { gap: .33em }
 nav button {
   position: relative;
   isolation: isolate;
-  width: 6.65em;
+  width: 5.82em;
   height: 2.45em;
   font: 1.08em/1.3 var(--brush);
   color: #594128;
@@ -76,7 +76,13 @@ kbd {
 .close { color: #65391c; font-size: .94em; padding: .32em .25em; white-space: nowrap }
 .summary { justify-content: space-between; color: #72522b; font-size: .95em; padding-block: .62em }
 .summary strong { font-weight: 400; color: var(--seal); letter-spacing: .06em }
+.goals { display: flex; gap: .35em .8em; align-items: baseline; flex-wrap: wrap; padding: .38em .75em .52em;
+  color: #3c4738; background: linear-gradient(90deg,#ead8a84d,#f8edce80,#ead8a84d);
+  border-block: 1px solid #a389584b; font-size: .87em }
+.goals strong { color: var(--seal); font-weight: 600; letter-spacing: .08em }
+.goals span { white-space: normal }
 #entries {
+  grid-row: 4; min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -119,15 +125,25 @@ kbd {
 .entry:focus-visible { box-shadow: inset 0 0 0 1px #b59757 }
 [data-chapter=history] .entry { grid-template-columns: 3em minmax(0,1.05fr) minmax(0,2.25fr); min-height: 4.3em }
 [data-chapter=history] .entry b { font-size: 1em }
+:is([data-chapter=story],[data-chapter=resources]) .entry { grid-template-columns: 3.05em 1.2fr 1.55fr 5.4em; min-height: 5.28em; padding: .65em .83em }
+:is([data-chapter=story],[data-chapter=resources]) .entry small { display: block; font: .81em/1.55 KaiTi,serif; color: #885423; margin-bottom: .17em }
+:is([data-chapter=story],[data-chapter=resources]) .entry span small { font-size: .9em; margin: .3em 0 0; color: var(--jade) }
+[data-chapter=resources] .entry { grid-template-columns: 2.9em 1.06fr 1.9fr 4em }
+nav:has(#tab-resources:not([hidden])) button { width: 5.1em; letter-spacing: 0 }
+header>div { flex-shrink: 0 }
+[data-chapter=story] .entry:first-child b { font-size: 1.15em }
+[data-chapter=story] .entry:first-child small:first-child { color: var(--seal) }
+[data-chapter=story] .entry:first-child em { color: #fff5db; background: var(--jade); padding: .29em .45em; box-shadow: inset 0 0 0 2px var(--jade),inset 0 0 0 3px #ead6a2 }
+[data-chapter=story] .entry em { font-size: .93em }
 [data-chapter=pages] .entry { grid-template-columns: 27% minmax(0,.95fr) minmax(0,1.8fr); min-height: 5.1em }
 [data-chapter=pages] .entry canvas { width: 100%; height: auto; border: 1px solid var(--rule) }
 .empty { padding: 3em 12%; text-align: center; font-size: 1.08em; color: #714926; line-height: 1.9 }
-footer { justify-content: center; gap: 1.78em; padding-top: 1.06em; font-size: .91em; color: #4a321b }
+footer { grid-row: 5; justify-content: center; gap: 1.78em; padding-top: 1.06em; font-size: .91em; color: #4a321b }
 footer span { white-space: nowrap; text-shadow: 0 0 4px #fff9e3,0 0 8px #fff9e3 }
 @media (max-width: 1180px),(max-height: 690px) {
   .book { width: min(93vw,167vh); height: 91vh; padding: 3.12em 3.1em 2.75em }
   h1 { font-size: 1.8em }
-  nav button { width: 5.8em }
+  nav button { width: 5.45em }
   .entry { min-height: 3.7em; padding-block: .35em }
   footer { gap: 1.5em }
 }

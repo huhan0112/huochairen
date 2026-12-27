@@ -212,6 +212,7 @@ export class Land {
       Object.assign(e,{x,y,dead:false,hp:e.maxHp,fall:0,tilt:0,flash:0,stun:0,kx:0,ky:0,
         speed:0,goal:0,flee:0,timer:1,germ:this.time,span:e.animal?.67:e.solid?2.14:1.16});
       if(!e.loaded){
+        if(this.towns?.paved(e)){e.loaded=false;this.sleepers.delete(id);continue}
         if(e.animal)this.animals.push(e);
         else {this.props.push(e);this.tree.insert(e)}
         e.loaded=true;
@@ -247,7 +248,7 @@ export class Land {
     }
     this.props=[];this.animals=[];
     for(const chunk of this.chunks.values())for(const e of chunk.items){
-      e.loaded=!e.dead||e.fall>0;
+      e.loaded=(!e.dead||e.fall>0)&&!this.towns?.paved(e);
       if(e.loaded)(e.animal?this.animals:this.props).push(e);
     }
     this.tree.clear().load(this.props);
@@ -257,6 +258,7 @@ export class Land {
     return this.tree.search({minX:x-r,minY:y-r,maxX:x+r,maxY:y+r});
   }
   separate(obj,r,amount=1,list=null) {
+    this.towns?.separate(obj,r);
     list??=this.near(obj.x,obj.y,r+1);
     for(const e of list)if(e.solid&&!e.dead&&e.germ==null){
       const dx=obj.x-e.x,dy=obj.y-e.y,rr=r+e.r;

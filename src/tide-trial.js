@@ -46,6 +46,7 @@ class TideWaves{
         const e=this.boss=spawn(g,0,-226,2);
         e.boss=true;e.resolve=.88;e.hp=e.maxHp=156;e.r=41;e.speed=132;
         e.timer=.56;e.side=1;this.phase=3;this.nextTell=g.time+.87;
+        g.onKeeperSpawn?.(e);
       }
     }
     if(this.index===1){

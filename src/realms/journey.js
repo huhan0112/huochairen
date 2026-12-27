@@ -12,7 +12,7 @@ export function records(level,saved){
     return [id,saved?{...saved[id]}:{...blank(),elapsed:-1,advanced:old,inherited:old}];
   }));
 }
-export function validRecords(data,level,downs){
+export function validRecords(data,level,downs,ascended=false){
   const v=data.volumes;
   if(v===undefined)return !data.known.some(k=>/^(wind|forge):/.test(k));
   if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==books.length)return false;
@@ -26,7 +26,7 @@ export function validRecords(data,level,downs){
     if(x.seals&&x.elapsed<0||level>b.level&&!x.advanced)return false;
     if((x.advanced||x.elapsed>=0)&&(data.stage!==4||b.id==='forge'&&!v.wind.advanced))return false;
     // Existing death rules reset level, while keeping the same scroll and receipts.
-    if(downs===0&&(level<b.level&&x.elapsed>=0||level<=b.level&&x.advanced))return false;
+    if(!ascended&&downs===0&&(level<b.level&&x.elapsed>=0||level<=b.level&&x.advanced))return false;
   }
   return true;
 }

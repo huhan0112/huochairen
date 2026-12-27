@@ -4,7 +4,7 @@ import {Duo,rocks} from '../duo.js';
 import {rehearsal,facings,start} from '../rehearsal.js';
 import {STEP,dist,sub} from '../../math.js';
 import {contacts,defaultRate,duration} from './score.js';
-import {chain,gather,size} from './encounter.js';
+import {chain,gather,size,practiceSection} from './encounter.js';
 import {LENGTH,pose} from './pose.js';
 
 const tick=(g,n)=>{for(let i=0;i<n;i++)g.step()};
@@ -15,6 +15,10 @@ function cut(g,e){
   g.p.action.crit=0;
   g.hit(e,0,[e.x,e.y,20],g.p.action);
 }
+test('止马台败退按所在阶段推荐练习，护旗与回马枪分开，其他关卡不推荐',()=>{
+  for(let drill=0;drill<4;drill++)assert.equal(practiceSection(new Duo(0,2,{drill})),drill);
+  for(const [book,room] of [[0,1],[1,2]])assert.equal(practiceSection({book,room,phase:2}),0);
+});
 test('四式沿用 1.5 倍整段动作，四个出枪帧与判定时刻逐一重合',()=>{
   for(let dir=0;dir<facings.length;dir++){
     const {g,e,advance,marks}=rehearsal('wind','phrase',dir);

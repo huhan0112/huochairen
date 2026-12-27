@@ -29,6 +29,7 @@ export function advanceOnce(run){
   if(run.choices||rank>=100||run.xp<need(rank))return false;
   if(run.offerDraft?.rank===rank){
     run.xp-=need(rank);run.choices=run.offerDraft.choices;
+    if(run.level===100)run.xp=0;
   }else{
     if(!run.advance())return false;
     run.offerDraft={rank,choices:run.choices};
