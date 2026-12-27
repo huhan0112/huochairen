@@ -17,7 +17,7 @@ for(const id of [...Object.keys(pkg.dependencies),'quickselect']){
 credits.push('Ma Shan Zheng · glyph subset\n'+await fs.readFile('art/OFL.txt','utf8'));
 const practice=process.argv.includes('--practice'),preview=process.argv.includes('--preview');
 const result=await build({absWorkingDir:process.cwd(),entryPoints:[practice?'./src/practice/main.js':'./src/main.js'],bundle:true,write:false,format:'iife',target:'es2020',
-  loader:{'.png':'dataurl','.css':'text','.html':'text','.woff2':'dataurl'},minify:true,legalComments:'none',charset:'utf8',logLevel:'warning'});
+  loader:{'.png':'dataurl','.jpg':'dataurl','.css':'text','.html':'text','.woff2':'dataurl'},minify:true,legalComments:'none',charset:'utf8',logLevel:'warning'});
 const js=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
 const start='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'+
   (preview?'<meta name="inkbound-preview" content="1">':'')+

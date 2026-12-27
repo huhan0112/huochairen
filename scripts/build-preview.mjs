@@ -14,6 +14,8 @@ run('build.mjs',out('Practice'),'--practice');
 run('设计提案/守印/构建.mjs',out('MapleSeal'));
 run('src/realms/build.mjs',out('RealmDuo'),out('YanBoss'));
 run('src/realms/yan/build.mjs',out('Yan'));
+run('src/study/bamboo/build.mjs',out('Bamboo'));
+run('src/study/bamboo/duel.mjs',out('BambooDuel'));
 
 const {version}=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
 const embed=async file=>(await readFile(join(root,'art',file))).toString('base64');

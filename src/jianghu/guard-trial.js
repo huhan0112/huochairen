@@ -5,6 +5,7 @@ import {laneLimit,pathOpen,prepareMask,reserve} from '../duel.js';
 import {contains} from '../threats.js';
 import {clamp,CAMERA_LIFT,HERO_SCALE,STEP} from '../math.js';
 import {GUARDS,STORIES} from './routes.js';
+import {bambooPlan,bambooCommit,bambooRecover} from './bamboo-art.js';
 import {advanceTravel} from '../locomotion.js';
 
 const actorSize={wolf:98,ape:140,chief:116,scorpion:109,bamboo:99};
@@ -116,6 +117,14 @@ class GuardWaves{
   reset(){}
   impact(){}
   update(g){
+    // Stay in the elbow reset until the reply is accepted or expires.
+    // update runs before the actor timers: compensate for this very tick.
+    const b=this.boss;
+    if(b.replyUntil>g.time&&g.time>=b.restUntil&&b.state==='recover'&&
+       !b.dead&&!b.stun&&!this.returning&&!(b.brokenUntil>g.time)){
+      if(this.direct(g,b,hypot(g.p.x-b.x,g.p.y-b.y)))b.timer+=STEP;
+      else b.timer=STEP;
+    }
     if(this.defeated||this.alert||this.returning)return;
     if(!g.foes.some(e=>e.hp<e.maxHp||hypot(e.x-g.p.x,e.y-g.p.y)<295))return;
     this.alert=true;this.phase=3;this.nextTell=g.time+.38;
@@ -140,12 +149,18 @@ class GuardWaves{
       // A shield pinning the hero against a wall still has a contact frame.
       m.active=max(.12,m.length/s.pace);
     }
-    if(!reserve(g,e,m,contains))return false;
+    if(!bambooPlan(g,e,m)||!reserve(g,e,m,contains))return false;
     // The scorpion's needle is aimed at the player position when the tell
     // starts. Its sparks stay there even if the player dodges at release.
     m.target=s.actor==='scorpion'?{x:g.p.x,y:g.p.y}:{x:m.x,y:m.y};
     e.landing=null;e.contact=null;
     prepareMask(g,e,m);g.attacks[s.kind]=(g.attacks[s.kind]||0)+1;
+    if(m.bamboo){
+      bambooCommit(e,m);
+      // The boss steps before his escorts. Keep the slot through the last
+      // sweep tick so a guard cannot pre-empt the first thrust's recovery.
+      this.nextTell=g.time+m.wind+m.active+STEP;
+    }
     return true;
   }
 }
@@ -177,11 +192,13 @@ export class GuardTrial extends SealTrial{
   collect(){return null}
   hit(e,...args){if(e.mat!=='post')super.hit(e,...args)}
   wound(e,power){
+    const m=e.move,parries=this.stats.parries;
     if(e.boss&&e.move){
       e.contact={x:this.p.x,y:this.p.y,a:e.move.a,at:this.time};
       if(e.actor==='scorpion')e.move.target=e.contact;
     }
     super.wound(e,power);
+    if(m?.bamboo)m.parried=this.stats.parries>parries;
   }
   // A retreat inside the room never clears aggro. Only the room owner's
   // explicit departure recalls survivors. The field and its travel kit are
@@ -191,6 +208,7 @@ export class GuardTrial extends SealTrial{
     this.waves.alert=false;this.waves.returning=true;
     for(const e of this.foes)if(!e.dead){
       e.move=e.landing=null;e.dummy=true;e.state='chase';e.timer=0;
+      if(e.replyUntil)e.replyUntil=0;
       e.kx=e.ky=e.vx=e.vy=0;
     }
   }
@@ -205,6 +223,7 @@ export class GuardTrial extends SealTrial{
     if(this.status!=='fighting')return;
     const b=this.waves.boss,m=b.move,released=b.state==='rush';
     super.step(this.waves.returning?NEUTRAL:input);
+    if(b.replyUntil&&(b.dead||b.brokenUntil>this.time||this.p.down||b.replyUntil<=this.time))b.replyUntil=0;
     if(this.waves.returning)for(const e of this.foes)if(!e.dead)this.land.returnHome(e);
     for(const e of this.foes)if(!e.dead){
       // A recalled guard moves via returnHome while the combat timers
@@ -215,6 +234,10 @@ export class GuardTrial extends SealTrial{
     if(b.boss&&m&&!b.move&&!b.dead&&b.state==='recover'&&(m.spent||released)){
       const at=m.line?b:m.target;
       b.landing={x:at.x,y:at.y,a:m.a,span:b.timer};
+      if(m.bamboo){
+        bambooRecover(this,b,m,m.parried);
+        Object.assign(b.landing,{bamboo:m.bamboo,parried:!!m.parried,span:b.timer});
+      }
     }
   }
 }

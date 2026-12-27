@@ -246,8 +246,13 @@ export function advanceThreat(g,e,dt){
     m.progress=to;
   }
   if(m.line){
-    const to=m.length*clamp(1-e.timer/m.active),from=(e.x-m.x)*m.cos+(e.y-m.y)*m.sin;
-    e.x=m.x+m.cos*to;e.y=m.y+m.sin*to;
+    // A thrust can send the tip ahead of the body. Sweep only the distance
+    // travelled by the tip since the last tick, never the trailing blade.
+    const to=m.length*clamp(1-e.timer/m.active);
+    const from=m.bodyTravel?m.progress||0:(e.x-m.x)*m.cos+(e.y-m.y)*m.sin;
+    const body=m.bodyTravel?m.bodyTravel(to,m.length):to;
+    if(m.bodyTravel)m.progress=to;
+    e.x=m.x+m.cos*body;e.y=m.y+m.sin*body;
     if(e.elite)smash(g,e);
     if(!m.spent){
       const h=clamp((p.x-m.x)*m.cos+(p.y-m.y)*m.sin,from,to);

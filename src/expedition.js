@@ -1,6 +1,7 @@
 import style from './expedition.css';
 import {GuardTrial} from './jianghu/guard-trial.js';
 import {GuardView} from './jianghu/guard-stage.js';
+import {bambooEntrance,bambooHint,bambooLesson,isBambooGuard} from './jianghu/bamboo/entrance.js';
 import {regionName,rankName} from './jianghu/routes.js';
 import {Chart} from './cartography.js';
 import {tidePainting,tideLoot} from './landscape.js';
@@ -53,14 +54,24 @@ export class Expedition{
   clear(){this.keys.clear();this.guard=this.left=this.click=false;this.mouse=this.skill=this.evade=this.sword=null;if(this.game)clearCombatInput(this.game.p)}
   blur(){
     this.clear();if(this.fighting)this.pause();
-    if(this.scene==='intro'){
-      this.introHeld=true;this.sound.pause(true);
-      this.q('[data-do="skip"]').textContent='已暂停 · 按空格迎战';
-    }
+    if(this.scene==='intro')this.holdIntro(true);
+  }
+  holdIntro(held){
+    this.introHeld=held;this.sound.pause(held);
+    this.q('[data-do="skip"]').textContent=held?'已暂停 · 按空格迎战':'空格　跳过 ›';
+    const hold=this.q('[data-do="hold"]');
+    if(hold)hold.textContent=held?'P　继续':'P　暂停';
+  }
+  beginIntro(){
+    this.clear();this.view=this.game=this.canvas=null;
+    this.scene='intro';this.introHeld=false;this.sound.unlock();this.sound.pause(false);
   }
   openGuard(g,assets,site,settings){
     this.field=g;this.assets=assets;this.options=settings;
-    this.host.hidden=false;this.guardSite=site;this.start(false);
+    this.host.hidden=false;this.guardSite=site;this.entered=false;
+    if(!isBambooGuard(site)){this.start(false);return}
+    this.beginIntro();
+    this.film=bambooEntrance(this,site,btn);
   }
   open(g,assets,type,settings){
     this.field=g;this.assets=assets;this.options=settings;this.guardSite=null;
@@ -228,8 +239,12 @@ export class Expedition{
       if(id==='record'&&this.scene==='unwritten'){this.finishGuard();return}
     }
     if(id==='leave'){this.exit();return}
+    if(this.scene==='intro'){
+      if(id==='skip')this.start(!!this.visit);
+      else if(id==='hold'&&this.guardSite)this.holdIntro(!this.introHeld);
+      return;
+    }
     if(this.visit){
-      if(id==='skip'&&this.scene==='intro'){this.start(true);return}
       if(id==='record'&&this.scene==='unwritten'){this.finishRealm();return}
       if(id==='retry'&&this.scene==='lost'){this.start(true);return}
       if(id==='nextRoom'&&this.scene==='won'&&this.visit.room<3){this.prepareRealm();return}
@@ -305,8 +320,7 @@ export class Expedition{
   prepareRealm(){
     if(this.visit.room!==2){this.start(true);return}
     const b=this.visit.book;
-    this.clear();this.view=this.game=this.canvas=null;
-    this.scene='intro';this.introHeld=false;this.sound.unlock();this.sound.pause(false);
+    this.beginIntro();
     this.film=introduction(this,b,'<div class="filmTools">'+btn('leave','离开秘境')+btn('skip','空格　跳过 ›',true)+'</div>');
   }
   finishRealm(){
@@ -343,6 +357,10 @@ export class Expedition{
     const View=this.visit?RealmView:site?GuardView:FerryView;
     this.el.innerHTML='<div class="arena"><canvas aria-label="'+heading+'战斗"></canvas><div class="hud"><div class="row"><div class="panel"><small>'+info+'</small><h3>'+heading+'</h3></div><div class="panel objective"><b></b><div class="hp" hidden><i></i></div><small></small></div><div class="panel player"><div class="row2"></div><div class="hp"><i></i></div><small></small>　'+cmd('pause','暂停')+'</div></div><div class="panel info">WASD 移动　左键挥剑　右键弹反　Shift 闪避　1–'+(game.gear[5]===-1?'3':'4')+' 换剑　Q 突击　E 解围</div></div></div>';
     const canvas=this.q('canvas');
+    if(isBambooGuard(site)){
+      canvas.parentElement.classList.add('bambooArena');
+      if(site.rank===4)this.q('.objective').classList.add('threeForms');
+    }
     if(this.visit){
       canvas.parentElement.classList.add('realmArena');
       canvas.insertAdjacentHTML('beforebegin','<div class="realmScene" aria-hidden="true"></div>');
@@ -380,6 +398,7 @@ export class Expedition{
     if(k==='KeyM'){this.sound.mute();return}
     if(this.scene==='intro'){
       if(['Escape','Enter','Space','KeyF'].includes(k))this.act('skip');
+      else if(k==='KeyP'&&this.guardSite)this.act('hold');
       return;
     }
     if(this.fighting){
@@ -458,7 +477,8 @@ export class Expedition{
     const game=this.game,s=this.guardSite,j=this.field.jianghu;
     if(game.status!=='won'){
       this.scene='lost';
-      this.dialog('暂退山野','<p>守卫已经回防。看准守卫起手，沿着石柱侧绕，再回身出剑。</p><p>山野生命不变。'+(game.supply?'已服用的枫露草不返还，冷却随身保留。':'试服不消耗行囊里的药。')+'</p>',btn('leave','返回山野')+btn('retry','再战一次',true),game.rule.name);
+      const tip=isBambooGuard(s)?bambooLesson(game):'看准守卫起手，沿着石柱侧绕，再回身出剑。';
+      this.dialog('暂退山野','<p>守卫已经回防。'+tip+'</p><p>山野生命不变。'+(game.supply?'已服用的枫露草不返还，冷却随身保留。':'试服不消耗行囊里的药。')+'</p>',btn('leave','返回山野')+btn('retry','再战一次',true),game.rule.name);
     }else if(!j.clear(this.field,s,this.save)){
       this.scene='unwritten';
       this.save.hold(game.rule.name+' · 清场记录与宝箱尚未写入',()=>this.finishGuard(),()=>this.exit());
@@ -535,7 +555,8 @@ export class Expedition{
     if(this.visit){this.view.hud(this);return}
     const guard=this.guardSite;
     const message=guard?(b.dead?'清理余敌':b.name)+'　·　余 '+w.remaining+' 人':g.index===0?'渡卫　'+w.remaining+' / 3':g.index===1?'潮眼　'+w.remaining+' / 2':'守钟人'+(b&&b.hp<=b.maxHp*.5?'　·　回响':'');
-    const hint=guard?(!w.alert?'向北靠近，留意守卫':b?.move&&!b.dead?b.skillName+'　·　'+(guardHints[b.actor]||'看准起手再侧闪'):'绕过山石，回身出剑'):g.index===2&&b?.move?(b.move.kind==='quake'?'震地　·　抬锤时退开':'横锤　·　右键弹反'):notices[g.index];
+    const hint=isBambooGuard(guard)?bambooHint(w):
+      guard?(!w.alert?'向北靠近，留意守卫':b?.move&&!b.dead?b.skillName+'　·　'+(guardHints[b.actor]||'看准起手再侧闪'):'绕过山石，回身出剑'):g.index===2&&b?.move?(b.move.kind==='quake'?'震地　·　抬锤时退开':'横锤　·　右键弹反'):notices[g.index];
     const hp=Math.ceil(p.hp),max=Math.ceil(p.maxHP);
     const id=[message,hint,hp,max,p.weapon.id,b?.hp].join('/');
     if(this.hudText===id)return;

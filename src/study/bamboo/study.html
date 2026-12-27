@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>画中行 · 听雨一刺</title>
+<style>
+@font-face{font-family:BambooBrush;src:url(data:font/woff2;base64,__FONT__)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#132e2b;color:#f6efdc;font:15px 'Microsoft YaHei',sans-serif}
+main{width:min(100%,1440px,calc((100vh - 104px)*16/9))}
+canvas{display:block;width:100%;cursor:pointer}
+nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 10px 0}
+button{border:1px solid #8ba19983;border-radius:2px;color:inherit;background:#27433c;padding:7px 13px;font:inherit;cursor:pointer}
+button:hover,button:focus-visible{border-color:#f1c690;color:#fff}
+button[aria-pressed=true],#play{background:#e2d4ac;color:#15352e;border-color:#efdfb6}
+input{accent-color:#ddb379;min-width:90px;flex:1}
+output{min-width:125px;text-align:right;font-variant-numeric:tabular-nums}
+footer{font-size:13px;justify-content:center;color:#a7c2b6;padding:12px 0}
+@media(max-width:1160px),(max-height:790px){body{font-size:13px}nav{gap:6px}button{padding:6px 8px}}
+@media(max-width:850px),(max-height:580px){main{width:100%}}
+</style></head><body>
+<main><canvas width="1440" height="810" aria-label="听雨一刺单人演武，可切换主角同屏、骨骼、剪影及登场原画"></canvas>
+<nav aria-label="演武控制">
+<button id="play">暂停</button><button id="slow">半速</button>
+<button id="prev">上一帧</button><button id="next">下一帧</button>
+<input type="range" min="0" value="0" id="seek" aria-label="演武进度">
+<output id="clock"></output>
+<button id="solo">单人</button><button id="turn">转面</button><button id="bones">骨骼</button>
+<button id="shade">升阶剪影</button><button id="art">登场画</button><button id="quiet">弱动效</button>
+</nav>
+<footer>空格 播放或暂停　 ·　 ← → 逐帧　 ·　 1 至 3 选段　 ·　 点击画面下方招名跳转　 ·　 120 帧 / 秒</footer>
+</main><script>__JS__</script></body></html>

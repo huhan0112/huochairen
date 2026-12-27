@@ -149,6 +149,9 @@ def run(page, report, game, out):
             press('f')
             require(action() == 'enter', site, action())
             press('1')
+            if ev("ink.expedition.scene==='intro'"):
+                require(zone == 'bamboo' and not ev('!!ink.expedition.game'), site, 'early combat')
+                press('Space')
             page.wait_for_function('ink.expedition.fighting && ink.expedition.game?.arena')
             initial = entry['start'] = ev('guardTest.state()')
             require(initial['actor'] == actor and not initial['alert'], site, initial)
@@ -172,7 +175,12 @@ def run(page, report, game, out):
                 state = phases[phase] = ev('name=>guardTest.stage(name)', phase)
                 fx = ('bandit' if actor == 'chief' else actor)+'-'+phase
                 require(state['phase'] == expected, site, phase, state)
-                require(any(call['id'] == fx for call in state['drawn']), site, 'missing paint', fx, state)
+                if actor == 'bamboo' and initial['rank'] >= 2:
+                    require(not any(call['id'].startswith('bamboo-') for call in state['drawn']),
+                            site, 'legacy thrust overlay on the animated rig', state)
+                    require(ev("!!guardTest.move.bamboo"), site, 'missing bamboo move')
+                else:
+                    require(any(call['id'] == fx for call in state['drawn']), site, 'missing paint', fx, state)
                 require(state['lock'] == phases['wind']['lock'], site, 'retargeted')
                 require(state['injuries'] <= 1, site, 'multiple hits', state)
                 if variant == 'a' or phase == 'wind':

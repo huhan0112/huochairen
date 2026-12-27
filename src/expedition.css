@@ -128,6 +128,7 @@ aside .pages{display:flex;align-items:center;justify-content:space-between;gap:.
 .hud .objective{min-width:15.5em;text-align:center}
 .hud .objective .hp{width:auto}
 .hud .objective b{display:block;font-size:1.08em}
+.bambooArena .objective{margin-left:.7em;margin-right:auto}
 .hud .hint{color:#fff3c7;text-shadow:1px 1px 3px #000}
 .shade{position:absolute;inset:0;display:grid;place-items:center;background:#11252287;backdrop-filter:blur(4px);z-index:4}
 .dialog{width:33em;background:radial-gradient(ellipse at 40% 30%,#fffaf0,#f3ead5);padding:1.9em 2.2em;outline:1px solid #b39862;outline-offset:-.4em;box-shadow:0 1em 3em #06141060}
@@ -152,8 +153,8 @@ aside .pages{display:flex;align-items:center;justify-content:space-between;gap:.
 .realmArena .realmScene{pointer-events:none}
 .realmScene canvas{position:absolute}
 .realmArena .objective{max-width:31em}
-.realmArena .objective .hp{position:relative}
-.realmArena .objective .hp:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 34.6%,#fff7cd 34.6% 35.2%,transparent 35.2% 69.7%,#fff7cd 69.7% 70.3%,transparent 70.3%)}
+.realmArena .objective .hp,.bambooArena .threeForms .hp{position:relative}
+.realmArena .objective .hp:after,.bambooArena .threeForms .hp:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 34.6%,#fff7cd 34.6% 35.2%,transparent 35.2% 69.7%,#fff7cd 69.7% 70.3%,transparent 70.3%)}
 .movie{position:absolute;inset:0;background:#101516;color:#fff4d5;overflow:hidden}
 .movie .scene,.movie canvas{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
 .movie .road{height:100%;width:auto;min-width:100%;position:absolute;object-fit:cover;right:0;top:0}
@@ -167,4 +168,16 @@ aside .pages{display:flex;align-items:center;justify-content:space-between;gap:.
 .movie #ink{position:absolute;inset:0;background:#101716;pointer-events:none}
 .filmTools{position:absolute;bottom:7%;right:3.4%;display:flex;gap:1em}
 .filmTools .plain{color:#fff5da;background:#1e211e99}
+.bambooIntro{display:grid;place-items:center;background:#10241f}
+.bambooFrame{position:relative;overflow:hidden;width:min(100vw,177.77778vh);aspect-ratio:16/9;background:#ede8d9}
+.bambooFrame img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.bambooMist img{width:244%;height:244%;top:-57%}
+.bambooTitle{position:absolute;top:27%;left:7%;color:#193b34;letter-spacing:.22em;text-shadow:0 .08em .45em #fffae8,0 0 .8em #fffae8}
+.bambooTitle>div{font-size:1.2em;color:#435745}
+.bambooTitle h2{font-size:4.55em;letter-spacing:.12em;margin:.14em 0}
+.bambooTitle .seal{text-shadow:none;margin-left:.1em}
+.bambooTitle p{border-top:1px solid #455b48aa;padding-top:.58em;font-size:1.45em;letter-spacing:.08em;color:#233b33}
+.bambooIntro .filmTools{bottom:4%;right:3%;gap:.7em}
+.bambooIntro .plain{background:#132f2ae6;border-color:#c7bd9e}
+.bambooIntro .plain:hover{background:#234f47;color:white}
 @media(max-aspect-ratio:3/2){.nav{gap:.87em;font-size:1em}.realmLedger .card .meta{font-size:.87em}.realmLedger .ledger{gap:.76em}.realmLedger .ledger button{padding:.66em .88em}}

@@ -8,6 +8,7 @@ import {drawWalker,waiting} from './walk-art.js';
 import {drawBeast} from '../beast-stride.js';
 import {drawSprite,definition,paintSprite} from './atlas.js';
 import {guardDais} from './world-art.js';
+import {paintBambooGuard} from './bamboo/live.js';
 
 const {min,max,sin,cos,PI,abs}=Math;
 const palettes={
@@ -143,6 +144,9 @@ function terrain(art,g,r){
   return plate;
 }
 export function guardBody(c,e,v,x,y,h,time){
+  if(e.boss&&e.actor==='bamboo'&&e.rank>=2){
+    paintBambooGuard(c,e,x,y,h,time);return;
+  }
   const mobile=v.phase==='chase'||v.phase==='idle';
   const walking=mobile&&e.travelPose?.amount>.035;
   const scale=h/definition(v.frame).referenceHeight;
@@ -183,7 +187,10 @@ class GuardPaper{
   actor(c,g,e){
     const v=guardVisual(e),f=definition(v.frame);
     if(!f)return false;
-    const x=e.x,y=e.y*DEPTH,h=guardHeight(e),fx=definition(v.fx);
+    // The new rig carries its own blade. Do not overlay the old atlas
+    // thrust, even on the exact impact tick or during a perfect parry.
+    const rig=e.boss&&e.actor==='bamboo'&&e.rank>=2;
+    const x=e.x,y=e.y*DEPTH,h=guardHeight(e),fx=rig?null:definition(v.fx);
     c.save();c.globalAlpha=v.alpha;
     oval(c,x+4,y+1,e.r*1.15,e.r*.44,'#1b352d66');
     if(fx&&fx.layer!=='front')artFx(c,g,e,v,h);
@@ -195,7 +202,7 @@ class GuardPaper{
     if(fx&&fx.layer==='front')artFx(c,g,e,v,h);
     if(e.hurt>0&&!e.dead)glow(c,x,y-h*.47,h*.48,'#ffd486',.42*clamp(e.hurt/.12));
     if(!e.dead){
-      const top=y-max(h,(f.pivot[1]+4)*h/f.referenceHeight);
+      const top=rig?y-h*1.09:y-max(h,(f.pivot[1]+4)*h/f.referenceHeight);
       if(e.boss)paintSprite(c,'rank-'+e.rank,x-16,top-48,32,32);
       const k=clamp(e.hp/e.maxHp),len=e.boss?91:50;
       c.fillStyle='#452c20dc';c.fillRect(x-len*.5-1,top-14,len+2,5);

@@ -77,7 +77,7 @@ test('五档补给、固定越阶、品质、许愿与残拓互不改写',()=>{
   }
   assert.deepEqual(page,{stamp:true,rubbings:3});
 });
-test('宝箱图文只在入卷后出现，重试、重访与读档均沿用同一张收据',()=>{
+test('宝箱图文只在入卷后出现，重试、重访与读档均沿用同一张收据',t=>{
   const g=hero(),j=g.jianghu,s=site(g,'guard',4);
   Object.assign(g.p,{x:s.x,y:s.y});
   assert.ok(j.clear(g,s,yes));
@@ -94,6 +94,10 @@ test('宝箱图文只在入卷后出现，重试、重访与读档均沿用同�
   assert.equal(gear.note,'新获');assert.equal(result.bloom,!g.fx.reduced);
   assert.equal(m.choose('open'),result);
   assert.ok(result.comparison.delta>0);
+  // snapshot stamps the current wall clock on every read. Freeze it only
+  // for this comparison so all persisted fields can still be checked.
+  const now=Date.now();
+  t.mock.method(Date,'now',()=>now);
   const saved=file(g);
   assert.equal(m.choose('inspect').reward.id,gear.id);
   assert.deepEqual(m.choose('inspect'),{closed:true});
