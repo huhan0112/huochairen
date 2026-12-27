@@ -6,7 +6,8 @@ import {HERO_SCALE,cos,sin} from './math.js';
 
 // The same live contacts that would wound the player earn a counter. Neither
 // pressing a key in empty space nor standing inside a forecast is sufficient.
-export const PARRY=.158, GUARD=.275, GUARD_CD=.68;
+// At 120 Hz the first 21 steps parry, then steps 22–34 only soften a hit.
+export const PARRY=.180, GUARD=.290, GUARD_CD=.68;
 export const glanceable=m=>['arrow','knife','shield','pounce','sweep'].includes(m);
 export const kindOf=e=>e.cause||e.move?.kind||(e.kind===1?'pounce':e.kind===0?'knife':null);
 export function guard(g,dir){
@@ -45,7 +46,8 @@ export function deflect(g,e){
   if(ac?.kind!=='guard'||ac.used||ac.t>GUARD||!glanceable(kindOf(e)))return 1;
   ac.used=true;
   const perfect=ac.t<=PARRY;
-  g.sound('clink',perfect?1.23:.89);
+  if(perfect)g.sound('parry',1.23);
+  else g.sound('clink',.89);
   g.fx.flash(p.x+cos(ac.dir)*26,p.y+sin(ac.dir)*26,61*HERO_SCALE,
     perfect?54:27,ac.dir,perfect?'#b8fff4':'#ffd480',.13);
   if(!perfect){signal(g,'格挡');return .4}

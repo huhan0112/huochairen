@@ -5,6 +5,7 @@ import {kit,bonus} from '../equipment.js';
 import {RANKS} from '../growth.js';
 
 export const qualities=RANKS.map((r,i)=>({...r,ink:['#5f5646','#206589','#7b4784','#ad5514'][i],
+  paper:['#efe9da','#a9d4ec','#d8b8e6','#f4cc7b'][i],
   light:['#fff7e3','#86dcff','#efacff','#ffcb70'][i],pigment:['白','蓝','紫','金'][i]}));
 export const trials=[
   {name:'初印',level:5,odds:[8200,1700,100,0],boss:148,
@@ -31,7 +32,7 @@ export const filled=best=>best.reduce((v,x)=>v+(x>=0),0);
 export function collection(){
   return {best:empty(),variants:{},herbs:0,piles:six(()=>[0,0,0,0]),runs:[0,0,0],total:0,repeat:0,dry:0,
     gifts:0,rarePity:0,earned:[0,0,0,0],forced:0,fieldTime:0,fieldDrops:0,
-    wish:-1,crystals:0,salvaged:[0,0,0,0],redeemed:[]};
+    wish:-1,crystals:0,salvaged:[0,0,0,0],redeemed:[],removed:{},unseen:new Set()};
 }
 export function quality(odds,random){
   let x=Math.floor(random()*10000);
@@ -42,10 +43,14 @@ export function quality(odds,random){
 // Only stable IDs cross the save boundary. Never count supplies as equipment.
 export const HERB={id:'maple-herb',name:'枫露草',heal:15,description:'战中按 R 服用，入口前受伤会被打断。脱战后也可在行囊服用，共用 18 秒冷却。首领战限一株，重试不返还。'};
 export const owned=(book,x)=>x.series===0?book.piles[x.i][x.q]:book.variants[x.id]??0;
+// Each design is backed by a real stack or an exact dismantling receipt.
+// Historical, rank-only salvage totals never grant a design by themselves.
+export const unlocked=(book,x)=>owned(book,x)>0||book.removed[x.id]>0;
 export function addPiece(book,x,n=1,reward=true){
   if(x.series===0)book.piles[x.i][x.q]+=n;
   else book.variants[x.id]=owned(book,x)+n;
   book.best[x.i]=Math.max(book.best[x.i],x.q);
+  book.unseen.add(x.id);
   if(reward)book.earned[x.q]+=n;
 }
 export const plainSeries=()=>six(()=>0);
@@ -89,7 +94,7 @@ function receive(b,q,source,rng,pity=false,except=-1){
   const gold=q===3?all.filter(i=>b.best[i]<3):[];
   const pool=(gift||force)&&missing.length?missing:gold.length?gold:gift?all.filter(i=>i!==except):all;
   const draw=rng()*pool.length,slot=Math.floor(draw),series=rollSeries(b.wish,draw-slot);
-  const i=pool[slot],before=b.best[i],x=piece(series,q,i),duplicate=owned(b,x)>0;
+  const i=pool[slot],before=b.best[i],x=piece(series,q,i),duplicate=unlocked(b,x);
   addPiece(b,x);
   if(!gift)b.herbs++;
   if(main){

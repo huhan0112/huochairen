@@ -29,20 +29,43 @@ function connect(g,e,cut=BY_ID.cut){
   g.hit(e,0,[e.x,e.y,21],g.p.action);
 }
 test('the actual approaching edge decides parry, early guard or injury with the same input',()=>{
-  for(const [frames,mult] of [[14,0],[25,.4],[37,1]]){
-    const g=field(),e=body(g);
+  for(const [frames,mult] of [[14,0],[19,0],[21,0],[22,.4],[34,.4],[35,1]]){
+    const g=field(),e=body(g),cues=[];
+    g.sound=(name,pitch)=>{if(name==='parry'||name==='clink')cues.push([name,pitch])};
     prepareMask(g,e,openAttack(g,e,95));
     tick(g,frames,{guard:true});e.timer=0;
     const before=g.p.hp;
     advanceThreat(g,e,STEP);
     near(before-g.p.hp,Math.min(48,20*e.strength*mult));
     assert.equal(g.stats.parries,+!mult);
+    assert.deepEqual(cues,mult===1?[]:[mult?['clink',.89]:['parry',1.23]]);
     if(!mult){
       assert.equal(e.move,null);assert.equal(e.state,'recover');
       assert.ok(g.p.counterUntil>g.time);assert.equal(e.hp,100);
       tick(g,55,{fire:true,aim:0});assert.equal(g.stats.counters,1);
       assert.ok(e.hp<98);assert.equal(g.p.counterUntil,0);
     }
+  }
+});
+test('a second hit cannot repeat a parry, and a seal retry starts without a stored guard or reply',()=>{
+  for(const sword of [0,1,2]){
+    const sounds=[],start=()=>new SealTrial(0,{sword,reduced:true,sound:name=>sounds.push(name)});
+    const g=start();
+    for(let n=0;n<21;n++)g.step({...NEUTRAL,guard:n===0});
+    g.wound({x:65,y:0,cause:'sweep'});
+    assert.equal(g.stats.parries,1);assert.equal(g.p.intent,+!sword);
+    assert.ok(g.fx.flashes.some(f=>f.color==='#b8fff4'));
+    assert.ok(g.fx.rings.some(f=>f.col==='#abfff2'));
+    g.wound({x:-120,y:0,cause:'arrow'});
+    assert.equal(g.stats.hurt,1);assert.equal(g.stats.parries,1);
+    assert.equal(sounds.filter(s=>s==='parry').length,1);
+    for(let n=0;n<1200&&g.status==='fighting';n++)g.step();
+    assert.equal(g.status,'lost');
+    const retry=start();
+    assert.equal(retry.stats.parries,0);assert.equal(retry.p.guardCD,0);
+    assert.equal(retry.p.counterUntil,0);assert.equal(retry.p.intent,0);
+    retry.step();retry.wound({x:65,y:0,cause:'knife'});
+    assert.equal(retry.stats.hurt,1);assert.equal(sounds.filter(s=>s==='parry').length,1);
   }
 });
 test('guard does not block area attacks, repeat automatically or bypass attack commitment',()=>{

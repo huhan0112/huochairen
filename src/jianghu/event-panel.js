@@ -1,5 +1,8 @@
 import style from './event-panel.css';
 import {definition,drawSprite,paintSprite} from './atlas.js';
+import {gearIcon,materialIcon,crystalIcon} from '../catalogue-icons.js';
+import {byId} from '../catalogue.js';
+import {qualities} from '../seal/loot.js';
 
 const eyes={
   unseen:['无人目击','此刻无人看见你的动作。'],
@@ -9,6 +12,32 @@ const eyes={
 const phases={talk:'交谈',choice:'抉择',warning:'慎行',result:'见闻'};
 const write=(node,value)=>{if(node.textContent!==(value||''))node.textContent=value||''};
 const focus=button=>button?.focus({preventScroll:true});
+
+function rewardCard(item){
+  const card=document.createElement('li'),gear=item.kind==='gear'&&byId(item.id);
+  card.dataset.item=item.id;
+  const art=document.createElement('span');
+  art.className='token';
+  if(gear)art.innerHTML=gearIcon(gear.series,gear.q,gear.i);
+  else if(item.kind==='herb')art.innerHTML=materialIcon();
+  else if(item.kind==='crystal')art.innerHTML=crystalIcon;
+  else if(item.kind==='stamp'){
+    const mark=document.createElement('b');mark.className='goldSeal';
+    mark.textContent=item.name.slice(0,2);art.append(mark);
+  }else{
+    const print=document.createElement('canvas');print.width=print.height=112;
+    paint(print,'item-11');art.append(print);
+  }
+  const title=document.createElement('span'),amount=document.createElement('strong');
+  title.textContent=item.name;amount.textContent='×'+item.count;
+  if(gear){
+    const rank=qualities[gear.q],note=document.createElement('small');
+    note.textContent=[rank.name,item.note].filter(Boolean).join(' · ');
+    note.style.color=rank.ink;title.append(note);
+  }
+  card.append(art,title,amount);
+  return card;
+}
 
 // Paint only when the frame changes. The HTML handles the final display size,
 // so a moving observer changes two small stamps, not the entire paper panel.
@@ -50,6 +79,7 @@ export class EventPanel{
           '<div class="art"><canvas class="figure" width="384" height="384" aria-hidden="true"></canvas>'+
             '<canvas class="badge" width="110" height="110" aria-hidden="true"></canvas></div>'+
           '<div class="copy"><h2></h2><p id="story"></p>'+
+            '<ul class="rewards" aria-hidden="true" hidden></ul>'+
             '<div class="aside"><canvas width="76" height="76" aria-hidden="true"></canvas><strong></strong><span></span></div></div>'+
           '<nav aria-label="可选行动"></nav>'+
         '</section>'+
@@ -61,6 +91,7 @@ export class EventPanel{
     this.witness=q('.witness');this.eye=q('.witness canvas');this.eyeTitle=q('.witness b');this.eyeNote=q('.witness div div');
     this.figure=q('.figure');this.art=q('.art');this.badge=q('.badge');this.caption=q('h2');
     this.story=q('#story');this.aside=q('.aside');this.asideEye=q('.aside canvas');
+    this.rewards=q('.rewards');
     this.asideTitle=q('.aside strong');this.asideText=q('.aside span');this.back=q('.back');
     this.back.onclick=()=>this.dispatch('cancel');
     this.buttons=[];this.revision=0;
@@ -84,7 +115,7 @@ export class EventPanel{
   show(model){
     const fresh=!this.active,phase=model.phase,actions=model.actions||[];
     const signature=JSON.stringify([phase,model.event,model.place,model.who,model.title,model.body,
-      model.aside,model.actor,model.icon,model.status,model.witness,model.bloom,actions]);
+      model.aside,model.actor,model.icon,model.status,model.witness,model.bloom,model.items,actions]);
     if(!fresh&&signature===this.signature)return;
     this.signature=signature;
     const state=eyes[model.witness]?model.witness:'';
@@ -105,6 +136,10 @@ export class EventPanel{
     write(this.place,model.place||phases[phase]);
     write(this.caption,phase==='talk'&&model.who?model.who:model.title||model.who||phases[phase]);
     write(this.story,model.body);
+    // The original sentence remains the accessible description of the dialog.
+    this.story.classList.toggle('transcript',!!model.items?.length);
+    this.rewards.hidden=!model.items?.length;
+    this.rewards.replaceChildren(...(model.items||[]).map(rewardCard));
     write(this.back.querySelector('span'),phase==='warning'?'收手':phase==='result'?'合卷':'离开');
     this.witness.hidden=!witness;
     if(witness){

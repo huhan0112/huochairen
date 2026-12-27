@@ -92,6 +92,11 @@ export class AudioBus{
       this.zz=ZZFX;
       this.volume=a.createGain();
       this.volume.gain.value=this.muted||this.paused?0:.41;
+      // A successful parry shares the steel sample but has its own +4 dB
+      // send and rate limit. A nearby shield hit must not swallow this cue.
+      this.parry=a.createGain();
+      this.parry.gain.value=10**(4/20);
+      this.parry.connect(this.volume);
       const compressor=a.createDynamicsCompressor();
       compressor.threshold.value=-12;compressor.knee.value=12;
       compressor.ratio.value=5;compressor.attack.value=.002;compressor.release.value=.116;
@@ -124,8 +129,9 @@ export class AudioBus{
     this.last.set(name,t);
     const src=a.createBufferSource();
     src.playbackRate.value=pitch*(.935+Math.random()*.13);
-    src.buffer=this.prepare(name);
-    src.connect(this.volume);src.start();
+    const parry=name==='parry';
+    src.buffer=this.prepare(parry?'clink':name);
+    src.connect(parry?this.parry:this.volume);src.start();
     this.count++;
   }
 }

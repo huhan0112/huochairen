@@ -1,7 +1,7 @@
-// Owned designs are permanent: dismantling never touches the last copy.
+// A recorded design remains usable even after its last copy is dismantled.
 // A colour on a sword must never substitute the weapon or its collision rig.
 import {byId,piece} from './catalogue.js';
-import {owned} from './seal/loot.js';
+import {unlocked} from './seal/loot.js';
 import {dressParts} from './attire.js';
 
 const check=ok=>{if(!ok)throw Error('幻化记录与已收藏的行装不符')};
@@ -12,7 +12,7 @@ export function applyGlamour(book,ids){
     const id=ids[i];
     if(id===null)continue;
     const x=byId(id);
-    check(x&&x.i===i&&owned(book,x)>0);
+    check(x&&x.i===i&&unlocked(book,x));
   }
   if(ids.some(Boolean))book.glamour=ids.slice();
   else delete book.glamour;

@@ -1,10 +1,10 @@
 // The catalogue shares the room's live actor. Looking at a locked item
 // changes neither the underlying inventory nor what the field will wear.
 import {CATALOGUE,byId,piece,LOOKS,SERIES} from '../catalogue.js';
-import {gearIcon} from '../catalogue-icons.js';
+import {gearIcon,crystalIcon as crystal} from '../catalogue-icons.js';
 import {labels as stats,amount} from '../equipment.js';
-import {owned,qualities,slots,collection,addPiece} from './loot.js';
-import {WISH_RATE,SALVAGE,COST,setWish,salvageInfo,salvage,exchangeInfo,exchange} from '../workshop.js';
+import {owned,unlocked,qualities,slots,collection,addPiece} from './loot.js';
+import {WISH_RATE,SALVAGE,COST,setWish,salvageInfo,salvage,singleInfo,salvageOne,exchangeInfo,exchange} from '../workshop.js';
 import {applyGlamour,unpainted,rowIds} from '../glamour.js';
 import {root} from './root.js';
 const $=id=>root.getElementById(id);
@@ -14,7 +14,6 @@ const off=v=>v?' disabled':'';
 const icon=x=>gearIcon(x.series,x.q,x.i);
 const n=v=>v.toLocaleString('zh-CN');
 const rate=Math.round(WISH_RATE*100)+'%';
-const crystal='<svg width="20" height="24" viewBox="0 0 20 24" aria-hidden="true"><path fill="#38675e" d="M9 1 18 9 12 23 3 17 1 8Z"/><path fill="#94b5a8" d="M9 1 6 10 1 8Z"/><path fill="#163e39" d="M6 10 18 9 12 23Z"/><path d="m9 1-3 9 6 12m-11-14 5 2 12-1" fill="none" stroke="#faf0d9" stroke-width=".6"/></svg>';
 
 // A separate, disposable book inside the full-outfit tour gives the player
 // an actual missing design to redeem. No real scroll can enter this mode.
@@ -45,6 +44,7 @@ export class Atelier{
     $('pages').classList.remove('reading');
   }
   get book(){return this.sample||this.state.book}
+  get loadout(){return this.sample?{gear:[]}:this.state}
   get chosen(){return piece(this.s,this.q,this.i)}
   get skin(){return this.book.glamour?.slice()??unpainted()}
   toggle(id){
@@ -77,14 +77,14 @@ export class Atelier{
   }
   paint(focus){
     const b=this.book,x=this.chosen,s=this.s,q=this.q;
-    const all=CATALOGUE.filter(y=>owned(b,y)>0),found=all.filter(y=>y.series===s);
-    const chosen=owned(b,x),want=b.wish===s;
-    const ids=this.skin,row=rowIds(x),full=row.every(id=>owned(b,byId(id))>0);
+    const all=CATALOGUE.filter(y=>unlocked(b,y)),found=all.filter(y=>y.series===s);
+    const chosen=owned(b,x),known=unlocked(b,x),want=b.wish===s;
+    const ids=this.skin,row=rowIds(x),missing=row.filter(id=>!unlocked(b,byId(id))).length;
     const already=ids[x.i]===x.id,rowOn=row.every((id,i)=>ids[i]===id);
-    const duplicate=salvageInfo(b,x.id),bulk=salvageInfo(b);
+    const one=singleInfo(b,x.id,this.loadout),bulk=salvageInfo(b);
     const fee=COST[q],buy=exchangeInfo(b,x.id);
     const trait=slots[this.i].stat,statLine=stats[trait]+' '+amount(trait,slots[this.i].values[q]);
-    const stat=qualities[q],cost=fee-b.crystals;
+    const stat=qualities[q];
     const flipped=this.whole?row:ids.slice();if(!this.actual)flipped[this.i]=x.id;
     const {gear,series,travel}=this.state;
     this.room.model.wear(gear,this.room.weapon,series,flipped);
@@ -100,12 +100,12 @@ export class Atelier{
       <nav class="codexTabs" aria-label="切换系列">${SERIES.map((name,j)=>'<button data-series="'+j+'"'+on(j===s)+'>'+name+'</button>').join('')}</nav>
       <div class="codexRows">${[0,1,2,3].map(rank=>{
         const cells=CATALOGUE.filter(y=>y.series===s&&y.q===rank);
-        const count=cells.filter(y=>owned(b,y)).length;
+        const count=cells.filter(y=>unlocked(b,y)).length;
         return '<div class="codexRow" style="--q:'+qualities[rank].ink+'"><button data-look-row="'+rank+'" title="试穿整套'+cells[0].look+'"'+on(rank===q&&this.whole)+'><b>'+cells[0].look+'</b><small>'+qualities[rank].name+'</small><small>'+count+'/6</small></button>'+
           cells.map(y=>{
-            const c=owned(b,y),w=ids[y.i]===y.id;
-            const label=y.name+' · '+stats[slots[y.i].stat]+' '+amount(slots[y.i].stat,slots[y.i].values[y.q])+' · '+(c?'已收录 '+c+' 件':'未收录')+(w?' · 幻化中':'');
-            return '<button data-design="'+y.id+'" title="'+label+'" aria-label="'+label+'" class="design '+(c?'':'unknown')+'"'+on(y.id===x.id)+'>'+icon(y)+(w?'<em>幻</em>':'')+(c>1?'<small>×'+n(c)+'</small>':'')+'</button>';
+            const c=owned(b,y),w=ids[y.i]===y.id,seen=unlocked(b,y);
+            const label=y.name+' · '+stats[slots[y.i].stat]+' '+amount(slots[y.i].stat,slots[y.i].values[y.q])+' · '+(c?'持有 '+c+' 件':seen?'仅存外观':'未收录')+(w?' · 幻化中':'');
+            return '<button data-design="'+y.id+'" title="'+label+'" aria-label="'+label+'" class="design '+(seen?'':'unknown')+'"'+on(y.id===x.id)+'>'+icon(y)+(w?'<em>幻</em>':'')+(c>1?'<small>×'+n(c)+'</small>':'')+'</button>';
           }).join('')+'</div>';
       }).join('')}</div>
       <div class="codexBottom"><span>${SERIES[s]}　${found.length} / 24</span><button data-whole${on(this.whole)}>${this.whole?'试穿单件':'试穿整套'} ↗</button></div>
@@ -113,16 +113,16 @@ export class Atelier{
       <button data-wish class="outlined" aria-pressed="${want}">${want?'取消祈愿':'祈愿本系'}</button></div>`;
     $('inkDesk').innerHTML=`
       <div class="deskBalance"><span>${crystal}墨晶 <b>${n(b.crystals)}</b></span>${travel?.showcase?'<button data-sample title="用单独的试做材料体验分解与兑换">'+ (this.sample?'结束试做':'试做分解')+' ↗</button>':''}</div>
-      <div class="itemLead">${icon(x)}<div><h3>${x.name}</h3><div class="identity" style="color:${stat.ink}">${stat.name} · ${labels[this.i]} · ${chosen?'持有 '+n(chosen)+' 件':'未收录'}</div></div></div>
+      <div class="itemLead">${icon(x)}<div><h3>${x.name}</h3><div class="identity" style="color:${stat.ink}">${stat.name} · ${labels[this.i]} · ${chosen?'持有 '+n(chosen)+' 件':known?'仅存外观':'未收录'}</div></div></div>
       <p class="inkStory"><b>${statLine}</b>　${x.flavor}</p>
       <div class="deskGroup"><div class="deskTitle"><h4>幻化</h4><button data-unpaint${off(!ids.some(Boolean))}>全部还原</button></div>
         <p>${this.i===5?'保留原有剑型与招式，只换剑身配色。':'保留原有属性与专长，只换行装外观。'}</p>
-        <div class="designActions"><button data-paint class="outlined"${off(!chosen)}>${already?'还原本件':'幻化此件'}</button><button data-paint-row class="outlined"${off(!full||rowOn)}>${!full?'缺 '+row.filter(id=>!owned(b,byId(id))).length+' 件成套':rowOn?'已幻化整套':'幻化整套'}</button></div>
+        <div class="designActions"><button data-paint class="outlined"${off(!known)}>${already?'还原本件':'幻化此件'}</button><button data-paint-row class="outlined"${off(missing||rowOn)}>${missing?'缺 '+missing+' 件成套':rowOn?'已幻化整套':'幻化整套'}</button></div>
       </div>
       <div class="deskGroup"><div class="deskTitle"><h4>炼墨</h4><span>本品分解 +${SALVAGE[q]}</span></div>
-        ${chosen?`<p>${duplicate.ok?'保留一件，可分解本款 '+n(duplicate.count)+' 件。':'最后一件永久保留，可随时幻化。'}</p>
-        <button data-distill class="outlined wide"${off(!duplicate.ok)}>分解本款${duplicate.ok?'　+'+n(duplicate.crystals)+' 墨晶':''}</button>`:
-        `<p>${buy.ok?'兑换后收入行囊，可穿戴或幻化。':'需 '+fee+' 墨晶，还差 '+cost+'。'}</p>
+        ${chosen?`<p>${one.ok?chosen===1?'最后一件，分解后仍可幻化。':'每次分解一件，保留已穿戴的装备。':one.message}</p>
+        <button data-distill class="outlined wide"${off(!one.ok)}>分解一件${one.ok?'　+'+n(one.crystals)+' 墨晶':''}</button>`:
+        `<p>${buy.ok?'兑换后收入行囊，可穿戴或幻化。':buy.message}</p>
         <button data-buy class="red wide"${off(!buy.ok)}>兑换此件　${fee} 墨晶</button>`}
         <button class="allSurplus" data-salvage${off(!bulk.ok)}>${bulk.ok?'全部重复件　'+n(bulk.count)+' 件　→　+'+n(bulk.crystals)+' 墨晶':'暂时没有重复件'}</button>
       </div>`;
@@ -145,12 +145,14 @@ export class Atelier{
   }
   confirm(mode){
     const x=this.chosen,b=this.book,isBuy=mode==='buy',id=mode==='all'?undefined:x.id;
-    const info=isBuy?exchangeInfo(b,id):salvageInfo(b,id);
+    const info=isBuy?exchangeInfo(b,id):mode==='one'?singleInfo(b,id,this.loadout):salvageInfo(b);
     if(!info.ok){this.room.notify(info.message);return}
     const dlg=$('trade');
     const delta=(isBuy?-1:1)*info.crystals;
-    const title=isBuy?'兑换'+x.name:mode==='all'?'分解全部重复件':'分解多余的'+x.name;
-    const line=isBuy?'收入行囊一件，解锁此外观。不会自动穿戴。':'分解 '+n(info.count)+' 件，每款至少保留一件，已穿戴和幻化的外观都会保留。';
+    const title=isBuy?'兑换'+x.name:mode==='all'?'分解全部重复件':'分解'+x.name;
+    const line=isBuy?'收入行囊一件，解锁此外观。不会自动穿戴。':mode==='all'?
+      '分解 '+n(info.count)+' 件重复装备，每款至少保留一件。':
+      (owned(b,x)===1?'这是最后一件，分解后无法穿戴，仍可幻化。':'分解 1 件，保留 '+n(owned(b,x)-1)+' 件。');
     this.pending={mode,b,id};
     dlg.innerHTML='<h3 id="tradeTitle">'+title+'</h3><p id="tradeText">'+line+'</p><div class="tradeSum">'+crystal+'墨晶　'+n(b.crystals)+'　→　'+n(b.crystals+delta)+'</div><div class="tradeBtns"><button data-no>取消</button><button data-yes class="red">'+(isBuy?'确认兑换':'确认分解')+'</button></div>';
     dlg.showModal();dlg.querySelector('[data-no]').focus({preventScroll:true});
@@ -163,8 +165,17 @@ export class Atelier{
     if(!this.pending)return;
     const {b,id,mode}=this.pending;
     this.cancel();if(b!==this.book)return;
-    const info=mode==='buy'?exchange(b,id):salvage(b,id);
-    if(info.ok)this.changed(info.message);else this.room.notify(info.message);
+    const draft=structuredClone(b);
+    const info=mode==='buy'?exchange(draft,id):mode==='one'?salvageOne(draft,id,this.loadout):salvage(draft);
+    if(!info.ok)return this.room.notify(info.message);
+    // A failed storage write must undo both inventory and crystal changes.
+    // Keep the book object itself stable for the field and the open room.
+    const previous={...b};
+    Object.assign(b,draft);
+    let saved=false;
+    try{saved=!!this.sample||this.room.refresh(true)!==false}
+    finally{if(!saved)Object.assign(b,previous)}
+    this.paint();this.room.notify(saved?info.message:'保存失败，行装与墨晶均未变动，请重试');
   }
   command(k){
     if(this.pending){
@@ -189,10 +200,10 @@ export class Atelier{
       if(at){this.s=at.series;this.q=at.q}
     }else if('wish'in k){
       const r=setWish(b,b.wish===this.s?-1:this.s);return this.changed(r.message);
-    }else if('paint'in k&&owned(b,x)){
+    }else if('paint'in k&&unlocked(b,x)){
       const ids=this.skin;ids[x.i]=ids[x.i]===x.id?null:x.id;
       return this.apply(ids,ids[x.i]?'已幻化 · '+x.name:'已还原 · '+labels[x.i]);
-    }else if('paintRow'in k&&rowIds(x).every(id=>owned(b,byId(id))))return this.apply(rowIds(x),'整套幻化 · '+x.look);
+    }else if('paintRow'in k&&rowIds(x).every(id=>unlocked(b,byId(id))))return this.apply(rowIds(x),'整套幻化 · '+x.look);
     else if('unpaint'in k)return this.apply(unpainted(),'已还原全部外观');
     else if('buy'in k)return this.confirm('buy');
     else if('salvage'in k)return this.confirm('all');
@@ -212,7 +223,7 @@ export class Atelier{
     else if(k==='KeyA'||k==='KeyD')this.changeSeries((this.s+(k==='KeyA'?2:1))%3);
     else if(k==='KeyX')this.confirm('all');
     else if(k==='KeyW')this.command({wish:''});
-    else if(k==='Enter')this.command(owned(this.book,this.chosen)?{paint:''}:{buy:''});
+    else if(k==='Enter')this.command(unlocked(this.book,this.chosen)?{paint:''}:{buy:''});
     else if(k.startsWith('Arrow')){
       this.i=(this.i+6+(k==='ArrowRight'?1:k==='ArrowLeft'?-1:0))%6;
       this.q=(this.q+4+(k==='ArrowDown'?1:k==='ArrowUp'?-1:0))%4;

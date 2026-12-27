@@ -14,7 +14,7 @@ import {Procession,INTRO_SECONDS} from './procession.js';
 import {Book,rewardTile} from './book.js';
 import paper from '../../art/valley-banks.png';
 import icons from '../../art/travel-kit.png';
-import {preloadDrops} from '../catalogue-icons.js';
+import {materialIcon,preloadDrops,preloadGearPlates} from '../catalogue-icons.js';
 import font from '../../art/seal.woff2';
 
 import {root} from './root.js';
@@ -32,10 +32,9 @@ const manual=gameArgs.has('probe');
 let art,map,atlas,g,view,scene='home',skill=null,raf=0,previous=null,carry=0,toastTimer,ready=false;
 let left=false,click=false,parry=false,mouse=null,evade=null,sword=null,stick=null,move=[0,0],stage=-1;
 let guard=0,unsealTime=0,interrupted=false,paintRevision=0,retry=0;
-// This compact battle, unlike the open world, repaints a single full-screen
-// sheet every frame. Keep it in software-backed memory so Edge need not
-// re-upload a large parchment on every frame after a device reset.
-const context=()=>$('play').getContext('2d',{alpha:false,willReadFrequently:true});
+// The battle only draws to this canvas. Let the browser accelerate full-screen
+// cloud, terrace and wash compositing. Keep the context-loss recovery below.
+const context=()=>$('play').getContext('2d',{alpha:false});
 let procession,scenery,elapsed=0,idle=0,passageRaf=0,lastSceneFrame=null;
 let prior='home',finished=false;
 const keys=new Set(),paperBook=new Book(state,(onlyBook=false)=>{
@@ -116,6 +115,7 @@ function refresh(){
 }
 function home(){
   idle=elapsed=0;
+  preloadGearPlates();
   if(procession)procession.cast(state);
   setScene('home');g=view=null;stage=-1;refresh();
 }
@@ -134,7 +134,18 @@ function toggleSound(){
   sound.mute();$('sound').textContent=sound.muted?'静音':'声音开';
   $('sound').setAttribute('aria-pressed',!sound.muted);
 }
+// Replacing identical text nodes at frame rate triggers needless layout and
+// repeated live-region updates. Keep the stage markup and HUD values stable.
+function hudText(id,value){
+  const el=$(id);
+  if(el.textContent!==value)el.textContent=value;
+}
+function healthBar(el,percent){
+  if(el._percent===percent)return;
+  el._percent=percent;el.style.width=percent+'%';
+}
 function hud(){
+  if(scene==='settling')return;
   const p=g.p,w=g.waves,k=w.phase,boss=w.boss;
   if(stage!==k||guard!==w.phaseTwo){
     stage=k;guard=w.phaseTwo;
@@ -143,30 +154,34 @@ function hud(){
   }
   const hints=['侧闪狐影，避开短刀','绕开正面，先制弓手','横移避箭，绕击盾卫'];
   const m=boss?.move;
-  $('waveText').textContent=k===1?hints[g.tier]:k===2?'山魈将至，留一次闪避':k===5?'古枫归静':
+  hudText('waveText',k===1?hints[g.tier]:k===2?'山魈将至，留一次闪避':k===5?'古枫归静':
     g.mark?'万枫落　·　离开原处':g.crack?(g.crack.spent?'余震已散　·　趁隙追击':'分叉地裂　·　侧闪避震'):
     m?.reverse?'回身扫　·　绕后或弹剑':
     m?({sweep:'折枝横扫　·　绕至背后',charge:'奔山撞　·　横向闪避',quake:boss.state==='wind'&&boss.timer<=warnAt(m)?'锤势将落　·　Shift 闪避':'震地不可弹　·　留意抬臂'})[m.kind]:
-    boss?.state==='recover'?'山魈力竭　·　趁隙追击':'观察山魈起势';
-  $('clock').textContent=k===1?String(w.guards):k===2?'破':k===5?'成':Math.ceil(100*boss.hp/boss.maxHp)+'%';
-  $('clockLine').textContent=k===1?'守卫余数':k===2?'古印':k===5?'枫印':'山魈气血';
-  $('sword').textContent=p.weapon.name+(p.swap&&p.swap!==p.weapon?' → '+p.swap.name:'');
-  $('hp').textContent=Math.ceil(p.hp)+' / '+p.maxHP;
-  $('blood').style.width=Math.max(0,100*p.hp/p.maxHP)+'%';
-  $('bossLife').hidden=!boss||boss.dead;
-  if(boss&&!boss.dead)$('bossLife').querySelector('i').style.width=100*boss.hp/boss.maxHp+'%';
+    boss?.state==='recover'?'山魈力竭　·　趁隙追击':'观察山魈起势');
+  hudText('clock',k===1?String(w.guards):k===2?'破':k===5?'成':Math.ceil(100*boss.hp/boss.maxHp)+'%');
+  hudText('clockLine',k===1?'守卫余数':k===2?'古印':k===5?'枫印':'山魈气血');
+  hudText('sword',p.weapon.name+(p.swap&&p.swap!==p.weapon?' → '+p.swap.name:''));
+  hudText('hp',Math.ceil(p.hp)+' / '+p.maxHP);
+  healthBar($('blood'),Math.max(0,100*p.hp/p.maxHP));
+  const life=$('bossLife'),hidden=!boss||!!boss.dead;
+  if(life.hidden!==hidden)life.hidden=hidden;
+  if(!hidden)healthBar(life.querySelector('i'),100*boss.hp/boss.maxHp);
   const dt=g.time-w.phaseAt,call=$('announce');
   let flash=dt<1.1?(k===1?'破阵':k===2?'朱印初裂':k===5?'枫印已成':w.phaseTwo?'折枝再战':'山魈现身'):'';
   const swapping=g.swapNotice&&g.time-g.swapNotice.at<1.35;
   if(swapping)flash=g.swapNotice.text;
   call.classList.toggle('swap',!!swapping);
   call.classList.toggle('in',!!flash);
-  if(flash)call.textContent=flash;
+  if(flash)hudText('announce',flash);
 }
 function draw(){
   if(view&&!interrupted){
     view.draw();hud();
-    if(coarse){const i=SWORDS.indexOf(g.p.weapon);$('cycle').dataset.current=i<0?3:i}
+    if(coarse){
+      const i=SWORDS.indexOf(g.p.weapon),cycle=$('cycle'),next=String(i<0?3:i);
+      if(cycle.dataset.current!==next)cycle.dataset.current=next;
+    }
   }
 }
 function renderSummary(won){
@@ -174,7 +189,8 @@ function renderSummary(won){
   const t=g.time.toFixed(1);
   setScene(won?'won':'lost');
   const title=won?'枫印已成':'此印未成';
-  const note=won?host?'另得枫露草 ×1 · 此树游历 90 秒后复苏':'另得枫露草 ×1 · 点选装备查看。':'失守不消耗首胜和保底。';
+  const note=won?'<span aria-hidden="true" style="display:inline-grid;width:2em;height:2em;vertical-align:middle;margin-right:.36em">'+
+    materialIcon()+'</span>另得枫露草 ×1 · '+(host?'此树游历 90 秒后复苏':'点选装备查看。'):'失守不消耗首胜和保底。';
   $('result').innerHTML='<span class="serial">丹 枫 谷　/　'+g.rule.name+'</span><h2>'+title+'</h2>'+
     '<p class="summary">'+t+' 秒　·　斩敌 '+g.stats.killed+'　·　受击 '+g.stats.hurt+'　·　闪避 '+(g.stats.rolls+g.stats.dashes)+'</p>'+
     (won?'<div class="treasure">'+items.map(rewardTile).join('')+'</div>':
@@ -189,7 +205,7 @@ function reveal(elapsed){
   draw();
   const items=g.reward;
   $('announce').classList.add('in');
-  $('announce').textContent=items.length>1?'枫印已成　·　首胜双礼':'枫印已成　·　'+qualities[items[0].q].name+'行装';
+  hudText('announce',items.length>1?'枫印已成　·　首胜双礼':'枫印已成　·　'+qualities[items[0].q].name+'行装');
   treasureFlight(view,items,Math.min(1,elapsed/580),reduced,atlas);
 }
 function finish(){
@@ -438,6 +454,7 @@ function bind(){
   return keyAction;
 }
 async function open(){
+  if(!host&&!['#bag','#loot'].includes(location.hash))preloadGearPlates();
   const fontFace=new FontFace('Maple Ink','url('+font+')');document.fonts.add(fontFace);
   const style=document.createElement('style');
   style.textContent='.art{background-image:url('+icons+')}';

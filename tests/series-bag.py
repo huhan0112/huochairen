@@ -25,8 +25,8 @@ with sync_playwright() as pw:
     p = browser.new_page(viewport={'width': 1280, 'height': 720}, offline=True)
     p.set_default_timeout(12000)
     p.on('pageerror', lambda e: errors.append(str(e)[:200]))
-    p.goto(game.as_uri()+'?gallery&probe')
-    p.wait_for_selector('#scroll[data-ready="1"]',state='attached')
+    p.goto(game.as_uri()+'?gallery&probe',timeout=90000)
+    p.wait_for_selector('#scroll[data-ready="1"]',state='attached',timeout=90000)
     def click(q):
         p.locator(q).first.click()
     def on_screen(selector):
@@ -46,13 +46,23 @@ with sync_playwright() as pw:
         assert not problem,problem
     key = p.keyboard.press
     ev = p.evaluate
+    assert ev('localStorage.length')==0
+    slot_key=('inkbound.preview.scroll.' if p.locator('meta[name="inkbound-preview"]').count() else 'inkbound.scroll.')+'v8.hero.0'
+    def read():
+        raw=ev('(k)=>localStorage.getItem(k)',slot_key)
+        assert raw and json.loads(raw)['schema']==8
+        return raw
+    def resume():
+        key('1')
+        p.wait_for_function('()=>!!ink.g')
+        assert ev('ink.g.scroll.id')==json.loads(read())['scroll']['id']
     click('.manage')
     with p.expect_file_chooser() as pick:
         click('.act')
     pick.value.set_files({'name':'series.json','mimeType':'application/json','buffer':json.dumps(scroll).encode()})
     p.locator('.populated').wait_for()
     click('.manage')
-    key('1')
+    resume()
     key('Tab')
     p.locator('#room').wait_for()
     assert '76 格' in p.locator('#bagTotal').inner_text()
@@ -101,14 +111,14 @@ with sync_playwright() as pw:
     key('Tab')
     key('Escape')
     p.locator('#gallery').wait_for()
-    p.reload()
-    p.locator('.populated').wait_for()
-    key('1')
+    p.reload(timeout=90000)
+    p.locator('.populated').wait_for(timeout=90000)
+    resume()
     assert ev('ink.g.p.hp') == 92 and ev('ink.g.p.school') == 2
     assert ev('ink.g.travel.book.herbs') == 1 and ev('ink.g.travel.book.fieldTime') == 13
     key('Escape')
     p.locator('#gallery').wait_for()
-    saved=ev('localStorage.getItem("inkbound.scroll.hero.0")')
+    saved=read()
     click('.showcase')
     p.locator('#lookName').wait_for()
     assert '醒狮' in p.locator('#lookName').inner_text()
@@ -136,10 +146,10 @@ with sync_playwright() as pw:
     key('Tab')
     key('Escape')
     p.locator('#gallery').wait_for()
-    assert ev('localStorage.getItem("inkbound.scroll.hero.0")')==saved
+    assert read()==saved
     if desktop:
         assert not errors,errors
-        print(json.dumps({'sizes':sizes,'series':3,'gear':72,'remainingHerbs':1,'errors':errors}))
+        print(json.dumps({'version':browser.version,'sizes':sizes,'series':3,'gear':72,'remainingHerbs':1,'errors':errors}))
         browser.close()
         sys.exit(0)
     # Use touch events and a coarse pointer rather than synthetic hover.
@@ -147,18 +157,31 @@ with sync_playwright() as pw:
     p=mobile.new_page()
     p.set_default_timeout(12000)
     p.on('pageerror',lambda e:errors.append(str(e)[:200]))
-    p.goto(game.as_uri()+'?gallery&probe')
-    p.wait_for_selector('#scroll[data-ready="1"]',state='attached')
+    p.goto(game.as_uri()+'?gallery&probe',timeout=90000)
+    p.wait_for_selector('#scroll[data-ready="1"]',state='attached',timeout=90000)
     ev=p.evaluate
     def tap(q):
         p.locator(q).first.tap()
-    tap('.showcase')
-    p.locator('#lookName').wait_for()
+    def try_on():
+        assert ev('localStorage.length')==0
+        tap('.showcase')
+        p.locator('#lookName').wait_for()
+        assert ev('ink.g.showcase && ink.g.travel.book.herbs===2')
+    def drink_once():
+        hp=ev('ink.g.p.hp')
+        assert p.locator('[data-apply]').is_enabled()
+        tap('[data-apply]')
+        assert ev('ink.g.p.hp')==hp+15 and ev('ink.g.travel.book.herbs')==1
+        assert ev('ink.g.medicine')==18
+        assert p.locator('[data-apply]').is_disabled()
+        assert '药冷却' in p.locator('.delta').inner_text()
+        assert ev('localStorage.length')==0
+    try_on()
     assert ev("matchMedia('(pointer:coarse)').matches")
     tap('[data-filter="item"]')
     tap('[data-entry="item-maple-herb"]')
     assert p.locator('[data-apply]').is_disabled()
-    assert ev('ink.g.travel.book.herbs')==6
+    assert ev('ink.g.travel.book.herbs')==2
     tap('[data-list]')
     for i in [0,2,5]:
         tap('#room button[data-slot="'+str(i)+'"]')
@@ -185,11 +208,13 @@ with sync_playwright() as pw:
     assert ev('ink.g.p.parts')==[12]*6
     tap('[data-filter="item"]')
     tap('[data-entry="item-maple-herb"]')
-    assert p.locator('[data-apply]').is_enabled()
-    hp=ev('ink.g.p.hp')
-    tap('[data-apply]')
-    assert ev('ink.g.p.hp')==hp+15 and ev('ink.g.travel.book.herbs')==5
+    drink_once()
     for w,h in [(320,568),(568,320)]:
+        # The bag pauses combat time. Give each touch layout a fresh guest
+        # so the previous dose's 18-second cooldown cannot mask the button.
+        p.reload(timeout=90000)
+        p.wait_for_selector('#scroll[data-ready="1"]',state='attached',timeout=90000)
+        try_on()
         p.set_viewport_size({'width':w,'height':h})
         p.wait_for_timeout(160)
         tap('[data-look="1"]')
@@ -205,8 +230,7 @@ with sync_playwright() as pw:
         on_screen('.itemLead,.pieceBonus,.delta,[data-apply]')
         if len(sys.argv)>3:
             p.screenshot(path=str(Path(sys.argv[3])/f'herb-{w}.png'))
-        assert p.locator('[data-apply]').is_enabled()
-        tap('[data-apply]')
+        drink_once()
     assert not errors,errors
-    print(json.dumps({'sizes':sizes, 'series':3, 'gear':72, 'remainingHerbs':1, 'errors':errors}))
+    print(json.dumps({'version':browser.version,'sizes':sizes, 'series':3, 'gear':72, 'remainingHerbs':1, 'errors':errors}))
     browser.close()

@@ -2,7 +2,7 @@
 // current encounter never go into storage. Legacy wardrobe choices are
 // checked on import, then retired. New cosmetic overrides never affect stats.
 import {CATALOGUE,piece,byId,SERIES} from './catalogue.js';
-import {owned,addPiece,schoolOf,plainSeries,HERB,collection,empty,dressed,trials,LIMIT,DROUGHT,fieldKill} from './seal/loot.js';
+import {owned,unlocked,addPiece,schoolOf,plainSeries,HERB,collection,empty,dressed,trials,LIMIT,DROUGHT,fieldKill} from './seal/loot.js';
 import {player} from './equipment.js';
 import {canWear} from './attire.js';
 import {applyGlamour,dressAppearance} from './glamour.js';
@@ -58,6 +58,12 @@ function readKit(t,schema,journal){
       b.herbs=row[1];
     }
   }
+  // Rebuilding a stack is not a new drop. Archives without a read ledger
+  // open quietly, even if every slot in the original save was occupied.
+  const unseen=t.unseen===undefined?[]:t.unseen;
+  check(Array.isArray(unseen)&&unseen.length<=CATALOGUE.length&&new Set(unseen).size===unseen.length);
+  for(const id of unseen){const x=byId(id);check(x&&owned(b,x)>0)}
+  b.unseen=new Set(unseen);
   if(schema===6){
     restoreWorkshop(b,t.workshop,journal?.crystals);
     if(t.glamour!==undefined)applyGlamour(b,t.glamour);
@@ -72,18 +78,19 @@ function readKit(t,schema,journal){
   check(count(found)&&found<=100000&&found===(journal?.herbs??0));
   if(found)b.foundHerbs=found;
   check(sum(b.earned)===b.total+b.gifts+wild+(journal?.pieces||0));
-  // Every chest ID must still have a retained original. A salvaged copy may
-  // only cover a missing duplicate of the same quality, once across all IDs.
-  const missing=[0,0,0,0],bought=new Set(b.redeemed);
+  // Old duplicates were only recorded by rank. Deduct all newer per-ID
+  // receipts first so no sale can fund two different missing chest items.
+  const legacy=b.salvaged.slice(),bought=new Set(b.redeemed);
+  for(const [id,n] of Object.entries(b.removed))legacy[byId(id).q]-=n;
   for(const [id,n] of journal?.gear??[]){
-    const x=byId(id),kept=owned(b,x);check(kept>0);
-    missing[x.q]+=Math.max(0,n-kept+Number(bought.has(id)));
+    const x=byId(id);check(unlocked(b,x));
+    legacy[x.q]-=Math.max(0,n-owned(b,x)-(b.removed[id]??0)+Number(bought.has(id)));
   }
-  check(missing.every((n,q)=>n<=b.salvaged[q]));
+  check(legacy.every(n=>n>=0));
   const spent=b.total+wild+found-b.herbs;
   check(spent>=(journal?.aid||0)&&(!journal?.accounted&&t.spentHerbs===undefined||t.spentHerbs===spent));
   if(spent)b.spentHerbs=spent;
-  if(b.total)check(b.earned[0]>0&&b.best.filter(q=>q>=0).length>=2);
+  if(b.total)check(b.earned[0]>0&&new Set(CATALOGUE.filter(x=>unlocked(b,x)).map(x=>x.i)).size>=2);
   else check(!t.repeat&&!t.rest?.length);
   for(const key of ['repeat','dry','rarePity','forced']){check(count(t[key]));b[key]=t[key]}
   check(b.repeat<=b.total&&b.repeat<=2&&b.dry<LIMIT&&b.dry<=b.runs[2]&&b.rarePity*LIMIT<=b.runs[2]&&b.rarePity<=b.earned[3]&&b.forced<=b.total);
@@ -100,9 +107,11 @@ export class FieldKit {
     check(Number.isInteger(legacy)&&legacy>=0&&legacy<3);
     Object.assign(this,data?readKit(data,schema,journal):{book:collection(),gear:empty(),series:plainSeries()});
     check(canWear(this.book,legacy));
-    this.blade=this.gear[5]>=0?piece(this.series[5],this.gear[5],5):byId(data?.blade);
+    this.book.quickBlade=this.gear[5]>=0?piece(this.series[5],this.gear[5],5).id:data?.blade;
     this.fitted=data?.fitted??false;this.rest=new Map(data?.rest);this.sword=0;
   }
+  // Keep the selection in the transaction draft so dismantling rolls it back too.
+  get blade(){return byId(this.book.quickBlade)}
   snapshot(accounted=false){
     const {herbs,runs,repeat,dry,rarePity,forced,total,fieldTime,fieldDrops}=this.book;
     const workshop=workshopSnapshot(this.book),glamour=this.book.glamour?.slice();
@@ -110,6 +119,7 @@ export class FieldKit {
     const stacks=CATALOGUE.filter(x=>owned(this.book,x)).map(x=>[x.id,owned(this.book,x)]);
     const worn=this.gear.map((q,i)=>q<0?null:piece(this.series[i],q,i).id);
     return {...(accounted?{spentHerbs:this.book.spentHerbs||0}:{}),...(this.book.foundHerbs?{foundHerbs:this.book.foundHerbs}:{}),...(workshop?{workshop}:{}),...(glamour?{glamour}:{}),...(this.lastTier?{lastTier:this.lastTier}:{}),stacks,worn,materials:herbs?[[HERB.id,herbs]]:[],
+      ...(this.book.unseen.size?{unseen:[...this.book.unseen]}:{}),
       ...(this.blade&&!worn[5]?{blade:this.blade.id}:{}),runs:runs.slice(),repeat,dry,rarePity,forced,fieldTime,fieldDrops,
       fitted:this.fitted,rest:[...this.rest]};
   }
@@ -167,7 +177,7 @@ export class FieldKit {
       (next[i]<0||owned(this.book,piece(s,next[i],i))>0)));
     const previous=g.p.weapon;
     this.sword=sword;this.gear=next.slice();this.series=series.map((s,i)=>next[i]<0?0:s);
-    if(next[5]>=0)this.blade=piece(this.series[5],next[5],5);
+    if(next[5]>=0)this.book.quickBlade=piece(this.series[5],next[5],5).id;
     // Switching among the three base blades does not equip an armour slot.
     if(!this.fitted&&!next.some(q=>q>=0)){
       if(g.p.action&&g.p.weapon!==SWORDS[sword])g.p.swap=g.p.wearSwap=SWORDS[sword];
@@ -189,7 +199,11 @@ export class FieldKit {
     const q=i<0?(this.blade?.q??this.book.best[5]):-1;
     if(q===this.gear[5])return;
     this.series[5]=q<0?0:this.blade?.series??SERIES.findIndex((_,s)=>owned(this.book,piece(s,q,5))>0);
-    this.gear[5]=q;if(q>=0)this.blade=piece(this.series[5],q,5);
+    this.gear[5]=q;
+    if(q>=0){
+      this.book.quickBlade=piece(this.series[5],q,5).id;
+      this.book.unseen.delete(this.book.quickBlade);
+    }
     this.fitted=true;this.refresh(g);
   }
   quickSword(){return this.book.best[5]>=0?STEEL:null}

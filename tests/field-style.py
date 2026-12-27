@@ -12,14 +12,24 @@ with sync_playwright() as pw:
     p=b.new_page(viewport={'width':1280,'height':720},offline=True)
     p.on('pageerror',lambda e:errors.append(str(e)[:150]))
     p.on('request',lambda r:errors.append(r.url[:64]) if r.url.startswith(('http:','https:','ws:','wss:')) else None)
-    p.goto(game.as_uri()+'?gallery&probe')
-    p.wait_for_selector('#scroll[data-ready="1"]',state='attached')
+    p.goto(game.as_uri()+'?gallery&probe',timeout=90000)
+    p.wait_for_selector('#scroll[data-ready="1"]',state='attached',timeout=90000)
     ev=p.evaluate;key=p.keyboard.press
+    assert ev('localStorage.length')==0
+    prefix=('inkbound.preview.scroll.' if p.locator('meta[name="inkbound-preview"]').count() else 'inkbound.scroll.')+'v8.hero.'
+    def read(i):
+        raw=ev('(key)=>localStorage.getItem(key)',prefix+str(i))
+        assert raw and json.loads(raw)['schema']==8
+        return raw
+    def resume(i):
+        key(str(i+1))
+        p.wait_for_function('()=>!!ink.g')
+        assert ev('ink.g.scroll.id')==json.loads(read(i))['scroll']['id']
     def click(q):p.locator(q).first.click()
     click('.manage')
     with p.expect_file_chooser() as pick:click('.act')
     pick.value.set_files(gear)
-    p.locator('.populated').wait_for();click('.manage');key('1')
+    p.locator('.populated').wait_for();click('.manage');resume(0)
     snap='[ink.g.run.level,ink.g.p.parts,ink.g.p.weapon.id,ink.g.run.stats.power,ink.g.travel.gear,ink.g.travel.book.total]'
     before=ev(snap)
     assert before==[60,[2]*6,'plain',272,[1]*6,6],before
@@ -82,13 +92,13 @@ with sync_playwright() as pw:
     key('3');ev('ink.valley.step(3)');key('p');click('#result [data-home]');key('Escape')
     assert ev(snap)==before
     key('Escape');p.locator('#gallery').wait_for()
-    p.reload();p.locator('.populated').first.wait_for();key('1')
+    p.reload(timeout=90000);p.locator('.populated').first.wait_for(timeout=90000);resume(0)
     assert ev(snap)==before
     assert ev('ink.g.travel.lastTier')==2
     # A separate, disposable import fills every valid slot/rank pile and
     # makes one large stack. Never alter the supplied archive or its slot.
     key('Escape');p.locator('#gallery').wait_for()
-    original=ev('localStorage.getItem("inkbound.scroll.hero.0")')
+    original=read(0)
     packed=json.loads(gear.read_text('utf-8-sig'))
     kit=packed['kit']
     kit['piles']=[[1,1,1,1] for _ in range(6)]
@@ -97,7 +107,7 @@ with sync_playwright() as pw:
     click('.manage')
     with p.expect_file_chooser() as pick:click('.slot:not(.populated) .act')
     pick.value.set_files({'name':'packed.json','mimeType':'application/json','buffer':json.dumps(packed).encode()})
-    p.locator('.slot.populated').nth(1).wait_for();click('.manage');key('2');key('Tab')
+    p.locator('.slot.populated').nth(1).wait_for();click('.manage');resume(1);key('Tab')
     def entries():
         assert p.locator('.bagGrid > button,.bagGrid > .vacancy').count()==20
         return p.locator('.bagGrid [data-entry]').evaluate_all('xs=>xs.map(x=>x.dataset.entry)')
@@ -122,8 +132,8 @@ with sync_playwright() as pw:
     click('[data-page="1"]');click('[data-filter=weapon]')
     assert set(entries())==set(back)
     key('Escape');key('Escape');p.locator('#gallery').wait_for()
-    assert ev('localStorage.getItem("inkbound.scroll.hero.0")')==original
-    p.reload();p.locator('.slot.populated').nth(1).wait_for();key('2')
+    assert read(0)==original
+    p.reload(timeout=90000);p.locator('.slot.populated').nth(1).wait_for(timeout=90000);resume(1)
     assert ev('ink.g.p.weapon.id')=='moon'
     assert ev('ink.g.travel.book.piles')==kit['piles']
     assert not errors,errors

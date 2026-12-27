@@ -108,6 +108,28 @@ h1 { font-size: 2.06em }
 h2 { font-size: 1.55em }
 [data-phase=warning] h2,[data-phase=result][data-eye=exposed] h2 { color: var(--red) }
 p { margin-top: .34em; letter-spacing: .014em; line-height: 1.58; white-space: pre-line; overflow-wrap: anywhere }
+.transcript { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.rewards {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,11.5em),1fr));
+  list-style: none; padding: 0; margin: .45em 0 .25em; gap: .33em .58em;
+}
+.rewards li {
+  display: grid; grid-template-columns: 2.9em 1fr auto; align-items: center; gap: .45em;
+  padding: .18em .54em .18em .2em; line-height: 1.22;
+  border: 1px solid #94703557; background: #fff9e6ac; border-radius: .15em;
+}
+.rewards strong { color: #70411e; font: bold .96em Georgia,serif }
+.rewards small { display: block; font: .77em/1.4 KaiTi,serif }
+.token,.token .medal { display: grid; place-items: center; width: 100%; aspect-ratio: 1 }
+.token { background: #dbe7d39c; border-radius: .13em }
+.token .ink-medal { background: var(--rank-paper); border: 1px solid var(--tint); border-radius: inherit }
+.token svg,.token>canvas { width: 88%; height: 88% }
+.token>svg { width: 61%; height: 75% }
+.goldSeal {
+  writing-mode: vertical-rl; font: bold .94em/1.18 var(--brush); color: #ffe096;
+  background: #8b341e; border: 1px solid; outline: 2px solid #8b341e;
+  padding: .12em; transform: rotate(-4deg);
+}
 .aside { display: flex; align-items: center; gap: .37em; font-size: .88em; margin-top: .42em; color: var(--eye) }
 .aside canvas { width: 1.5em; height: 1.5em; flex: none }
 .aside strong { white-space: nowrap; flex: none }

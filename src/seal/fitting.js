@@ -21,6 +21,9 @@ const fields=[['life','生命'],['power','物攻'],['speed','攻速'],['crit','�
 const disabled=when=>when?' disabled':'';
 const selected=when=>` aria-pressed="${when}"`;
 const flag=(before,after)=>after>before?'gain':after<before?'loss':'';
+const comparison=(a,b,format=fmt)=>a===b?format(b):
+  `${format(a)} → <strong class="${flag(a,b)}">${format(b)} ${b>a?'↑':'↓'}</strong>`;
+const freshSeal='<em class="fresh">新</em>';
 const backdrop=new Image();backdrop.src=paper;
 
 class Model {
@@ -187,7 +190,8 @@ export class FittingRoom {
     if(stacked.addEventListener)stacked.addEventListener('change',this.reflow);
     else stacked.addListener(this.reflow);
     this.collect();
-    const first=reward?this.all.find(e=>e.id===reward.id):this.all.find(e=>e.i===(travel?.showcase?0:5)&&e.worn)??this.all.find(e=>e.worn);
+    const first=reward?this.all.find(e=>e.id===reward.id):this.all.find(e=>e.fresh)??
+      this.all.find(e=>e.i===(travel?.showcase?0:5)&&e.worn)??this.all.find(e=>e.worn);
     this.locate(first);this.render(!!reward);
     if(!matchMedia('(pointer:coarse)').matches&&!stacked.matches)this.focusEntry();
   }
@@ -202,6 +206,14 @@ export class FittingRoom {
   collect(){
     const {book,gear,series}=this.state;
     this.all=inventory({book,gear,series,sword:this.weapon});
+    if(this.state.travel?.showcase)for(const e of this.all)e.fresh=false;
+  }
+  inspect(e){
+    if(!e?.fresh)return;
+    const {book}=this.state;
+    book.unseen.delete(e.id);
+    if(this.refresh(true)===false){book.unseen.add(e.id);return}
+    e.fresh=false;
   }
   entries(){return bagPage(this.all,{page:this.page,size:PAGE,slot:this.slot,series:this.family,filter:this.filter,order:this.order})}
   locate(entry){
@@ -294,6 +306,8 @@ export class FittingRoom {
     this.commit({gear,series},(e.worn?'已卸下':'已装备')+' · '+e.name);
   }
   commit({gear,series},msg){
+    for(const e of this.all)if(e.fresh&&gear[e.i]===e.q&&series[e.i]===e.series&&(!e.worn||e.id===this.focusItem))
+      this.state.book.unseen.delete(e.id);
     this.state.gear=gear;this.state.series=series;this.refresh();this.collect();this.render();if(msg)this.notify(msg);
   }
   command(btn){
@@ -308,6 +322,11 @@ export class FittingRoom {
       this.locate(this.all.find(e=>e.i===slot&&e.worn));
       this.render(this.entries().total>0,false);
     }else if('entry'in k){this.focusItem=k.entry;this.render(true)}
+    else if('fresh'in k){
+      const e=this.all.find(x=>x.fresh);if(!e)return;
+      this.slot=this.family=-1;this.filter='all';
+      this.locate(e);this.render(true);
+    }
     else if('list'in k){this.render(false)}
     else if('resetSlot'in k)this.changeFilter('all');
     else if('filter'in k)this.changeFilter(k.filter);
@@ -331,6 +350,10 @@ export class FittingRoom {
     this.page=result.page;this.pages=result.pages;this.showing=result.items;
     const e=result.items.find(row=>row.id===this.focusItem)??result.items[0];
     this.focusItem=e?.id;
+    // Default focus and paging do not count as reading a drop. Keep the
+    // seal on the first detail view, even after clearing the grid badge.
+    const fresh=e?.fresh;
+    if(preview)this.inspect(e);
     const next=gear.slice(),styles=series.slice(),check=preview&&e&&!e.worn&&e.kind!=='item';
     if(check){next[e.i]=e.q;styles[e.i]=e.series??0}
     const blade=check&&e.kind==='weapon'?e.s:this.weapon;
@@ -348,21 +371,24 @@ export class FittingRoom {
       return `<button id="slot-${i}" data-slot="${i}" title="${title}" aria-label="${title}"${selected(on)} class="socket ${worn?'occupied':'vacant'}">
         ${worn?this.artwork(worn):this.icon(i)}<small>${book.glamour?.[i]?'幻 · ':''}${label}</small></button>`;
     }).join('');
-    const now=dressed(this.base,gear),after=dressed(this.base,next);
+    const now=dressed(this.base,gear);
+    if(preview&&e?.worn&&e.kind==='gear')next[e.i]=-1;
+    const after=dressed(this.base,next);
     $('statsGrid').innerHTML=fields.map(([name,title],i)=>{
       const val=now[name],to=after[name],hp=travel?.hp??now.life;
       const shown=i===0?fmt(Math.min(to,hp))+' / '+fmt(to):fmt(to)+unit(name);
       const hint=i===0?'生命 / 生命上限':i===2?'角色攻速，招式另乘武器速度':i===3?'溢出暴击率 '+fmt(after.overflow)+'% · 转化物攻 +'+fmt(after.overflow*11.5/3):i===4?'减伤 '+fmt(100*to/(100+to))+'%':title;
       return `<div class="${flag(val,to)}" title="${hint}"><div>${glyph(i)}${title}</div><b>${shown}${to!==val?to>val?'↑':'↓':''}</b></div>`;
     }).join('');
-    $('bagTotal').textContent=result.total+' 格  /  '+result.count+' 件';
+    const pending=this.all.filter(x=>x.fresh).length;
+    $('bagTotal').innerHTML=(pending?`<button data-fresh title="查看下一件新装备">新 ${pending} ›</button>`:'')+result.total+' 格  /  '+result.count+' 件';
     $('filters').innerHTML=Object.entries(filters).map(([id,label])=>`<button data-filter="${id}"${selected(this.slot<0&&this.filter===id)}>${label}</button>`).join('');
     $('sort').innerHTML=`<span aria-hidden="true">⇅</span> ${orders[this.order]}`;
     $('pockets').innerHTML=Array.from({length:PAGE},(_,i)=>{
       const row=result.items[i];if(!row)return '<span class="vacancy" aria-hidden="true"><i></i></span>';
-      const label=escape(row.name)+' · '+(row.kind==='gear'?SERIES[row.series]+' · ':'')+rankName(row)+' · '+row.count+' 件'+(row.worn?' · 已装备':'');
+      const label=escape(row.name)+' · '+(row.kind==='gear'?SERIES[row.series]+' · ':'')+rankName(row)+' · '+row.count+' 件'+(row.worn?' · 已装备':'')+(row.fresh?' · 新获得':'');
       return `<button data-entry="${row.id}" data-gear="${row.q}" title="${label}" aria-label="${label}"${selected(row===e)}>
-         ${this.artwork(row)}${row.worn?'<em class="worn">装</em>':''}${row.count>1?'<b class="stack">×'+num(row.count)+'</b>':''}</button>`;
+         ${this.artwork(row)}${row.worn?'<em class="worn">装</em>':''}${row.fresh?freshSeal:''}${row.count>1?'<b class="stack">×'+num(row.count)+'</b>':''}</button>`;
     }).join('')+(!result.total?`<div class="noItems">${this.slot>=0?'尚未获得'+slotLabel(this.slot):this.family>=0?'尚无'+SERIES[this.family]+'装备':this.filter==='all'?'行囊为空':'尚无'+filters[this.filter]}</div>`:'');
     $('pagination').innerHTML=`<div>${this.slot<0?'':'<button class="unfilter" data-reset-slot>'+slotLabel(this.slot)+' ×</button>'}<button data-family class="family" title="切换装备系列（R）" aria-label="切换装备系列，当前${SERIES[this.family]??'全部系列'}">${SERIES[this.family]??'全部系列'} ⟳</button></div>
       <div><button data-page="-1" aria-label="上一页"${disabled(!this.page)}>‹</button>${this.page+1} / ${this.pages}<button data-page="1" aria-label="下一页"${disabled(this.page+1>=this.pages)}>›</button></div>`;
@@ -374,11 +400,11 @@ export class FittingRoom {
     room.querySelector('[data-clear]').disabled=!filled(gear);
     $('roomNote').textContent=travel?.guest?'临时游历 · 不写入画卷':travel?'守印 '+book.total+' 次　·　山野拾得 '+book.fieldDrops+' 件':'独立守印 · 本次有效';
     const extra=this.all.reduce((n,x)=>n+(x.kind==='gear'?x.count-1:0),0);
-    $('forgeJump').textContent=extra?'分解重复 ×'+num(extra):book.crystals?'墨晶 '+num(book.crystals):'分解 / 兑换';
-    this.detail(e,now);
+    $('forgeJump').title=(extra?'重复装备 '+num(extra)+' 件 · ':'')+'墨晶 '+num(book.crystals);
+    this.detail(e,now,fresh);
   }
 
-  detail(e,before){
+  detail(e,before,fresh){
     const {gear,series,travel}=this.state,area=$('fitting');
     const back='<button data-list>‹ '+(this.slot<0?'返回背包':'同部位装备')+'</button>';
     if(!e){
@@ -404,14 +430,15 @@ export class FittingRoom {
     const matching=gear.filter((q,i)=>q>=0&&series[i]===e.series).length;
     const target=dressed(this.base,compared),count=filled(gear),after=filled(compared);
     const action=worn?isWeapon?'使用中':'卸下':isWeapon?'换用':gear[i]>=0?'替换':'穿戴';
-    const itemTitle=`<div class="itemLead">${this.artwork(e)}<div><h3>${e.name}</h3>
+    const itemTitle=`<div class="itemLead">${this.artwork(e)}<div><h3>${e.name}${fresh?freshSeal:''}</h3>
       <div class="identity"><span style="color:${rank?.ink||'#365f53'}">${rankName(e)}</span> ${summary(e)} · ${worn?'已装备':'持有 '+e.count+' 件'}</div></div></div>`;
     const notes=['顺势截流，进退从容。','双手持长柄，蓄势重劈。','左右双刀交替，近身连斩。'];
-    const weaponStats=w=>`<div class="bladeData">
-      <div><span>攻击倍率</span><b>× ${fmt(w.power)}</b></div>
-      <div><span>出招速度</span><b>× ${fmt(w.speed)}</b></div>
-      <div><span>刃长</span><b>${w.length}${w.dual?' × 2':''}</b></div></div>`;
-    const row=isWeapon?weaponStats(weapon):`<div class="pieceBonus"><span>${labels[gearItem.stat]}</span><b>${amount(gearItem.stat,gearItem.values[q])}</b></div>`;
+    const from=gear[5]>=0?SWORDS[0]:SWORDS[this.weapon],to=compared[5]>=0?SWORDS[0]:weapon??SWORDS[this.weapon];
+    const bladeFields=[['power','攻击倍率'],['speed','出招速度'],['length','刃长']];
+    const weaponStats=`<div class="bladeData">${bladeFields.map(([k,title])=>
+      `<div><span>${title}</span><b>${comparison(from[k],to[k],v=>k==='length'?String(v):'×'+fmt(v))}${k==='length'&&to.dual?' × 2':''}</b></div>`).join('')}</div>`;
+    const pieceValue=rank=>rank<0?0:gearItem.values[rank];
+    const row=isWeapon?weaponStats:`<div class="pieceBonus"><span>${labels[gearItem.stat]}</span><b>${comparison(pieceValue(gear[i]),pieceValue(compared[i]),value=>amount(gearItem.stat,value))}</b></div>`;
     const competing=school>=0&&gear.every(q=>q>=0)&&series.filter(s=>s===school).length===3&&new Set(series).size===2;
     const stateLabel=school===e.series?competing?'衣装优先':'已生效':matching>=3?'未生效':matching+' / 3 件';
     const passive=isWeapon?'':`<div class="passive ${school===e.series?'on':''}">
@@ -420,16 +447,18 @@ export class FittingRoom {
     const uniform=count===6&&gear.every((v,j)=>v===gear[0]&&series[j]===series[0]);
     const setName=uniform?piece(series[0],gear[0],0).look+' · 成套':count&&gear.every((v,j)=>v<0||series[j]===series[gear.findIndex(q=>q>=0)])?'同系行装':count?'混搭行装':'行装加成';
     const sets=`<div class="setInfo"><div><h4>${setName}</h4><span>${count} / 6</span></div>${bonus.map(([n,k,v])=>{
-      const on=count>=n,then=worn?on:after>=n;
+      const on=count>=n,then=after>=n;
       return `<div class="setLine ${on===then?on?'on':'':then?'gain':'loss'}"><i>${on?'◆':'◇'}</i><span>${n} 件</span><span>${labels[k]} ${amount(k,v)}</span><em>${on===then?on?'生效':'未齐':then?'将激活':'卸下失效'}</em></div>`
     }).join('')}</div>`;
     const diffs=fields.filter(([key])=>before[key]!==target[key]).map(([key,title])=>
-      `<span class="${flag(before[key],target[key])}">${title} ${fmt(before[key])}${unit(key)} → ${fmt(target[key])}${unit(key)}</span>`);
-    if(worn&&!isWeapon&&after<count&&bonus.some(([n])=>n===count))diffs.push('<span>失去'+count+'件加成</span>');
+      `<span>${title} ${comparison(before[key],target[key],v=>fmt(v)+unit(key))}</span>`);
+    if(worn&&!isWeapon&&after<count&&bonus.some(([n])=>n===count))diffs.push('<span class="loss">失去'+count+'件加成</span>');
     if(i===5&&(!worn||!isWeapon)){
       const current=gear[5]>=0?piece(series[5],gear[5],5).name:SWORDS[this.weapon].name;
       const future=worn?SWORDS[this.weapon].name:e.name;
       if(current!==future)diffs.unshift('<span>'+current+' → '+future+'</span>');
+      if(!isWeapon)for(const [k,title] of bladeFields)if(from[k]!==to[k])
+        diffs.push(`<span>${title} ${comparison(from[k],to[k],v=>k==='length'?String(v):'×'+fmt(v))}</span>`);
     }
     if(school!==futureSchool)diffs.push(`<span class="${futureSchool<0?'loss':'gain'}">${SCHOOL[school]?.name??'无专长'} → ${SCHOOL[futureSchool]?.name??'无专长'}</span>`);
     if(!isWeapon&&!worn&&i!==5&&gear[i]>=0&&series[i]!==e.series)diffs.unshift('<span>'+piece(series[i],gear[i],i).name+' → '+e.name+'</span>');

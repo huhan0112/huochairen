@@ -6,8 +6,8 @@ import {mapleLeaf,stitch,pendant} from './attire-ink.js';
 import {dyes} from './attire.js';
 import {HEAD_SCALE} from './proportions.js';
 import {headwear} from './headwear.js';
-import {backPiece} from './mechanism.js';
-import {dressAxes} from './drape.js';
+import {backPiece,wornWheel} from './mechanism.js';
+import {dressAxes,wheelMount} from './drape.js';
 
 const ink='#172622',dark='#344940',red='#c63314';
 const palettes=dyes.map(({base,shadow,rim,detail,silk})=>({
@@ -294,7 +294,10 @@ export function travelBody(c,p,ghost,limb){
   const q=p.pose,o=p.outfit;
   const rightNear=near(q.right[0])>near(q.left[0]),rNear=near(q.R[1])>near(q.L[1]);
   const first=rightNear?q.left:q.right,last=rightNear?q.right:q.left;
-  if(o.body&&!ghost&&(p.style===3||p.style===7||p.style>=9)){
+  const wheel=o.body&&!ghost&&p.style===10?wheelMount(q):null;
+  if(wheel){
+    if(wheel.depth<=0)wornWheel(c,wheel,p.clock);
+  }else if(o.body&&!ghost&&(p.style===3||p.style===7||p.style>=9)){
     // Follow the same rolled chest frame as the sash. Fold the frame when
     // tucked, and foreshorten its span when it turns side-on to the camera.
     const basis=dressAxes(q.c,q.c.chest),up=proj(basis.up);
@@ -315,6 +318,7 @@ export function travelBody(c,p,ghost,limb){
     if(!ghost)band(c,proj(q.hip),proj(q.neck),.16,5.64,red,2.9);
   }
   if(o.body||o.charm)sash(c,q,p.fabric,o,ghost,p.parts?.[4]??p.style,p.clock);
+  if(wheel?.depth>0)wornWheel(c,wheel,p.clock);
   arm(c,p,last,true,ghost,limb);
 }
 

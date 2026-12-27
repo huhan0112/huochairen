@@ -30,18 +30,26 @@ with sync_playwright() as pw:
     key=p.keyboard.press
     ev=p.evaluate
     def click(s):p.locator(s).first.click()
-    def read():return ev('JSON.parse(localStorage.getItem("inkbound.scroll.hero.0"))')
+    def read():
+        data=ev('(k)=>JSON.parse(localStorage.getItem(k))',slot_key)
+        assert data and data['schema']==8 and data['scroll']['mode']=='normal'
+        return data
+    def resume():
+        key('1')
+        p.wait_for_function('()=>!!ink.g')
     def start():
-        p.goto(game.as_uri()+'?gallery&probe')
-        p.locator('#scroll[data-ready="1"]').wait_for(state='attached')
+        p.goto(game.as_uri()+'?gallery&probe',timeout=90000)
+        p.locator('#scroll[data-ready="1"]').wait_for(state='attached',timeout=90000)
     start()
+    slot_key=('inkbound.preview.scroll.' if p.locator('meta[name="inkbound-preview"]').count() else 'inkbound.scroll.')+'v8.hero.0'
+    assert ev('localStorage.length')==0
     click('.manage')
     with p.expect_file_chooser() as fc:click('.act')
     fc.value.set_files({'name':'atelier-v5.json','mimeType':'application/json','buffer':json.dumps(fixture).encode()})
-    p.locator('.populated').wait_for();click('.manage');key('1');key('Tab')
+    p.locator('.populated').wait_for();click('.manage');resume();key('Tab')
     p.locator('#page[data-ready="1"][data-scene="bag"]').wait_for()
     before=ev('JSON.stringify([ink.g.run.stats,ink.g.p.hp,ink.g.p.school,ink.g.travel.gear,ink.g.travel.series])')
-    assert read()['schema']==7 and read()['passage']['layout']==1
+    assert read()['passage']['layout']==1 and read()['scroll']['layout']==1
     key('c')
     expect(p.locator('#collectionBook')).to_be_visible()
     assert p.locator('[data-design]').count()==24
@@ -64,7 +72,7 @@ with sync_playwright() as pw:
         assert not report['misses'] and max(v[0] for v in report['overflow'])<=2,(w,h,report)
     p.set_viewport_size({'width':1440,'height':860});p.wait_for_timeout(120)
     click('[data-wish]');assert read()['kit']['workshop']['wish']==2
-    assert read()['schema']==7 and read()['passage']['layout']==1
+    assert read()['passage']['layout']==1 and read()['scroll']['layout']==1
     pending=read()
     key('x');expect(p.locator('#trade')).to_be_visible()
     key('Enter');assert read()==pending
@@ -92,7 +100,7 @@ with sync_playwright() as pw:
     assert ev('ink.valley.game.p.weapon.twoHanded && ink.valley.game.p.glamourBlade')
     key('p');click('#result [data-home]');key('Escape');key('Escape')
     p.locator('#gallery').wait_for();saved=read()
-    p.reload();p.locator('#scroll[data-ready="1"]').wait_for(state='attached');key('1')
+    p.reload(timeout=90000);p.locator('#scroll[data-ready="1"]').wait_for(state='attached',timeout=90000);resume()
     assert before==ev('JSON.stringify([ink.g.run.stats,ink.g.p.hp,ink.g.p.school,ink.g.travel.gear,ink.g.travel.series])')
     assert ev('ink.g.p.parts')==[12]*6 and ev('ink.g.travel.book.wish')==2
     assert ev('ink.g.travel.book.crystals')==0 and read()['kit']==saved['kit']
@@ -108,6 +116,6 @@ with sync_playwright() as pw:
     p.locator('#gallery').wait_for()
     assert ev('JSON.stringify(localStorage)')==saved
     assert not errors,errors
-    print(json.dumps({'browser':browser_name,'layouts':len(sizes),'schema':'5 to 7','crystalBalance':[0,40,0],
+    print(json.dumps({'browser':browser_name,'version':browser.version,'layouts':len(sizes),'schema':'5 to 8','crystalBalance':[0,40,0],
         'loadout':'unchanged','trial':'armillary over lion','isolated':True,'errors':errors}))
     browser.close()

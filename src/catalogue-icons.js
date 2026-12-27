@@ -2,6 +2,7 @@ import journey from '../art/journey-kit.png';
 import spirits from '../art/spirit-kit.png';
 import engines from '../art/engine-kit.png';
 import {piece} from './catalogue.js';
+import {qualities} from './seal/loot.js';
 import {paintFrame} from './icon-frames.js';
 
 // Each atlas is decoded at most once per page. Resizing the folio scales the
@@ -34,12 +35,12 @@ function plate(series){
   }
   return plates[series];
 }
-const tint=['#736453','#206589','#7b4784','#ad5514'];
-const light=['#fff7e3','#86dcff','#efacff','#ffcb70'];
+export const crystalIcon='<svg width="20" height="24" viewBox="0 0 20 24" aria-hidden="true"><path fill="#38675e" d="M9 1 18 9 12 23 3 17 1 8Z"/><path fill="#94b5a8" d="M9 1 6 10 1 8Z"/><path fill="#163e39" d="M6 10 18 9 12 23Z"/><path d="m9 1-3 9 6 12m-11-14 5 2 12-1" fill="none" stroke="#faf0d9" stroke-width=".6"/></svg>';
 export function gearIcon(series,q,i){
   const x=piece(series,q,i);
   if(!x)throw RangeError('装备图谱索引不正确');
-  return '<span class="medal ink-medal" style="--tint:'+tint[q]+';--glint:'+light[q]+';"><ink-gear aria-hidden="true" data-row="'+(x.style-1)+'" data-part="'+i+'" style="display:block;width:91%;aspect-ratio:1"></ink-gear></span>';
+  const rank=qualities[q];
+  return '<span class="medal ink-medal" style="--tint:'+rank.ink+';--glint:'+rank.light+';--rank-paper:'+rank.paper+';"><ink-gear aria-hidden="true" data-row="'+(x.style-1)+'" data-part="'+i+'" style="display:block;width:91%;aspect-ratio:1"></ink-gear></span>';
 }
 if(!customElements.get('ink-gear'))customElements.define('ink-gear',class extends HTMLElement{
   connectedCallback(){
@@ -61,6 +62,11 @@ if(!customElements.get('ink-gear'))customElements.define('ink-gear',class extend
     });
   }
 });
+// Decode the three source plates while the shrine gate is opening. The item
+// rolls and thumbnail crops still happen only after a successful settlement.
+export function preloadGearPlates(){
+  for(let series=0;series<3;series++)plate(series).ready.catch(()=>{});
+}
 export function preloadDrops(items){
   for(const {series,q,i} of items){
     const {img,ready}=plate(series);

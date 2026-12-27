@@ -1,5 +1,5 @@
 import {line,oval,poly} from './paint.js';
-import {keyframe} from './math.js';
+import {keyframe,proj} from './math.js';
 import {ink,gold,paper,cut,seam,bead,ring,metal,stitch,wash} from './attire-ink.js';
 const {PI,sin,cos}=Math;
 function spar(c,x,y,X,Y,w=6){
@@ -32,6 +32,41 @@ function wheel(c,t,small,m){
   }
   ring(c,-29,0,119,119,8,brass);ring(c,-29,0,70,70,5,brass);
   bead(c,-29,0,26,brass);bead(c,-29,0,13,'#0f5759');c.restore();
+}
+// Unlike the three-quarter portrait, the travelling wheel turns through
+// edge-on. Two projected rims keep their thickness even at that angle.
+const circle=Array.from({length:41},(_,i)=>[cos(i*PI/20),sin(i*PI/20)]);
+export function wornWheel(c,m,t){
+  const {side,up,axis,depth,anchors,tuck}=m,hub=proj(m.center);
+  const face=depth>=0?1:-1;
+  const at=(x,y,z)=>[hub[0]+tuck*(side[0]*x+up[0]*y+axis[0]*z),
+    hub[1]+tuck*(side[1]*x+up[1]*y+axis[1]*z)];
+  const rim=(r,z)=>circle.map(([x,y])=>at(x*r,y*r,z));
+  const rod=(a,b,w)=>{
+    line(c,[a,b],ink,w+1.45);line(c,[a,b],'#e6aa53',w);
+  };
+  c.save();
+  for(const anchor of anchors)rod(anchor,hub,1.8);
+  const rear=rim(18,-face*3.3),front=rim(18,face*3.3);
+  // The near half of the drum connects both faces. Draw the slats before
+  // the front rim so the spokes never protrude through the brass lip.
+  poly(c,rear,'#184951');line(c,rear,ink,3.1);line(c,rear,'#c58438',1.55);
+  const spin=t*.75;
+  for(let j=0;j<10;j++){
+    const a=spin+j*PI/5,x=cos(a)*18,y=sin(a)*18;
+    rod(at(x,y,-3.3),at(x,y,3.3),1.35);
+  }
+  const z=face*3.3,origin=at(0,0,z);
+  poly(c,front,wash(c,hub[0]-9,hub[1]-14,hub[0]+7,hub[1]+17,'#123948','#2a959e','#a3eff3','#0c667b'));
+  for(let j=0;j<5;j++){
+    const a=spin+j*PI/5,x=cos(a)*18,y=sin(a)*18;
+    rod(at(-x,-y,z),at(x,y,z),1.06);
+  }
+  line(c,front,ink,3.6);line(c,front,'#ffc767',1.92);
+  line(c,rim(10.4,z),ink,2);line(c,rim(10.4,z),'#f9d581',1.08);
+  bead(c,...origin,2.8*tuck,'#ffcd66');
+  oval(c,...origin,1.48*tuck,1.48*tuck,'#0f5759');
+  c.restore();
 }
 function puppets(c,t,small,m){
   const lift=sin(1.47*t)*8;

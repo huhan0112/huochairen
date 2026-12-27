@@ -1,6 +1,6 @@
 import alea from 'alea';
 import {piece,byId} from '../catalogue.js';
-import {rollSeries,owned,addPiece,qualities} from '../seal/loot.js';
+import {rollSeries,unlocked,addPiece,qualities,HERB} from '../seal/loot.js';
 import {TITLES,regionName} from './routes.js';
 
 export const seals={field:'芦穗',hills:'叠峰',forest:'松枝',bamboo:'竹节',bowl:'夕照'};
@@ -33,7 +33,7 @@ export function pageAfter(page=blankPage(),collect){
 }
 export function draftTreasure(seed,s,book,page,wish=book.wish){
   const row=treasure(seed,s,wish,page);
-  return Object.freeze({...row,duplicate:!!row.itemId&&owned(book,byId(row.itemId))>0});
+  return Object.freeze({...row,duplicate:!!row.itemId&&unlocked(book,byId(row.itemId))});
 }
 export function grantTreasure(book,row){
   if(row.itemId)addPiece(book,byId(row.itemId));
@@ -41,15 +41,20 @@ export function grantTreasure(book,row){
   book.herbs+=row.herbs;
   book.foundHerbs=(book.foundHerbs||0)+row.herbs;
 }
-export function describeTreasure(r){
+// Derive the illustrations from the settled receipt. Never roll again or
+// persist display metadata in the journal.
+export function describeTreasure(r,again=false){
   const x=byId(r.itemId),items=[];
-  if(x)items.push(qualities[x.q].pigment+' · '+x.name+(r.duplicate?'（重复，可分解）':'（新获）'));
-  if(r.crystals)items.push('墨晶 +'+r.crystals);
-  items.push('枫露草 +'+r.herbs);
-  if(r.collect==='rubbing')items.push(seals[r.zone]+'残拓 +1');
-  if(r.collect==='stamp')items.push(seals[r.zone]+'金印');
-  if(r.collect==='full')items.push('此地已收齐');
+  if(x)items.push({kind:'gear',id:x.id,name:x.name,count:1,quality:x.q,
+    note:again?'':r.duplicate?'同款入囊':'新获'});
+  if(r.crystals)items.push({kind:'crystal',id:'ink-crystal',name:'墨晶',count:r.crystals});
+  if(r.herbs)items.push({kind:'herb',id:HERB.id,name:HERB.name,count:r.herbs});
+  if(r.collect==='rubbing'||r.collect==='stamp')items.push({
+    kind:r.collect,id:r.zone+'-'+r.collect,name:seals[r.zone]+(r.collect==='stamp'?'金印':'残拓'),count:1});
+  const detail=items.map(v=>v.kind==='gear'?qualities[v.quality].pigment+' · '+v.name+(v.note?'（'+v.note+'）':''):
+    v.name+' +'+v.count);
+  if(r.collect==='full')detail.push('此地已收齐');
   const name=r.reason==='none'?TITLES[r.tier]:'一笔生花 · '+short[r.base]+'升'+short[r.tier];
-  return {name,detail:items.join('　'),icon:'chest-'+r.tier+'-open',
+  return {name,items,complete:r.collect==='full',detail:detail.join('　'),icon:'chest-'+r.tier+'-open',
     origin:regionName(r.zone)+' · '+origins[r.source]};
 }

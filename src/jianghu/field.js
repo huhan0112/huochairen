@@ -347,9 +347,9 @@ export class Wanderings{
     if(row&&!g.fx.reduced)this.bloom={id:s.id,at:g.time,bonus:row.reason!=='none'};
     return true;
   }
-  describe(id,code){
+  describe(id,code,again=false){
     const r=this.chests.get(id);
-    if(r)return describeTreasure(r);
+    if(r)return describeTreasure(r,again);
     const result=receipt(code),d=this.social.get(id);
     if(d)result.detail+=' '+describeDeed(d,code);
     return result;
@@ -380,7 +380,7 @@ export class Wanderings{
         detail:(r<107?'近在身旁':bearing(g.p,guide)+(seen?' · '+Math.ceil(r/10)+' 步':'方'))+' · '+state};
     });
     const history=[...this.notes].slice(-80).reverse().map(([id,v])=>{
-      const {name,detail,icon,origin}=this.describe(id,v.code);
+      const {name,detail,icon,origin}=this.describe(id,v.code,true);
       return {id,name:(origin||STORIES[v.kind]?.[0]||'山野拾遗')+' · '+name,detail,icon};
     });
     const pages=REGIONS.map(zone=>{

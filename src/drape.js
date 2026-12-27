@@ -1,6 +1,6 @@
 // Purely cosmetic. The travelling outfit never changes reach, armor, inputs,
 // blade orientation, contact times, the random stream or the save format.
-import {sin,cos,clamp,hypot,mix,wrap,DEPTH,HEIGHT} from './math.js';
+import {sin,cos,clamp,hypot,mix,wrap,DEPTH,HEIGHT,blend,unit,sub,offset,proj} from './math.js';
 import {SLOTS} from './outfit.js';
 import {styles} from './attire.js';
 
@@ -27,6 +27,17 @@ export function dressAxes(c,yaw){
   const up=[x*s,y*s,k];
   const depth=v=>HEIGHT*v[1]+DEPTH*v[2];
   return {front,side,up,frontDepth:depth(front),sideDepth:depth(side),upDepth:depth(up)};
+}
+// A wheel is rigidly strapped to the spine. Reconstruct its plane from the
+// posed spine and rolled shoulder axis, including the forward lean of a sprint.
+export function wheelMount({hip,neck,c}){
+  const axes=dressAxes(c,c.chest),up=unit(sub(neck,hip));
+  const cross=([x,y,z],[a,b,d])=>[y*d-z*b,z*a-x*d,x*b-y*a];
+  const back=unit(cross(up,axes.side)),side=cross(back,up);
+  const tuck=1-.36*c.crouch,spine=blend(neck,hip,.43);
+  const center=offset(spine,back,14*tuck),depth=back[1]*HEIGHT+back[2]*DEPTH;
+  const anchors=[-1,1].map(j=>proj(offset(blend(neck,hip,.22),side,7*j)));
+  return {spine,center,depth,anchors,side:proj(side),up:proj(up),axis:proj(back),tuck};
 }
 const spring=()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0});
 function follow(a,x,y,z,h,drag,dt){

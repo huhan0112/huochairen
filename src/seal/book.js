@@ -23,7 +23,7 @@ function oddsRow(t){
 }
 export function rewardTile(item,index){
   const {i,q,pity,force,source,before,upgrade,name,series,duplicate}=item;
-  const reason=pity?'传说保底':force?'补齐缺位':source==='首胜'?'首胜加赠':before<0?'新部位':upgrade?'品质提升':duplicate?'同款入囊':'新款入囊';
+  const reason=pity?'传说保底':force?'补齐缺位':source==='首胜'?'首胜加赠':duplicate?'同款入囊':before<0?'新部位':upgrade?'品质提升':'新款入囊';
   return `<div><button data-try-item="${index}" aria-label="查看${qs[q].name}${name}">${gearIcon(series,q,i)}<b>${name}</b><span ${cssRank(q)}>${qs[q].name} · ${stat(i,q)}</span><em>${reason}</em></button></div>`;
 }
 // The real tally is read-only. Rolls below use an independent book and RNG.

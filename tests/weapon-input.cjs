@@ -157,7 +157,7 @@ async function exercise(page){
 function check(message){report.checks.push(message);console.log('PASS',message)}
 // Reopen a fresh, slotless field with the actual starting swordsman. Wait for
 // his observed tell, never assume a spawn, impact tick or enemy health roll.
-async function contact(page){
+async function contact(page,muted=false){
   const step=n=>page.evaluate(n=>ink.step(n,null,false),n);
   const snap=()=>page.evaluate(()=>{
     const {time,p,stats,foes,quiet,scroll}=ink.g,e=foes[0];
@@ -169,10 +169,27 @@ async function contact(page){
     await page.evaluate(()=>ink.step(0,null,true));await page.screenshot({path:path.join(out,name+'.png')});
   };
   await page.mouse.move(1120,415);await page.keyboard.down('d');await step(10);await page.keyboard.up('d');
+  await page.waitForFunction(()=>ink.sound.ctx?.state==='running'&&ink.sound.bank.has('clink'));
+  if(muted){
+    await page.keyboard.press('m');
+    if(!await page.evaluate(()=>ink.g.fx.reduced))await page.keyboard.press('v');
+  }
+  // Blur must discard a pending right click. Focus during pause keeps the
+  // audio bus closed and cannot advance the guard, even with manual steps.
+  await page.mouse.click(1120,415,{button:'right'});
+  assert.equal(await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));return ink.sound.paused}),true);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await step(1);const held=await snap();assert.equal(held.action,undefined);
+  await page.keyboard.press('p');
+  await page.evaluate(()=>{for(const event of ['blur','focus'])window.dispatchEvent(new Event(event))});
+  await step(60);assert.equal((await snap()).tick,held.tick);
+  assert.equal(await page.evaluate(()=>ink.sound.paused),true);
+  await page.keyboard.press('p');
+  assert.deepEqual(await page.evaluate(()=>[ink.sound.paused,ink.sound.muted]),[false,muted]);
   await page.evaluate(()=>{
     for(let i=0;i<700;i++){
       const e=ink.g.foes[0];
-      if(e?.state==='wind'&&e.timer<=.09)return;
+      if(e?.state==='wind'&&e.timer<=.17)return;
       ink.step(1,null,false);
     }
     throw Error('Starting swordsman never reached a guardable tell');
@@ -180,8 +197,38 @@ async function contact(page){
   const before=await snap();assert(before.guest&&!before.quiet);
   assert.equal(before.foeMove,'knife');assert.equal(before.intent,0);assert.equal(before.weapon,'stream');
   await page.mouse.click(1120,415,{button:'right'});await step(1);assert.equal((await snap()).action,'guard');
-  await step(13);const parry=await snap();
+  const audio=await page.evaluate(async()=>{
+    const {sound}=ink;
+    // Observe the separate parry send and the game mix without routing a
+    // second signal to the speakers. The browser itself stays silent.
+    const probes=[sound.parry,sound.volume].map(bus=>{
+      const node=sound.ctx.createAnalyser();node.fftSize=8192;bus.connect(node);
+      return {bus,node,samples:new Float32Array(node.fftSize),peak:0};
+    });
+    ink.step(20,null,false);
+    for(let i=0;i<12;i++){
+      await new Promise(resolve=>setTimeout(resolve,16));
+      for(const v of probes){
+        v.node.getFloatTimeDomainData(v.samples);
+        for(const sample of v.samples)v.peak=Math.max(v.peak,Math.abs(sample));
+      }
+    }
+    for(const v of probes)v.bus.disconnect(v.node);
+    return {muted:sound.muted,reduced:ink.g.fx.reduced,parry:sound.last.has('parry'),
+      gainDb:20*Math.log10(sound.parry.gain.value),ticks:Math.round(ink.g.p.action.deflected*120),
+      sendPeak:probes[0].peak,mixPeak:probes[1].peak};
+  });
+  const parry=await snap();
   assert.equal(parry.hp,before.hp);assert.equal(parry.parries,1);assert.equal(parry.intent,1);
+  assert(audio.ticks>=19&&audio.ticks<=21);assert(Math.abs(audio.gainDb-4)<.01);
+  assert.equal(audio.parry,!muted);
+  if(muted){
+    assert(audio.reduced);assert.equal(audio.sendPeak,0);assert.equal(audio.mixPeak,0);
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),[]);
+    report.mutedParry=audio;check('muted reduced-motion retry parries once with silent output');return;
+  }
+  assert(audio.sendPeak>.001&&audio.mixPeak>.001);
+  report.parryAudio=audio;check('blur discards right click, pause holds time and a late-window parry reaches the mix');
   await shoot('stream-parry');
   await page.mouse.click(1120,415);
   await page.evaluate(()=>{for(let i=0;i<120&&!ink.g.stats.counters;i++)ink.step(1,null,false)});
@@ -208,7 +255,7 @@ async function contact(page){
     page.on('pageerror',err=>report.errors.push(err.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text())});
     page.on('request',req=>{if(/^https?:/i.test(req.url()))report.errors.push('Remote request '+req.url())});
     page.on('requestfailed',req=>report.errors.push(req.failure()?.errorText||'request failed'));
-    for(const [mode,run] of [['&quiet',exercise],['',contact]]){
+    for(const [mode,run] of [['&quiet',exercise],['',contact],['',p=>contact(p,true)]]){
       await page.goto(pathToFileURL(file).href+'?probe'+mode+'&seed='+seed,{timeout:90000});
       await page.waitForSelector('canvas[data-ready="1"]',{timeout:90000});await run(page);
     }

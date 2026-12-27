@@ -10,7 +10,8 @@ export function inventory({book,gear=[],series=[],sword=0,items=[]}={}){
   const all=[];
   if(book)for(const x of CATALOGUE){
     const count=owned(book,x);
-    if(count>0)all.push({...x,kind:'gear',count,worn:gear[x.i]===x.q&&(series[x.i]??0)===x.series});
+    if(count>0)all.push({...x,kind:'gear',count,fresh:book.unseen.has(x.id),
+      worn:gear[x.i]===x.q&&(series[x.i]??0)===x.series});
   }
   const steel=all.some(e=>e.i===5&&e.worn);
   const active=Number.isInteger(sword)&&SWORDS[sword]?sword:0;

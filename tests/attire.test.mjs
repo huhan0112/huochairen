@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import alea from 'alea';
 import {Game,NEUTRAL} from '../src/game.js';
-import {setLook,FULL_LOOK,TRAVEL,dressAxes} from '../src/drape.js';
+import {setLook,FULL_LOOK,TRAVEL,dressAxes,wheelMount} from '../src/drape.js';
 import {snapshot} from '../src/archive.js';
 import {FORMS,SWORDS} from '../src/weapons.js';
 import {characterData} from '../src/character-stats.js';
@@ -19,6 +19,34 @@ function clearGround(){
 const snapshotAt=g=>({...snapshot(g),updated:0});
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,[a,b].join(' vs '));
 const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
+
+test('汲水轮甲随胸廓换面，始终固定于脊背，翻滚与收势不改变握点',()=>{
+  const g=clearGround(),p=g.p;
+  p.style=10;setLook(p,2);
+  const sample=()=>{
+    const q=p.pose.display||p.pose,before=structuredClone([q.right,q.left,q.blade,q.L,q.R]);
+    const m=wheelMount(q),back=m.center.map((x,i)=>x-m.spine[i]);
+    const spine=q.neck.map((x,i)=>x-q.hip[i]),axes=dressAxes(q.c,q.c.chest);
+    close(hypot(...back),14*m.tuck);close(dot(back,spine),0);close(dot(back,axes.side),0);
+    assert.ok(dot(back,axes.front)<0);
+    assert.ok([m.depth,...m.axis,...m.up,...m.side,...m.anchors.flat()].every(Number.isFinite));
+    assert.deepEqual([q.right,q.left,q.blade,q.L,q.R],before);
+    return m;
+  };
+  for(const [mx,my] of [[0,-1],[0,1],[-1,0],[1,0]]){
+    const aim=Math.atan2(my,mx);
+    tick(g,86,{mx,my,aim});
+    const m=sample();
+    if(my)assert.ok(m.depth*my<0);
+    else assert.ok(m.axis[0]*mx<0);
+    for(const input of [{evade:'roll',mx,my,aim},{click:true,aim},{guard:true,aim},{}]){
+      tick(g,1,input);
+      for(let i=0;i<20;i++){tick(g,4,{aim});sample()}
+    }
+  }
+  p.wound=.16;
+  for(let i=0;i<24;i++){tick(g,1);sample()}
+});
 
 test('all 32 field looks keep the real weapon, formation, stats and v3 save identical',()=>{
   const g=clearGround(),p=g.p;
