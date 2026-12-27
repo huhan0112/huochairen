@@ -289,7 +289,7 @@ export function progress(c,g,pause=false,touch=false){
       c.restore();
     }
   }
-  if(!pause&&g.age<5.5&&!g.deathNotice&&!g.stats.downs){
+  if(!pause&&g.age<5.5&&!g.deathNotice&&!g.stats.downs&&!g.travel?.find){
     c.globalAlpha=ease(g.age,5.5,3.8);
     glow(c,0,-36,302,'#102827',.82,.083);
     text(c,touch?'按住挥剑  ·  点「弹」格挡  ·  阵亡重置等级和碎片':'左键挥剑  ·  右键弹反  ·  Shift 闪避  ·  T 山河图  ·  1 / 2 / 3 换武器',0,-36,14.5,pearl,numbers);

@@ -70,7 +70,7 @@ export class Ledger{
     this.tabs.forEach((b,n)=>{b.setAttribute('aria-selected',String(i===n));b.tabIndex=i===n?0:-1});
     this.list.setAttribute('aria-labelledby',this.tabs[i].id);
     this.list.dataset.chapter=id;
-    this.summary.textContent=i===0?'按远近排列，选择一处在山野中指路。':
+    this.summary.textContent=i===0?'选一处指路。已追踪的地点与家书去处排在前面。':
       i===1?'最近八十则相逢与收获。':i===2?'三片残拓拼成一景。鎏金宝箱可得本地金印。':'试游可直接前往据点、相逢之处或藏宝地。';
     this.count.textContent=i===0?'已完成 '+items.filter(v=>v.done).length+' / '+items.length:
       i===2?'成景 '+items.filter(v=>v.rubbings===3).length+' / 5　金印 '+items.filter(v=>v.stamp).length+' / 5':

@@ -144,6 +144,11 @@ nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hov
 .treasure small{font-family:var(--kai)}
 .treasure button>span:not(.medal){display:block;font:.86em/1.55 var(--book)}
 .treasure em{color:var(--red);font:.83em/1.52 var(--kai)}
+.treasure .gain,.treasure .loss,.treasure .same{font:bold .82em/1.5 var(--kai);margin-right:.65em}
+.treasure .gain{color:#08623c}.treasure .loss{color:#aa281c}.treasure .same{color:var(--muted)}
+.treasure button>.inspectGear{color:var(--jade);margin-top:.32em;text-decoration:underline;text-underline-offset:.25em}
+.treasure .inspectGear kbd{font-size:.86em;margin-right:.22em}
+.quiet .treasure>div{animation:none}
 .endBtns{display:flex;gap:1.18em;justify-content:center;align-items:center;flex-wrap:wrap;font:1em/1.2 var(--kai);border-top:1px solid var(--rule);padding-top:1em;margin-top:1.15em}
 .endBtns .red{padding:.5em 1em .67em}
 .resNotes{font-size:.89em;line-height:1.7;max-width:24em;margin:1.25em auto;color:#5c503f}
@@ -411,6 +416,9 @@ nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hov
 .decision{margin-top:1.09em;border-top:1px solid var(--rule)}
 .delta{display:flex;flex-wrap:wrap;gap:.2em 1em;min-height:3.12em;align-items:center;padding:.43em 0;color:#62523f;font-size:.9em;font-variant-numeric:tabular-nums}
 .fitActions{gap:.6em;margin-top:.25em}
+.fitActions .breakOne{color:#764225;font:.88em/1.3 var(--kai);padding:.7em .12em;white-space:nowrap;text-decoration:underline;text-underline-offset:.28em}
+.fitActions:has(.breakOne){gap:.28em}
+.room .fitting .fitActions:has(.breakOne) .red{padding-inline:.88em}
 .fitActions .red{font-size:1.27em;padding:.52em 1.31em .64em;color:#fff7e1}
 .fitActions .red:disabled{opacity:.84;background:#455e53}
 .roomFoot{border-top:1px solid var(--rule);padding:.97em .36em 0;min-height:2.3em;letter-spacing:.02em;flex:none}
@@ -513,7 +521,11 @@ nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hov
    visible independently from the general mixed-slot bonuses. */
 .pagination .family{font:1.05em/1.4 var(--kai);color:var(--jade);white-space:nowrap;min-height:1.85em}
 .fitting .passive{font-size:.93em;line-height:1.46;padding-top:.58em}
-.passive strong{font-weight:600}.passive span{float:right;font-size:.95em}
+.passive strong{font-weight:600}
+.schoolLine{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:0 .38em}
+.schoolLine span{font-size:.92em;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.schoolChange{white-space:nowrap}
+.passive p b{font-weight:400;color:var(--ink)}
 .passive p{font: .96em/1.42 var(--kai);margin:.13em 0 0;color:var(--muted)}
 .passive+.setInfo{margin-top:.62em}.passive+.setInfo h4{font-size:1.14em}
 .passive+.setInfo>div:first-child{margin-bottom:.31em}
@@ -717,6 +729,10 @@ nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hov
 #trade::backdrop{background:#16272180;backdrop-filter:blur(3px)}
 #trade p{margin:.72em 0 1em;font-size:1em}
 #trade h3{font-size:1.58em}
+.tradeItem{display:flex;align-items:center;gap:.56em}
+.tradeItem small{display:block;font:.54em/1.6 var(--kai);color:var(--muted)}
+.tradeItem .ink-medal{flex:none;width:2.25em;background:var(--rank-paper)}
+.tradeItem .ink-medal::after{display:none}
 .tradeSum{justify-content:flex-start;gap:.55em;padding:.63em 0;border-block:1px solid var(--rule);color:var(--jade);font:1.14em/1.4 var(--kai)}
 .tradeBtns{margin-top:1.35em;justify-content:flex-end;gap:1.7em}
 .tradeBtns .red{font-size:1.15em}
@@ -741,3 +757,24 @@ nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hov
 }
 
 @media(max-width:660px){#openMaterials{display:none}}
+
+/* Keep the current and proposed item aligned, including their quality seals. */
+.room .fitting .compareLead{gap:.62em;min-height:4.36em}
+.room .fitting .compareLead .medal{width:4.12em}
+.compareNames{min-width:0;flex:1;display:grid;gap:.32em}
+.compareLine{display:grid;grid-template-columns:2.9em minmax(0,1fr) auto;gap:.25em;align-items:center;color:var(--muted)}
+.compareLine>span{font-size:.86em;white-space:nowrap}
+.compareLine>b{font-weight:400}
+.room .fitting .compareLead .compareLine h3{font-size:1.17em;line-height:1.28;letter-spacing:0;color:var(--ink)}
+.compareLine>small{font:.79em/1.35 var(--kai);padding:.12em .25em;border:1px solid currentColor;white-space:nowrap}
+.compareLine.chosen>span{color:var(--jade)}
+.compareLine h3 .fresh{font-size:.63em}
+.pieceBonus .unchanged{font:.63em var(--kai);color:var(--muted);margin-left:.5em}
+@media(max-aspect-ratio:11/10),(max-width:675px) and (min-height:500px){
+  .room .fitting .compareLead{padding-top:1.85em}
+  .room .fitting:has(.compareLead) [data-list]{top:0}
+}
+@media(orientation:landscape) and (max-width:710px){
+  .room .fitting .compareLead .medal{display:none}
+  .fitting .bladeData b{font-size:.94em}
+}

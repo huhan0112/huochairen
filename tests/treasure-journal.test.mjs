@@ -85,6 +85,7 @@ test('宝箱图文只在入卷后出现，重试、重访与读档均沿用同�
   const open=game=>new Meeting(game,{site:s,...s},()=>write&&inspect(game));
   const m=open(g);
   assert.equal(m.choose('open').items,undefined);
+  assert.equal(m.choose('inspect').reward,undefined);
   assert.equal(j.chests.size,0);assert.equal(j.notes.size,0);
   write=true;
   const result=m.choose('retry'),gear=result.items.find(v=>v.kind==='gear');
@@ -92,12 +93,17 @@ test('宝箱图文只在入卷后出现，重试、重访与读档均沿用同�
   assert.equal(gear.name,byId(gear.id).name);assert.equal(gear.quality,byId(gear.id).q);
   assert.equal(gear.note,'新获');assert.equal(result.bloom,!g.fx.reduced);
   assert.equal(m.choose('open'),result);
-  m.close();
+  assert.ok(result.comparison.delta>0);
+  const saved=file(g);
+  assert.equal(m.choose('inspect').reward.id,gear.id);
+  assert.deepEqual(m.choose('inspect'),{closed:true});
+  assert.deepEqual(file(g),saved);
   for(const game of [g,restore(file(g))]){
     const replay=open(game);
     assert.equal(replay.model.bloom,false);assert.doesNotMatch(replay.model.body,/新获/);
     assert.deepEqual(replay.model.items.map(v=>[v.id,v.count]),result.items.map(v=>[v.id,v.count]));
     assert.match(replay.model.aside,/不再结算/);
+    assert.equal(replay.model.comparison,undefined);assert.equal(replay.choose('inspect'),replay.model);
     assert.equal(owned(game.travel.book,byId(gear.id)),1);
     assert.equal(game.jianghu.chests.size,1);replay.close();
   }

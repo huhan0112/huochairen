@@ -80,6 +80,7 @@ export class EventPanel{
             '<canvas class="badge" width="110" height="110" aria-hidden="true"></canvas></div>'+
           '<div class="copy"><h2></h2><p id="story"></p>'+
             '<ul class="rewards" aria-hidden="true" hidden></ul>'+
+            '<div class="comparison" hidden><span></span><b></b><strong></strong></div>'+
             '<div class="aside"><canvas width="76" height="76" aria-hidden="true"></canvas><strong></strong><span></span></div></div>'+
           '<nav aria-label="可选行动"></nav>'+
         '</section>'+
@@ -91,7 +92,7 @@ export class EventPanel{
     this.witness=q('.witness');this.eye=q('.witness canvas');this.eyeTitle=q('.witness b');this.eyeNote=q('.witness div div');
     this.figure=q('.figure');this.art=q('.art');this.badge=q('.badge');this.caption=q('h2');
     this.story=q('#story');this.aside=q('.aside');this.asideEye=q('.aside canvas');
-    this.rewards=q('.rewards');
+    this.rewards=q('.rewards');this.comparison=q('.comparison');this.seal=q('.seal');
     this.asideTitle=q('.aside strong');this.asideText=q('.aside span');this.back=q('.back');
     this.back.onclick=()=>this.dispatch('cancel');
     this.buttons=[];this.revision=0;
@@ -115,7 +116,7 @@ export class EventPanel{
   show(model){
     const fresh=!this.active,phase=model.phase,actions=model.actions||[];
     const signature=JSON.stringify([phase,model.event,model.place,model.who,model.title,model.body,
-      model.aside,model.actor,model.icon,model.status,model.witness,model.bloom,model.items,actions]);
+      model.aside,model.actor,model.icon,model.status,model.witness,model.bloom,model.items,model.comparison,model.seal,actions]);
     if(!fresh&&signature===this.signature)return;
     this.signature=signature;
     const state=eyes[model.witness]?model.witness:'';
@@ -132,6 +133,7 @@ export class EventPanel{
     this.phase=phase;this.state=state;this.actions=actions;this.ids=ids;this.event=model.event;
     this.scene.dataset.phase=phase;this.scene.dataset.eye=state;
     this.scene.classList.toggle('bloom',!!model.bloom);
+    write(this.seal,model.seal||'偶遇');
     write(this.heading,model.event||this.eventTitle);
     write(this.place,model.place||phases[phase]);
     write(this.caption,phase==='talk'&&model.who?model.who:model.title||model.who||phases[phase]);
@@ -140,6 +142,15 @@ export class EventPanel{
     this.story.classList.toggle('transcript',!!model.items?.length);
     this.rewards.hidden=!model.items?.length;
     this.rewards.replaceChildren(...(model.items||[]).map(rewardCard));
+    const diff=model.comparison,bar=this.comparison;
+    bar.hidden=!diff;
+    if(diff){
+      bar.dataset.tone=diff.delta>0?'gain':diff.delta<0?'loss':'same';
+      write(bar.querySelector('span'),'当前 · '+diff.current);
+      write(bar.querySelector('b'),'单件'+diff.label+(diff.delta?' '+diff.before+' →':' '+diff.after));
+      write(bar.querySelector('strong'),diff.delta?diff.after+(diff.delta>0?' ↑':' ↓'):'持平');
+    }
+    this.aside.classList.toggle('secondary',!!diff);
     write(this.back.querySelector('span'),phase==='warning'?'收手':phase==='result'?'合卷':'离开');
     this.witness.hidden=!witness;
     if(witness){
@@ -182,7 +193,7 @@ export class EventPanel{
       const b=this.button(i),action=a[i];b.hidden=!action;
       if(!action)continue;
       b.dataset.do=action.id;
-      const quiet=!action.danger&&(action.id==='cancel'||action.id==='leave')&&a.length>=3;
+      const quiet=!action.danger&&(action.id==='cancel'||action.id==='leave')&&(a.length>=3||a[0].id==='inspect');
       b.className=quiet?'quiet':action.danger?'danger':'';
       b.disabled=!!(action.disabled||action.danger&&this.locked);
       b.setAttribute('aria-keyshortcuts',String(i+1));

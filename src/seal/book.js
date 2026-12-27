@@ -3,7 +3,7 @@ import {SERIES} from '../catalogue.js';
 import {WISH_RATE} from '../workshop.js';
 import {gearIcon} from '../catalogue-icons.js';
 import {slotRect} from '../attire.js';
-import {qualities,trials,field,collection,slots,settle,filled,pct,LIMIT,goldMean,COOLDOWN,DROUGHT,DUPLICATES,MAX_CLEARS,empty,plainSeries,bestOutfit} from './loot.js';
+import {qualities,trials,field,collection,slots,settle,filled,pct,LIMIT,goldMean,COOLDOWN,DROUGHT,DUPLICATES,MAX_CLEARS,empty,plainSeries,bestOutfit,owned,pieceChange} from './loot.js';
 import {FittingRoom} from './fitting.js';
 import {amount,labels} from '../equipment.js';
 import {root} from './root.js';
@@ -21,10 +21,18 @@ const choose=(k,d)=>trials.map((t,j)=>'<button data-'+k+'="'+j+'"'+on(j===d)+'>'
 function oddsRow(t){
   return t.odds.map((r,i)=>'<td '+cssRank(i)+'>'+pct(r)+'</td>').join('');
 }
-export function rewardTile(item,index){
+export function rewardTile(item,index,{book,gear,series:styles}){
   const {i,q,pity,force,source,before,upgrade,name,series,duplicate}=item;
   const reason=pity?'传说保底':force?'补齐缺位':source==='首胜'?'首胜加赠':duplicate?'同款入囊':before<0?'新部位':upgrade?'品质提升':'新款入囊';
-  return `<div><button data-try-item="${index}" aria-label="查看${qs[q].name}${name}">${gearIcon(series,q,i)}<b>${name}</b><span ${cssRank(q)}>${qs[q].name} · ${stat(i,q)}</span><em>${reason}</em></button></div>`;
+  const present=owned(book,item)>0,worn=gear[i]===q&&styles[i]===series;
+  const {delta,change}=pieceChange(item,gear);
+  const effect=!present?'已分解':worn?'已穿戴':'单件 '+change;
+  const tone=!present||worn||!delta?'same':delta>0?'gain':'loss';
+  return `<div><button data-try-item="${index}" ${present?`aria-keyshortcuts="${index+1}"`:'disabled'}
+    aria-label="${present?'查看':''}${qs[q].name}${name}，${stat(i,q)}，${effect}，${reason}">
+    ${gearIcon(series,q,i)}<b>${name}</b><span ${cssRank(q)}>${qs[q].name} · ${stat(i,q)}</span>
+    <small class="${tone}">${effect}</small><em>${reason}</em>
+    ${present?`<span class="inspectGear"><kbd>${index+1}</kbd> 查看装备</span>`:''}</button></div>`;
 }
 // The real tally is read-only. Rolls below use an independent book and RNG.
 function wildProgress(b){

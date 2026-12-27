@@ -19,7 +19,7 @@ export const atShrine=g=>dist(g.p,nearest(g))<=REACH;
 export function mapleRoad(sound,save,leave){
   let el,api,field;
   const host={sound,get active(){return !!el&&!el.hidden},get blocked(){return !!save.blocked?.()},
-    enter(g,art,{type,numbers,where,guest}){
+    enter(g,art,{type,reward,numbers,where,guest}){
       field=g;
       if(!el){
         el=document.createElement('section');el.id='maple';el.setAttribute('aria-label','丹枫谷与行囊');
@@ -38,7 +38,7 @@ export function mapleRoad(sound,save,leave){
       api.enter({kit,field:g,passage:g.passage,showcase:!!g.showcase,level:g.run.level,base:baseOf(g.run),run:g.run.snapshot(),look:g.p.look,
         hp:g.p.hp,herbReason:()=>doseProblem(g,true),useHerb(after){
           return bagDrink(g,n=>{this.hp=g.p.hp;after?.(n)});
-        },sword:kit.sword,id:type?null:nearest(g).id,where,numbers,guest,reduced:g.fx.reduced,shakeScale:g.fx.shakeScale},type);
+        },sword:kit.sword,id:type?null:nearest(g).id,where,numbers,guest,reduced:g.fx.reduced,shakeScale:g.fx.shakeScale},type,reward);
     },
     key:e=>api.key(e),
     get screen(){return api},

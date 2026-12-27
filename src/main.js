@@ -75,16 +75,17 @@ async function boot(){
     expedition.open(g,art,type,{fromBag,paused:pause,guest:book.slot===null,shrine:()=>browse()});
   }
   road.openMaterials=()=>openBook(g.run.level>=30?'forge':g.run.level>=20?'wind':'goods',true);
-  function browse(type=null){
+  function browse(type=null,reward){
     if(!g||interrupted||road.active||expedition.active||ceremony||g.p.down||pause&&!type)return;
     if(!type&&!atShrine(g))return;
     if(!type&&g.p.action?.kind==='herb')return menu.toast('收药后再进入丹枫谷');
     flush();menu.dismiss();save();canvas.inert=true;
     touch?.update(false,false,false,false);
-    road.enter(g,art,{type,numbers,where:pause?'暂停':'山野',guest:book.slot===null});
+    road.enter(g,art,{type,reward,numbers,where:pause?'暂停':'山野',guest:book.slot===null});
   }
   const menu=gallery(book,play,sound,preview);
   const journey=new JourneyUI({game:()=>g,save,flush,draw,sound,toast:(...args)=>menu.toast(...args),
+    inspect:reward=>browse('bag',reward),
     images:storyArt&&{...storyArt,garden:art.garden,scenery:landscape.story},blocked:()=>blocked||interrupted,
     battle(site){
       if(g.p.down||g.run.choices||pause||interrupted||!g.jianghu||g.jianghu.done(site))return;

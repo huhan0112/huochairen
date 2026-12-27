@@ -1,23 +1,46 @@
-import {slots,qualities} from './seal/loot.js';
+import {slots,qualities,FIND_SECONDS} from './seal/loot.js';
+import {drawDrop,preloadDrops} from './catalogue-icons.js';
 import {ease,clamp} from './math.js';
 
-// The loot has already been credited and saved. This label is disposable.
+const prepared=new WeakSet();
+// This is a transient view of a real stack. Opening the bag and inspecting
+// a piece own the selection and read state, independently of this timer.
 export function drawFind(c,g,touch=false){
   const drop=g.travel.find;if(!drop)return;
   const t=g.time-drop.when;
-  if(t>=4.4){g.travel.find=null;return}
+  if(t>=FIND_SECONDS||drop.id&&!g.travel.book.unseen.has(drop.id)){g.travel.find=null;return}
+  if(g.p.down||g.deathNotice>0)return;
   const rank=qualities[drop.q],item=drop.name?drop:slots[drop.i],w=c.canvas.width,h=c.canvas.height;
-  const s=Math.min(w/343,Math.max(w/1500,Math.min(h/720,1.8),.95));
+  const hasArt=Number.isInteger(drop.series);
+  if(hasArt&&!prepared.has(drop)){prepared.add(drop);preloadDrops([drop])}
+  const s=Math.min(w/340,Math.max(w/1500,Math.min(h/720,1.8),.95));
   c.save();c.resetTransform();
-  const y=h-Math.max(68*s,h*(touch?.255:.13))-(g.fx.reduced?0:12*s*ease(t,0,.27));
-  c.translate(w/2,y);c.scale(s,s);c.globalAlpha=ease(t,0,.115)*ease(t,4.4,3.55);
+  const y=h-Math.max(100*s,h*(touch?.255:.14))-(g.fx.reduced?0:12*s*ease(t,0,.27));
+  c.translate(w/2,y);c.scale(s,s);c.globalAlpha=ease(t,0,.115)*ease(t,FIND_SECONDS,FIND_SECONDS-.85);
   const wash=c.createLinearGradient(-165,0,165,0);
-  for(const [u,col] of [[0,'#19272100'],[.12,'#172521ed'],[.88,'#172521ed'],[1,'#19272100']])wash.addColorStop(u,col);
-  c.fillStyle=wash;c.fillRect(-165,-18,330,36);
-  c.fillStyle=rank.light;c.textAlign='center';c.textBaseline='middle';
-  c.font='18px KaiTi,serif';c.fillText(rank.name+' · '+item.name,-53,0,161);
-  c.fillStyle='#fff0cc';c.font='15px KaiTi,serif';c.fillText(touch?'枫露草 ×1':'枫露草 ×1  Tab',86,0);
-  c.fillStyle=rank.light;c.fillRect(-113,17,226*clamp(1-t/4.4),1);
+  for(const [u,col] of [[0,'#19272100'],[.08,'#172521f5'],[.92,'#172521f5'],[1,'#19272100']])wash.addColorStop(u,col);
+  c.fillStyle=wash;c.fillRect(-165,-29,330,58);
+  c.textAlign='center';c.textBaseline='middle';
+  // Keep the full blade and hilt inside the same quality paper as the bag.
+  c.save();c.translate(-114,0);
+  c.fillStyle=rank.paper;c.fillRect(-22,-22,44,44);
+  c.strokeStyle=rank.ink;c.lineWidth=1;c.strokeRect(-20.5,-20.5,41,41);
+  if(!hasArt||!drawDrop(c,drop.series,drop.q,drop.i,drop.i===5?40:37)){
+    c.fillStyle=rank.ink;c.font='bold 16px KaiTi,serif';c.fillText(rank.name,0,1);
+  }
+  c.restore();
+  c.textAlign='left';c.fillStyle=rank.light;
+  c.font='bold 19px KaiTi,serif';c.fillText(item.name,-80,-10,144);
+  c.font='15px KaiTi,serif';c.fillText(rank.name,-80,12);
+  c.fillStyle='#fff0cc';c.fillText('·  枫露草 ×1',-43,12,104);
+  c.fillStyle='#ffe8b650';c.fillRect(73,-16,1,32);
+  c.textAlign='center';c.fillStyle='#fff0cc';
+  if(!touch){
+    c.strokeStyle='#ffe8b6ad';c.lineWidth=1;c.strokeRect(88.5,-20.5,39,20);
+    c.font='bold 14px Georgia,serif';c.fillText('Tab',108,-10);
+  }else c.fillText('行囊',108,-10);
+  c.font='15px KaiTi,serif';c.fillText(touch?'查看':'定位',108,12);
+  c.fillStyle=rank.light;c.fillRect(-136,28,272*clamp(1-t/FIND_SECONDS),1);
   c.restore();
 }
 

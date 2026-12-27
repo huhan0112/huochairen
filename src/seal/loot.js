@@ -1,7 +1,7 @@
 // All per-item weights use basis points. A roll chooses quality first. Slot
 // protection never rerolls quality. This module does not import the archive.
 import {piece,SERIES} from '../catalogue.js';
-import {kit,bonus} from '../equipment.js';
+import {kit,bonus,labels,amount} from '../equipment.js';
 import {RANKS} from '../growth.js';
 
 export const qualities=RANKS.map((r,i)=>({...r,ink:['#5f5646','#206589','#7b4784','#ad5514'][i],
@@ -20,11 +20,20 @@ export const field=[
   {name:'野外精英',chance:200,odds:[7800,2000,190,10]}
 ];
 export const LIMIT=60, COOLDOWN=45, DROUGHT=180, DUPLICATES=2;
+export const FIND_SECONDS=4.4;
 export const WISH_RATE=.8;
 export const MAX_CLEARS=1+(kit.length-2)*(DUPLICATES+1);
 export const slots=kit.map((k,i)=>({...k,values:[k.value,...[
   [3,5,7],[10,16,24],[2,3,4],[2,3,5],[2,3,4],[5,8,12]
 ][i]]}));
+// Reward cards compare a single slot. The fitting room applies set bonuses,
+// caps and blade multipliers to the whole proposed outfit separately.
+export function pieceChange({i,q},gear){
+  const {values,stat}=slots[i],before=values[gear[i]]??0,after=values[q];
+  const delta=after-before;
+  return {label:labels[stat],before:amount(stat,before),after:amount(stat,after),
+    delta,change:delta?amount(stat,delta)+(delta>0?' ↑':' ↓'):'持平'};
+}
 export const pct=bp=>Number((bp/100).toFixed(4))+'%';
 const six=fn=>Array.from({length:6},(_,i)=>fn(i));
 export const empty=()=>six(()=>-1);

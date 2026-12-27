@@ -120,6 +120,15 @@ p { margin-top: .34em; letter-spacing: .014em; line-height: 1.58; white-space: p
 }
 .rewards strong { color: #70411e; font: bold .96em Georgia,serif }
 .rewards small { display: block; font: .77em/1.4 KaiTi,serif }
+.comparison {
+  display: flex; align-items: baseline; gap: .3em .85em; flex-wrap: wrap;
+  font: .89em/1.45 KaiTi,STKaiti,serif; padding-top: .13em; color: #694f33;
+}
+.comparison b { font-weight: 400; color: var(--ink) }
+.comparison strong { font-size: 1.06em; white-space: nowrap }
+.comparison[data-tone=gain] strong { color: #08623c }
+.comparison[data-tone=loss] strong { color: #aa281c }
+.aside.secondary { margin-top: .14em; font-size: .77em; color: #6b583c }
 .token,.token .medal { display: grid; place-items: center; width: 100%; aspect-ratio: 1 }
 .token { background: #dbe7d39c; border-radius: .13em }
 .token .ink-medal { background: var(--rank-paper); border: 1px solid var(--tint); border-radius: inherit }

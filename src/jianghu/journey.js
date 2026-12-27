@@ -30,8 +30,8 @@ const tours=scenarios();
 // Event conversations freeze enemies and the encounter clocks. Witnesses
 // still look around. Ledger, pause, hidden tab and battle freeze both.
 export class JourneyUI{
-  constructor({game,save,flush,toast,battle,sound,draw,images,blocked=()=>false}){
-    Object.assign(this,{game,save,flush,toast,battle,sound,draw});
+  constructor({game,save,flush,toast,battle,inspect,sound,draw,images,blocked=()=>false}){
+    Object.assign(this,{game,save,flush,toast,battle,inspect,sound,draw});
     this.panel=new EventPanel({choose:id=>this.choose(id)});
     this.story=new StoryScreen({images,sound,blocked,send:(id,after)=>this.choose(id,after)});
     this.ledger=new Ledger({close:()=>this.close(),track:id=>this.track(id),visit:id=>this.visit(id)});
@@ -77,7 +77,10 @@ export class JourneyUI{
     if(s.kind==='guard')s.id=entry.id;
     if(s.kind==='cave'||s.kind==='cache')s.revealedAt=g.time;
     j.visit=s;j.tracked=null;j.bloom=j.activity=j.lamps=null;
-    j.notes.delete(s.id);j.clears.delete(s.id);j.progress.delete(s.id);
+    // Returning to the kite after delivery plays the epilogue in the tour too.
+    const epilogue=s.kind==='field'&&j.notes.get(s.id)?.code==='letter'&&j.notes.has('letter:reply');
+    if(!epilogue)j.notes.delete(s.id);
+    j.clears.delete(s.id);j.progress.delete(s.id);
     j.chests.delete(s.id);j.social.delete(s.id);j.pendingWishes.delete(s.id);
     if(s.kind==='field'&&j.hasLetter()){j.letter=false;j.notes.delete('story_field')}
     if(s.kind==='forest'&&j.notes.has('letter:reply'))j.notes.delete('letter:reply');
@@ -117,6 +120,7 @@ export class JourneyUI{
       return;
     }
     if(value?.battle){this.close();this.battle(value.battle);return}
+    if(value?.reward){this.close();this.inspect(value.reward);return}
     if(value?.closed){this.close();return}
     if(this.story.active&&after){after(value);this.story.draw(true);return}
     if(this.story.active)this.story.hide();

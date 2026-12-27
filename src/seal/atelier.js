@@ -143,8 +143,9 @@ export class Atelier{
     this.paint();
     this.room.notify(saved?message:'变更仅在本次游玩生效，请检查存档或存储空间');
   }
-  confirm(mode){
-    const x=this.chosen,b=this.book,isBuy=mode==='buy',id=mode==='all'?undefined:x.id;
+  confirm(mode,x=this.chosen){
+    if(this.pending)return;
+    const b=this.book,isBuy=mode==='buy',id=mode==='all'?undefined:x.id;
     const info=isBuy?exchangeInfo(b,id):mode==='one'?singleInfo(b,id,this.loadout):salvageInfo(b);
     if(!info.ok){this.room.notify(info.message);return}
     const dlg=$('trade');
@@ -154,7 +155,8 @@ export class Atelier{
       '分解 '+n(info.count)+' 件重复装备，每款至少保留一件。':
       (owned(b,x)===1?'这是最后一件，分解后无法穿戴，仍可幻化。':'分解 1 件，保留 '+n(owned(b,x)-1)+' 件。');
     this.pending={mode,b,id};
-    dlg.innerHTML='<h3 id="tradeTitle">'+title+'</h3><p id="tradeText">'+line+'</p><div class="tradeSum">'+crystal+'墨晶　'+n(b.crystals)+'　→　'+n(b.crystals+delta)+'</div><div class="tradeBtns"><button data-no>取消</button><button data-yes class="red">'+(isBuy?'确认兑换':'确认分解')+'</button></div>';
+    const heading=mode==='all'?title:`<span class="tradeItem">${icon(x)}<span>${title}<small>${qualities[x.q].name} · ${labels[x.i]} · ${x.look}</small></span></span>`;
+    dlg.innerHTML='<h3 id="tradeTitle">'+heading+'</h3><p id="tradeText">'+line+'</p><div class="tradeSum">'+crystal+'墨晶　'+n(b.crystals)+'　→　'+n(b.crystals+delta)+'</div><div class="tradeBtns"><button data-no>取消</button><button data-yes class="red">'+(isBuy?'确认兑换':'确认分解')+'</button></div>';
     dlg.showModal();dlg.querySelector('[data-no]').focus({preventScroll:true});
   }
   cancel(){
@@ -175,7 +177,16 @@ export class Atelier{
     let saved=false;
     try{saved=!!this.sample||this.room.refresh(true)!==false}
     finally{if(!saved)Object.assign(b,previous)}
-    this.paint();this.room.notify(saved?info.message:'保存失败，行装与墨晶均未变动，请重试');
+    if(this.active)this.paint();
+    else if(saved){
+      // Stay in the same bag/filter. Removing the last copy may select another
+      // stack, which must not mark that new selection as read.
+      this.room.collect();
+      const stillHere=owned(b,byId(id))>0;
+      this.room.render(stillHere,false);
+      if(!$('room').classList.contains('detail'))this.room.focusEntry();
+    }
+    this.room.notify(saved?info.message:'保存失败，行装与墨晶均未变动，请重试');
   }
   command(k){
     if(this.pending){

@@ -92,13 +92,31 @@ async function tour(browser,mode,viewport){
           }
           await shot(missing?'missing-plate':'chest');
         }
-        const before=await count();await press('Escape');await press('f');
+        const before=await count(),gear=items.find(v=>v.kind==='gear');
+        const inspect=panel.locator('nav [data-do=inspect]:visible');
+        assert.equal(await inspect.count(),gear?1:0);
+        if(gear&&!missing){
+          const worn=()=>p.evaluate(()=>[ink.g.travel.gear,ink.g.travel.series,ink.g.travel.sword]);
+          const actual=await worn();
+          assert.match(await panel.locator('.comparison').innerText(),/↑|↓|持平/);
+          if(name==='紫金宝箱')await inspect.click();else await press('1');
+          await p.locator('#page[data-scene=bag][data-ready="1"]').waitFor();
+          assert.equal(await p.locator('#pockets [aria-pressed=true]').getAttribute('data-entry'),gear.id);
+          assert.equal(await p.locator('#fitting').getAttribute('data-entry'),gear.id);
+          assert.ok((await p.locator('.compareNames').innerText()).includes(gear.name));
+          assert.deepEqual(await worn(),actual);assert.deepEqual(await count(),before);
+          assert.equal(await p.evaluate(id=>ink.g.travel.book.unseen.has(id),gear.id),false);
+          if(name==='紫金宝箱')await shot('chest-comparison');
+          await press('Tab');
+        }else await press('Escape');
+        await press('f');
         await cards.first().waitFor();
+        assert.equal(await inspect.count(),0);
         assert.equal(await panel.locator('.bloom').count(),0);
         assert.match(await panel.locator('.aside').innerText(),/不再结算/);
         assert.doesNotMatch(await panel.locator('.rewards').innerText(),/新获/);
         assert.deepEqual(await count(),before);await press('Escape');
-        checks.push(name+(missing?'缺图回退、品质、数量与重访':'图文、数量与重访'));
+        checks.push(name+(missing?'缺图回退、品质、数量与重访':gear?'开箱、直达对比、未自动穿戴和重访':'图文、数量与重访'));
       }
     }
     assert.deepEqual(await saves(),[]);

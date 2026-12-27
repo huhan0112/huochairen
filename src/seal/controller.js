@@ -55,18 +55,19 @@ function goBack(){
   if(!host)return home();
   if(scene==='bag'||scene==='loot'){
     if(prior==='away')return exit();
-    if(prior==='won'||prior==='lost')return setScene(prior);
+    if(prior==='won'&&g?.reward)return renderSummary(true);
+    if(prior==='lost')return setScene(prior);
     return home();
   }
   if(scene==='art')return home();
   exit();
 }
-function enter(travel,type){
+function enter(travel,type,reward){
   state.travel=travel;state.book=travel.kit.book;state.sword=travel.sword;state.gear=travel.kit.gear.slice();state.series=travel.kit.series.slice();
   state.d=travel.level>=trials[travel.kit.lastTier??0].level?(travel.kit.lastTier??0):0;finished=false;reduced=travel.reduced;
   $('sound').textContent=sound.muted?'静音':'声音开';$('sound').setAttribute('aria-pressed',!sound.muted);
   $('openMaterials').hidden=!host?.openMaterials||travel.showcase||type!=='bag';
-  if(type){prior='away';setScene(type);paperBook.show(type)}else home();
+  if(type){prior='away';setScene(type);paperBook.show(type,reward)}else home();
 }
 function allowed(d){
   const t=state.travel;
@@ -193,7 +194,7 @@ function renderSummary(won){
     materialIcon()+'</span>另得枫露草 ×1 · '+(host?'此树游历 90 秒后复苏':'点选装备查看。'):'失守不消耗首胜和保底。';
   $('result').innerHTML='<span class="serial">丹 枫 谷　/　'+g.rule.name+'</span><h2>'+title+'</h2>'+
     '<p class="summary">'+t+' 秒　·　斩敌 '+g.stats.killed+'　·　受击 '+g.stats.hurt+'　·　闪避 '+(g.stats.rolls+g.stats.dashes)+'</p>'+
-    (won?'<div class="treasure">'+items.map(rewardTile).join('')+'</div>':
+    (won?'<div class="treasure">'+items.map((item,i)=>rewardTile(item,i,state)).join('')+'</div>':
       '<p class="resNotes">'+(moveName[g.lastInjury]?'败于'+moveName[g.lastInjury]+'　·　':'')+
        (advice[g.lastInjury]||'看清对手起势，趁收招时回身接剑。')+'</p>')+
     '<p class="note">'+note+'　'+(g.tier===2?'烬印计数 '+state.book.dry+' / '+LIMIT:'已集齐 '+filled(state.book.best)+' / 6 部位')+'</p>'+
@@ -370,6 +371,11 @@ function bind(){
     if(e.repeat){if(k==='Enter'||k==='Space'||k==='Tab')e.preventDefault();return}
     if(scene==='paused'){if(k==='Escape'||k==='KeyP'||k==='Tab'){e.preventDefault();resume()}return}
     if(scene==='bag'&&paperBook.room.key(k)){e.preventDefault();return}
+    if(scene==='won'&&/^(Digit|Numpad)[12]$/.test(k)){
+      e.preventDefault();
+      $('result').querySelector(`[data-try-item="${+k.slice(-1)-1}"]`)?.click();
+      return;
+    }
     if(k==='Escape'||k==='Tab'&&['bag','loot'].includes(scene)){e.preventDefault();goBack();return}
     if(host&&scene==='won'&&k==='KeyF'){e.preventDefault();exit();return}
     if(k==='KeyF'&&['home','won','lost'].includes(scene)){e.preventDefault();start();return}

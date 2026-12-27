@@ -1,6 +1,10 @@
 import {dist} from '../math.js';
 import {STORIES,GUARDS,TITLES,isTreasure,isGuard,title,symbol,regionName,rankName} from './routes.js';
 import {merchant,attitude,directions} from './reputation.js';
+import {byId,piece} from '../catalogue.js';
+import {owned,pieceChange} from '../seal/loot.js';
+import {SWORDS} from '../weapons.js';
+import {letterScene,letterClue} from './letter.js';
 
 const act=(id,label,note='',more={})=>({id,label,note,...more});
 const leave=act('cancel','离开');
@@ -45,7 +49,7 @@ export class Meeting{
   }
   start(){
     const {s,j,p}=this,part=p.part;
-    if(part==='deliver')return this.set('talk','松下重逢','「这线结，是我教她打的。」行脚人望着你手里的信。',[act('reply','交给他','交付家书'),leave],{icon:'item-3'});
+    if(part==='deliver'&&j.hasLetter())return this.offerLetter();
     if(j.done(s))return this.summary(j.notes.get(s.id).code,true);
     if(isGuard(s)&&!j.clears.has(s.id)&&s.kind!=='raid'){
       const rule=GUARDS[s.zone],rank=j.rank(s);
@@ -54,7 +58,7 @@ export class Meeting{
     }
     if(isTreasure(s)&&(s.kind!=='raid'||j.clears.has(s.id))){
       return this.set('choice',TITLES[s.tier],s.kind==='cache'||s.kind==='cave'?'碎石下露出一只沾着泥土的箱子。锁扣已经锈松。':
-        j.clears.has(s.id)?'守卫已经散去。箱中物仍在，随时可取。':'草叶被风吹开，露出一只无人看管的旧箱。',[act('open','打开宝箱','收入行囊'),leave],{icon:'chest-'+s.tier+'-closed'});
+        j.clears.has(s.id)?'守卫已经散去。箱中物仍在，随时可取。':'草叶被风吹开，露出一只无人看管的旧箱。',[act('open','打开宝箱','收入行囊'),leave],{icon:'chest-'+s.tier+'-closed',seal:'拾遗'});
     }
     if(s.kind==='road')this.witness=j.witnessed(this.g);
     const [heading,body]=lines[s.kind];
@@ -102,15 +106,37 @@ export class Meeting{
       [act('take','仍要私取','记下此刻的目击结果',{danger:true}),act('cancel','收手','不留下记录')],
       {aside:'以按下确认时的视线为准。收手后仍可回来。'});
   }
+  offerLetter(ask=false){
+    const page=(ask?letterClue:letterScene)(this.j,this.s,this.g.travel.book.herbs>0);
+    if(!page)return this.close();
+    return this.set('talk',page.title,page.body,page.actions,{icon:'item-3',seal:'家书',aside:page.aside});
+  }
   summary(code,again=false){
     const key=code==='reply'?'letter:reply':this.id,result=this.j.describe(key,code,again);
     const witness=code==='exposed'?'exposed':code==='kept'?'unseen':null;
     const letter=code==='fire'&&this.j.hasLetter();
-    const chest=this.j.chests.get(key),actions=letter?[act('reply','交付家书')]:merchant(this.s)?[ask]:[];
-    const aside=again?isTreasure(this.s)&&code!=='passage'?'已取 · 原物已入行囊，本次不再结算。':'此事已记入江湖纪事，本次不再结算。':
+    const chest=this.j.chests.get(key),actions=letter?[act('offer','取出家书','给他看信封上的斜松')]:merchant(this.s)?[ask]:[];
+    if(code==='letter'&&this.j.hasLetter()&&this.j.letterHearth(this.g)){
+      actions.push(act('follow_letter','去找借火人','指路至松风林'));
+    }
+    if(code==='letter'&&again&&this.j.notes.has('letter:reply')){
+      return this.set('talk','「他用小指解的，对不对？」','寻鸢人没等你答，就把新线也打了个圈。风一来，第二只纸鸢便从她掌心飞了出去。',[done],
+        {seal:'回音',icon:'item-10',aside:'家书已送达。按 L 在「江湖纪事」回看。'});
+    }
+    const gear=!again&&byId(chest?.itemId),kit=this.g.travel;
+    let comparison;
+    if(gear&&owned(kit.book,gear)){
+      const i=gear.i,worn=piece(kit.series[i],kit.gear[i],i);
+      const current=worn?.name??(i===5?SWORDS[kit.sword].name:'未穿戴');
+      comparison={current,...pieceChange(gear,kit.gear)};
+      actions.push(act('inspect','查看装备','行囊中试穿'));
+    }
+    const aside=code==='letter'?(this.j.demo?'按 L，去「江湖试游」选「借火人」。':'到松风林替行脚人添柴，再把信交给他。'):
+      code==='reply'?'下次经过芦花原，记得告诉寻鸢人。':
+      again?isTreasure(this.s)&&code!=='passage'?'已取 · 原物已入行囊，本次不再结算。':'此事已记入江湖纪事，本次不再结算。':
       chest?.crystals?'墨晶可在工坊兑换行装。按 L 查看地方小景。':letter?'怀中的家书正等着交给他。':'合卷后按 L，可在「江湖纪事」回看。';
     return this.set('result',result.name,result.detail,[...actions,done],
-      {icon:result.icon,actor:null,witness,items:result.items,
+      {icon:result.icon,actor:null,witness,items:result.items,comparison,seal:chest?(again?'已取':'拾遗'):null,
         aside:result.complete?'此地已收齐。'+aside:aside,bloom:!!chest&&!again&&!this.g.fx.reduced});
   }
   askRoad(answer=directions(this.j,this.g,this.s)){
@@ -151,6 +177,18 @@ export class Meeting{
       case 'risk':return this.warning();
       case 'take':id=this.witness==='watched'?'exposed':'kept';break;
       case 'enter':this.close();return {battle:s};
+      case 'offer':return this.offerLetter();
+      case 'read_knot':return this.offerLetter(true);
+      case 'follow_letter':{
+        const hearth=j.letterHearth(g);
+        if(!hearth)return this.model;
+        j.tracked=hearth;return this.close();
+      }
+      case 'inspect':{
+        const reward=byId(j.chests.get(s.id)?.itemId);
+        if(!reward||!owned(g.travel.book,reward))return this.model;
+        this.close();return {reward};
+      }
       case 'open':id=j.loot(s);break;
       case 'unravel':return this.next(1,'西边近处是药包，向东沿字纸走到尽头是家书。取一端，另一端就会随风而去。');
       case 'rubbing':{
