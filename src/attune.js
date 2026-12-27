@@ -1,4 +1,6 @@
 import {skillFor} from './skills.js';
+import {injuryName} from './scroll-record.js';
+import {glanceable} from './riposte.js';
 import {barrier,progressLabel,volumeAt} from './realms/journey.js';
 import {RANKS,GIFTS,preview,need} from './growth.js';
 import {PI,TAU,cos,sin,max,min,clamp,frac,ease,mix,hypot,DEPTH,HERO_SCALE} from './math.js';
@@ -289,17 +291,24 @@ export function progress(c,g,pause=false,touch=false){
       c.restore();
     }
   }
-  if(!pause&&g.age<5.5&&!g.deathNotice&&!g.stats.downs&&!g.travel?.find){
+  // Tour stops use this row for their own interaction and travel hints.
+  if(!pause&&g.age<5.5&&!g.jianghu?.demo&&!g.deathNotice&&!g.stats.downs&&!g.travel?.find){
     c.globalAlpha=ease(g.age,5.5,3.8);
     glow(c,0,-36,302,'#102827',.82,.083);
     text(c,touch?'按住挥剑  ·  点「弹」格挡  ·  阵亡重置等级和碎片':'左键挥剑  ·  右键弹反  ·  Shift 闪避  ·  T 山河图  ·  1 / 2 / 3 换武器',0,-36,14.5,pearl,numbers);
     c.globalAlpha=1;
   }
-  if(g.deathNotice>0){
+  if(g.deathNotice>0&&!pause){
+    const mode=g.scroll?'普通画卷':'临时试游';
+    const counter=glanceable(g.lastInjury)?(touch?'临击点「弹」':'临击按右键弹反'):(touch?'点「冲」闪避':'按 Shift 闪避');
     c.globalAlpha=clamp(g.deathNotice/.48);
-    c.shadowBlur=5*s;
-    glow(c,0,-103,236,'#102827',.85,.24);
-    text(c,'普通画卷  ·  墨散重生  ·  回到 1 级',0,-103,25,pearl,brush);
+    c.shadowBlur=0;
+    glow(c,0,-106,345,'#102827',.94,.26);
+    glow(c,0,-106,298,'#102827',.87,.23);
+    c.shadowColor='#071c1b';c.shadowBlur=4*s;
+    text(c,mode+'  ·  墨散重生',0,-134,24,pearl,brush);
+    text(c,'回到 1 级  ·  保留行囊、地图与突破',0,-104,15,pearl,numbers);
+    text(c,'最后一击　'+injuryName(g.lastInjury)+'  ·  '+counter,0,-79,15,gold,numbers,600);
   }
   if(pause){
     c.resetTransform();c.globalAlpha=1;c.fillStyle='#081e22a8';c.fillRect(0,0,w,h);

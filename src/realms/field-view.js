@@ -29,7 +29,14 @@ export function relic(b,i){
   return `<span class="icon token" role="img" aria-label="${b.rooms[i][1]}" style="background-position:${i*50}% ${books.indexOf(b)*100}%"></span>`;
 }
 export function displayRelics(node){
-  if(!node.style.getPropertyValue('--relics'))node.style.setProperty('--relics',`url("${relics}")`);
+  // The embedded atlas is too large for a CSS custom property in Chromium.
+  // Attach one direct rule to the persistent shadow root, outside #main.
+  const root=node.getRootNode();
+  if(root.querySelector('style[data-relics]'))return;
+  const sheet=document.createElement('style');
+  sheet.dataset.relics='';
+  sheet.textContent=`.icon.token{background-image:url("${relics}")}`;
+  root.append(sheet);
 }
 export function gateStatus(g,b){
   const x=g.passage.volumes[b.id];
@@ -39,6 +46,25 @@ export function gateStatus(g,b){
   if(g.run.level<b.level)return b.level+' 级开启';
   if(x.elapsed<0)return '发现入口后开放五分钟';
   return fmtTime(secondsLeft(x))+(opened(x)?' 后闭门':' 后开门');
+}
+// Only committed first clears are coloured in. A win awaiting a successful
+// write still belongs to the current room, even when every enemy is down.
+export function realmProgress(host){
+  const b=host.visit.book,x=host.pass.volumes[b.id],current=host.game.room;
+  const stamps=b.rooms.map(([room,name,n],i)=>{
+    const taken=count(x,b,i)>0,here=i===current;
+    const label=taken?(host.options.guest?'已取得':'已入卷'):here?
+      (host.scene==='unwritten'?'待保存':host.scene==='lost'?'可重试':'本关'):
+      i===nextRoom(x)?'下一关':'未过关';
+    return `<li class="${taken?'taken':here?'here':'later'}"${here?' aria-current="step"':''}>
+      <span>${room}</span>${relic(b,i)}<span>${name} ×${n}</span><b>${label}</b></li>`;
+  }).join('');
+  return `<ol class="realmProgress" aria-label="三关首胜信物">${stamps}</ol>`;
+}
+export function returnNotice(host){
+  const b=host.visit.book,x=host.pass.volumes[b.id],room=b.rooms[nextRoom(x)];
+  const gate=opened(x)?'山门尚开，'+fmtTime(secondsLeft(x))+' 后闭门':'山门已闭，'+fmtTime(secondsLeft(x))+' 后再开';
+  return `<p class="returnNotice">${gate}。${host.scene==='lost'?'重试不限时':'继续挑战不受闭门影响'}。<br>退回山野后，再入关从「${room[0]}」重打。${host.options.guest?'试游不存档。':''}</p>`;
 }
 export function realmLedger(host,main,b,btn){
   const g=host.field,p=g.passage,x=p.volumes[b.id],hero=g.run;

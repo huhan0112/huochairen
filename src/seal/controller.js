@@ -35,17 +35,18 @@ let guard=0,unsealTime=0,interrupted=false,paintRevision=0,retry=0;
 // The battle only draws to this canvas. Let the browser accelerate full-screen
 // cloud, terrace and wash compositing. Keep the context-loss recovery below.
 const context=()=>$('play').getContext('2d',{alpha:false});
+const flight=$('dropFlight');
 let procession,scenery,elapsed=0,idle=0,passageRaf=0,lastSceneFrame=null;
 let prior='home',finished=false;
 const keys=new Set(),paperBook=new Book(state,(onlyBook=false)=>{
   let saved=true;
   if(host){
     if(onlyBook)saved=host.archiveKit(state.travel);
-    else host.equip(state.gear,state.travel,state.series);
+    else if(!host.equip(state.gear,state.travel,state.series))return false;
   }
   if(procession)procession.cast(state);
   refresh();return saved;
-},notice);
+},notice,()=>art??host?.art);
 const active=()=>!host||host.active;
 function exit(){
   if(!host)return home();
@@ -84,6 +85,9 @@ function resetInput(){
 }
 function setScene(s){
   if(scene==='bag')paperBook.room.close();
+  if(scene==='settling'&&s!=='settling'){
+    flight.hidden=true;flight.width=flight.height=0;
+  }
   scene=s;$('page').dataset.scene=s;$('page').classList.toggle('quiet',reduced);
   $('crossing').hidden=s!=='intro';
   $('gate').hidden=s!=='home';$('returnArt').hidden=s!=='art';
@@ -203,11 +207,15 @@ function renderSummary(won){
   refresh();
 }
 function reveal(elapsed){
-  draw();
-  const items=g.reward;
-  $('announce').classList.add('in');
-  hudText('announce',items.length>1?'枫印已成　·　首胜双礼':'枫印已成　·　'+qualities[items[0].q].name+'行装');
-  treasureFlight(view,items,Math.min(1,elapsed/580),reduced,atlas);
+  if(scene!=='settling')return;
+  // run() already painted the final battle frame. Only the drops move.
+  const {width,height}=view.c.canvas;
+  if(flight.width!==width||flight.height!==height){
+    flight.width=width;flight.height=height;
+  }
+  const c=flight.getContext('2d');
+  c.clearRect(0,0,width,height);
+  treasureFlight(c,view,g.reward,Math.min(1,elapsed/580),reduced,atlas);
 }
 function finish(){
   finished=true;
@@ -219,6 +227,9 @@ function finish(){
   if(reduced||manual&&!gameArgs.has('reveal'))return renderSummary(true);
   preloadDrops(g.reward);
   setScene('settling');unsealTime=performance.now();
+  flight.hidden=false;
+  $('announce').classList.add('in');
+  hudText('announce',g.reward.length>1?'枫印已成　·　首胜双礼':'枫印已成　·　'+qualities[g.reward[0].q].name+'行装');
   function animate(ts){
     if(scene!=='settling')return;
     const elapsed=Math.max(0,ts-unsealTime);

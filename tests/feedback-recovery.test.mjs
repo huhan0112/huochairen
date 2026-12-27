@@ -10,7 +10,8 @@ import {STEP} from '../src/math.js';
 import {Passage} from '../src/passage.js';
 import {admit} from '../src/realms/challenge.js';
 import {books,count} from '../src/realms/scrolls.js';
-import {newScroll} from '../src/scroll-record.js';
+import {injuryName,newScroll} from '../src/scroll-record.js';
+import {lifeText} from '../src/scroll-ui.js';
 import {addPiece,owned,unlocked} from '../src/seal/loot.js';
 import {SealTrial} from '../src/seal/trial.js';
 import {commitSeal} from '../src/settlement.js';
@@ -50,10 +51,38 @@ function checkKit(g,expected){
   assert.equal(b.crystals,3);assert.equal(b.removed[wheel.id],1);
   assert.equal(owned(b,cuffs),2);assert.ok(b.unseen.has(cuffs.id));
 }
-function fatal(g){
-  g.p.hp=1;g.p.immune=0;g.wound({x:20,y:0,cause:'arrow'});
+function fatal(g,attack={cause:'arrow'}){
+  g.p.hp=1;g.p.immune=0;g.wound({x:20,y:0,...attack});
   assert.ok(g.p.down>0);
 }
+
+test('最后一击保留旧招式和中文称谓，未知代号或非法值回退为墨灵',()=>{
+  const known={slash:'刀锋',thrust:'突刺',quake:'震地',rush:'冲撞',arrow:'流矢',fissure:'地裂',maple:'落枫'};
+  for(const [code,name] of Object.entries(known))assert.equal(injuryName(code),name);
+  for(const name of ['刀锋','潮眼','圆面短刀','双尾狐影','墨'.repeat(48)])assert.equal(injuryName(name),name);
+  for(const bad of ['unknown','constructor','__proto__','toString','','短\n刀','墨'.repeat(49),null,undefined,1,{},['knife']])
+    assert.equal(injuryName(bad),'墨灵');
+});
+
+for(const brief of [false,true])test(`绝命卷${brief?'配额不足时的简要摘要':'完整生平'}显示中文招式，回看旧卷不改写原件`,()=>{
+  for(const [kind,name] of Object.entries({knife:'短刀',pounce:'狐影突进',shield:'盾撞',sweep:'横扫',charge:'冲撞'})){
+    const {g,a,storage}=fixture(),{setItem}=storage;
+    fatal(g,{move:{kind}});
+    if(brief)storage.setItem=(key,value)=>{
+      if(!JSON.parse(value).brief)throw Error('quota');
+      setItem(key,value);
+    };
+    const end=a.end(g),line='\n最后一击　'+name+'\n';
+    assert.equal(end.brief===true,brief);assert.equal(end.cause,name);
+    assert.deepEqual(a.read(0).ended,end);
+    assert.ok(lifeText('测试卷',end).includes(line));
+    const oldRaw=JSON.stringify({...end,cause:kind});
+    setItem(a.prefix+0,oldRaw);
+    const old=new Archive(storage).read(0).ended;
+    assert.ok(lifeText('测试卷',old).includes(line));
+    assert.equal(old.cause,kind);assert.equal(a.read(0).raw,oldRaw);
+  }
+});
 
 test('普通卷倒下时重载和原地复起均保留实装、零库存幻化和未读叠装',()=>{
   const {g,a,before}=fixture('normal'),id=g.scroll.id;

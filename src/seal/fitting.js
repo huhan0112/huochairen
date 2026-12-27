@@ -15,6 +15,7 @@ import {player,bonus,amount,labels,unit} from '../equipment.js';
 import {example} from './trial.js';
 import {slots,qualities as ranks,empty,dressed,filled,plainSeries,schoolOf,owned,bestOutfit,HERB,FIND_SECONDS} from './loot.js';
 import {root} from './root.js';
+import {showReturnDemo} from '../return-demo.js';
 
 const $=id=>root.getElementById(id);
 const fields=[['life','生命'],['power','物攻'],['speed','攻速'],['crit','暴击'],['armor','防御']];
@@ -105,7 +106,7 @@ class Model {
     c.restore();
   }
   run(){
-    if(this.frame||document.hidden||!this.canvas?.isConnected||this.c.isContextLost?.()||this.reduced)return;
+    if(this.suspended||this.frame||document.hidden||!this.canvas?.isConnected||this.c.isContextLost?.()||this.reduced)return;
     this.frame=requestAnimationFrame(now=>{
       this.frame=0;
       // Keep the next deadline on its original clock, so a 90/144 Hz
@@ -143,6 +144,7 @@ const pageKey=(obj,k,d)=>{const a=Object.keys(obj);return a[(a.indexOf(k)+d+a.le
 const seriesCount=(gear,styles,s)=>gear.filter((q,i)=>q>=0&&styles[i]===s).length;
 const tiedSchools=(gear,styles)=>gear.every(q=>q>=0)&&new Set(styles).size===2&&seriesCount(gear,styles,styles[1])===3;
 function schoolPreview(s,gear,series,compared,styles,school,futureSchool){
+  const demo='<button data-return-demo aria-haspopup="dialog" aria-keyshortcuts="H">看回锋对照 <kbd>H</kbd></button>';
   if(s==null)return '';
   const from=seriesCount(gear,series,s),to=seriesCount(compared,styles,s);
   const active=school===s,next=futureSchool===s;
@@ -155,7 +157,7 @@ function schoolPreview(s,gear,series,compared,styles,school,futureSchool){
   return `<div class="passive">
     <div class="schoolLine"><strong${next?' class="on"':''}>${SERIES[s]} · ${SCHOOL[s].name}</strong>
       <span>${progress} · ${state}</span></div>
-    <p>${rule?`<b>${rule}</b>`:''}${SCHOOL[s].desc}</p></div>`;
+    <p>${rule?`<b>${rule}</b>`:''}${SCHOOL[s].desc}${s===0||school===0&&futureSchool!==0?demo:''}</p></div>`;
 }
 const icons=['M12 20C8 17 2 13 2 8.5A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 10 2.5C22 13 16 17 12 20ZM3 11h5l2-3 3 6 2-3h6',
   'M3 3l5 2 12 13-2 2L5 8ZM16 21l5-5M21 3l-5 2-4 5m-2 3-6 6m-1-3 5 5',
@@ -164,7 +166,8 @@ const icons=['M12 20C8 17 2 13 2 8.5A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 10 2.5C22 
   'M12 2l9 3v6c0 5-5 9-9 11-4-2-9-6-9-11V5ZM12 5v13'];
 const glyph=i=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[i]}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 export class FittingRoom {
-  constructor(state,refresh,notify,icon){
+  constructor(state,refresh,notify,icon,getArt){
+    this.getArt=getArt;
     this.state=state;this.refresh=refresh;this.notify=notify;this.icon=icon;
   }
   get opened(){return !!this.model}
@@ -203,7 +206,7 @@ export class FittingRoom {
     this.model=new Model($('figure'),travel?.reduced);
     this.atelier=new Atelier(this);
     // A selection made on a wide screen must not hide the grid on rotation.
-    this.reflow=()=>{if(this.model)this.atelier.active?this.atelier.paint():this.render(false,false)};
+    this.reflow=()=>{if(this.model)this.atelier.active?this.atelier.paint():this.render(!!this.closeDemo,false)};
     if(stacked.addEventListener)stacked.addEventListener('change',this.reflow);
     else stacked.addListener(this.reflow);
     this.collect();
@@ -218,6 +221,7 @@ export class FittingRoom {
   }
   close(){
     if(!this.model)return;
+    this.closeDemo?.();
     if(stacked.removeEventListener)stacked.removeEventListener('change',this.reflow);
     else stacked.removeListener(this.reflow);
     const bar=$('pageKicker');bar.onclick=null;bar.classList.remove('lookNav');bar.replaceChildren();
@@ -272,8 +276,12 @@ export class FittingRoom {
     this.page=0;this.focusItem=null;this.render();
   }
   key(k){
-    if(k==='Space'&&!this.atelier.pending){this.model.perform();return true}
+    if(k==='Space'&&!this.atelier.pending&&!root.activeElement?.hasAttribute('data-return-demo')){this.model.perform();return true}
     if(this.atelier.active||this.atelier.pending)return this.atelier.key(k);
+    if(k==='KeyH'){
+      const demo=$('fitting').querySelector('[data-return-demo]');
+      if(demo?.getClientRects().length){demo.click();return true}
+    }
     if(k==='KeyC'){this.atelier.toggle();return true}
     if(this.state.travel?.showcase&&(k==='KeyA'||k==='KeyD')){
       this.changeLook(k==='KeyA'?-1:1);this.focusEntry();return true;
@@ -316,25 +324,51 @@ export class FittingRoom {
     }
     const gear=this.state.gear.slice(),series=this.state.series.slice();
     if(e.kind==='weapon'){
-      this.state.sword=e.s;
-      if(this.state.travel)this.state.travel.sword=e.s;
       gear[5]=-1;series[5]=0;
     }else{
       if(!owned(this.state.book,e))return;
       series[e.i]=e.worn?0:e.series;
       gear[e.i]=e.worn?-1:e.q;
     }
-    this.commit({gear,series},(e.worn?'已卸下':'已装备')+' · '+e.name);
+    this.commit({gear,series,sword:e.kind==='weapon'?e.s:this.weapon},(e.worn?'已卸下':'已装备')+' · '+e.name);
   }
-  commit({gear,series},msg){
+  commit({gear,series,sword=this.weapon},msg){
+    const state=this.state,old={gear:state.gear,series:state.series,sword:this.weapon};
+    const from=schoolOf(old.gear,old.series),to=schoolOf(gear,series);
+    const unread=new Set(state.book.unseen);
     for(const e of this.all)if(e.fresh&&gear[e.i]===e.q&&series[e.i]===e.series&&(!e.worn||e.id===this.focusItem))
       this.state.book.unseen.delete(e.id);
-    this.state.gear=gear;this.state.series=series;this.refresh();this.collect();this.render();if(msg)this.notify(msg);
+    Object.assign(state,{gear,series,sword});if(state.travel)state.travel.sword=sword;
+    if(this.refresh()===false){
+      Object.assign(state,old);if(state.travel)state.travel.sword=old.sword;
+      state.book.unseen=unread;this.notify('保存失败，已保留原装备。请重试。');return;
+    }
+    this.collect();this.render();
+    if(!msg)return;
+    if(from!==to){
+      if(from>=0)msg+=' · '+SCHOOL[from].name+'失效';
+      if(to>=0)msg+=' · 激活'+SCHOOL[to].name+'，'+SCHOOL[to].desc;
+    }
+    this.notify(msg);
   }
   command(btn){
     const k=btn.dataset,byKey=btn.matches(':focus-visible');
     if('perform'in k)return this.model.perform();
     if(this.atelier.active||this.atelier.pending)return this.atelier.command(k);
+    if('returnDemo'in k){
+      if(this.closeDemo)return;
+      const art=this.getArt?.();
+      if(!art)return this.notify('画卷正在展开，请稍后再看。');
+      const model=this.model;model.suspended=true;model.stop();
+      this.closeDemo=showReturnDemo(btn,art,model.reduced||model.weak,()=>{
+        this.closeDemo=null;model.suspended=false;model.run();
+        if(!btn.isConnected&&this.opened){
+          const next=$('fitting').querySelector('[data-return-demo]');
+          if(next)next.focus();else this.focusEntry();
+        }
+      });
+      return;
+    }
     if('breakOne'in k){
       const e=this.showing.find(x=>x.id===this.focusItem&&x.kind==='gear');
       if(e&&!this.state.travel?.showcase)this.atelier.confirm('one',e);
@@ -476,7 +510,7 @@ export class FittingRoom {
     const pieceValue=rank=>rank<0?0:gearItem.values[rank];
     const row=isWeapon?weaponStats:`<div class="pieceBonus"><span>${labels[gearItem.stat]}</span><b>${comparison(pieceValue(gear[i]),pieceValue(compared[i]),value=>amount(gearItem.stat,value))}${gear[i]===compared[i]?'<small class="unchanged">持平</small>':''}</b></div>`;
     // A permanent weapon has no series, but replacing a dropped sword can break one.
-    const passive=schoolPreview(isWeapon?current?.series:e.series,gear,series,compared,styles,school,futureSchool);
+    const passive=schoolPreview(isWeapon?current?.series??(e.s===0?0:null):e.series,gear,series,compared,styles,school,futureSchool);
     const uniform=count===6&&gear.every((v,j)=>v===gear[0]&&series[j]===series[0]);
     const setName=uniform?piece(series[0],gear[0],0).look+' · 成套':count&&gear.every((v,j)=>v<0||series[j]===series[gear.findIndex(q=>q>=0)])?'同系行装':count?'混搭行装':'行装加成';
     const sets=`<div class="setInfo"><div><h4>${setName}</h4><span>${count} / 6</span></div>${bonus.map(([n,k,v])=>{
@@ -489,8 +523,8 @@ export class FittingRoom {
     if(i===5&&!isWeapon)for(const [k,title] of bladeFields)if(from[k]!==to[k])
       diffs.push(`<span>${title} ${comparison(from[k],to[k],v=>k==='length'?String(v):'×'+fmt(v))}</span>`);
     if(school!==futureSchool){
-      const lost=school<0?'无专长':`<strong class="loss">${SCHOOL[school].name}</strong>`;
-      const gained=futureSchool<0?'无专长':`<strong class="gain">${SCHOOL[futureSchool].name}</strong>`;
+      const lost=school<0?'无专长':`<strong class="loss">${SCHOOL[school].name}将失效</strong>`;
+      const gained=futureSchool<0?'无专长':`<strong class="gain">将激活${SCHOOL[futureSchool].name}</strong>`;
       diffs.push(`<span class="schoolChange">${lost} → ${gained}</span>`);
     }
     const activeSchool=school>=0?' · '+SCHOOL[school].name:'';

@@ -134,11 +134,28 @@ p { margin-top: .34em; letter-spacing: .014em; line-height: 1.58; white-space: p
 .token .ink-medal { background: var(--rank-paper); border: 1px solid var(--tint); border-radius: inherit }
 .token svg,.token>canvas { width: 88%; height: 88% }
 .token>svg { width: 61%; height: 75% }
-.goldSeal {
-  writing-mode: vertical-rl; font: bold .94em/1.18 var(--brush); color: #ffe096;
-  background: #8b341e; border: 1px solid; outline: 2px solid #8b341e;
-  padding: .12em; transform: rotate(-4deg);
+.materialSeal {
+  position: relative; display: grid; place-items: center;
+  width: 70%; aspect-ratio: .78; transform: rotate(-4deg);
+  border: 2px solid #7b5d38; background: #eee0b5;
+  box-shadow: inset 0 0 0 .18em #f8edc878, .08em .1em .22em #4b32152b;
+  color: #624626;
 }
+.materialSeal::before {
+  content: ''; position: absolute; inset: .22em; border: 1px dashed currentColor;
+  opacity: .72;
+}
+.materialSeal b { position: relative; font: bold 1.18em/1 var(--brush); }
+.materialSeal i {
+  position: absolute; bottom: .18em; font: .54em/1 var(--kai); font-style: normal;
+  letter-spacing: .08em;
+}
+.materialSeal.stamp {
+  color: #ffe096; border-color: #8b341e; background: #8b341e;
+  box-shadow: inset 0 0 0 .16em #b95a31, .08em .1em .22em #4b32152b;
+}
+.materialSeal.stamp::before { border-color: #ffe096; }
+.materialSeal.rubbing { transform: rotate(3deg); }
 .aside { display: flex; align-items: center; gap: .37em; font-size: .88em; margin-top: .42em; color: var(--eye) }
 .aside canvas { width: 1.5em; height: 1.5em; flex: none }
 .aside strong { white-space: nowrap; flex: none }

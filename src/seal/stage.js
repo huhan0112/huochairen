@@ -1,6 +1,6 @@
 import alea from 'alea';
 import {Renderer} from '../render.js';
-import {glow,poly,gleam} from '../paint.js';
+import {glow,gleam} from '../paint.js';
 import {DEPTH,TAU,PI,ease} from '../math.js';
 import {FLOATER} from '../feedback.js';
 import {mountain,mountainApe} from './mountain.js';
@@ -17,10 +17,23 @@ const valleyInk={
     crit:{...FLOATER.crit,size:35,tint:'#ffcf3b',edge:'#52190e'}
   }
 };
+// Reuse local outlines across both leaf passes, footprints and the ward.
+// Delay Path2D creation until the first draw on the valley canvas.
+function outline(d){
+  let path;
+  return ()=>path??=new Path2D(d);
+}
+const mapleLeaf=outline('M-.03 .72 L-.8 .53 -.55 .25 -1 -.26 -.36 -.1 -.25 -.68 '+
+  '0 -1.12 .27 -.42 .24 -.12 .95 -.44 .69 .12 .5 .28 .73 .56 .1 .61 .04 1.27 Z');
+const diamond=(w,h)=>outline(`M${w} 0 L0 ${h} ${-w} 0 0 ${-h} Z`);
+const largeTick=diamond(7.6*1.33,7.6),smallTick=diamond(3.1*1.33,3.1),inset=diamond(7,5);
+const ticks=Array.from({length:24},(_,i)=>{
+  const a=i*TAU/24-PI/2;
+  return {a,dx:cos(a),dy:sin(a),major:i%3===0};
+});
 function leaf(c,x,y,size,a,col){
   c.save();c.translate(x,y);c.rotate(a);c.scale(size,size);
-  poly(c,[[-.03,.72],[-.8,.53],[-.55,.25],[-1,-.26],[-.36,-.1],[-.25,-.68],
-    [0,-1.12],[.27,-.42],[.24,-.12],[.95,-.44],[.69,.12],[.5,.28],[.73,.56],[.1,.61],[.04,1.27]],col);
+  c.fillStyle=col;c.fill(mapleLeaf());
   c.restore();
 }
 function ovalPath(c,x,y,r,col,w,end=TAU,j=.03){
@@ -41,14 +54,13 @@ function runes(c,g){
   c.setLineDash([]);
   ovalPath(c,0,0,radius,'#8a6c36',2.2,TAU*progress,0);
   ovalPath(c,0,0,radius+1.6,'#ffe2a2c7',1.1,TAU*progress,0);
-  for(let i=0;i<24;i++){
-    const a=i*TAU/24-PI/2,x=cos(a)*radius,y=sin(a)*radius*DEPTH;
-    const on=i<=24*progress,major=i%3===0;
+  for(let i=0;i<ticks.length;i++){
+    const {a,dx,dy,major}=ticks[i],x=dx*radius,y=dy*radius*DEPTH;
+    const on=i<=ticks.length*progress;
     if(major)glow(c,x,y,20,'#ffe4a4',on?.74:.27);
     c.save();c.translate(x,y);c.scale(1,DEPTH);c.rotate(a);
-    const z=major?7.6:3.1;
-    poly(c,[[z*1.33,0],[0,z],[-z*1.33,0],[0,-z]],on?'#6e5529':'#88734e');
-    if(major)poly(c,[[7,0],[0,5],[-7,0],[0,-5]],on?'#f6c665':'#fff3ce');
+    c.fillStyle=on?'#6e5529':'#88734e';c.fill(major?largeTick():smallTick());
+    if(major){c.fillStyle=on?'#f6c665':'#fff3ce';c.fill(inset())}
     c.restore();
     if(major&&on)gleam(c,x,y,6+sin(k*3+i),k*.45+i,'#ffe6ab');
   }

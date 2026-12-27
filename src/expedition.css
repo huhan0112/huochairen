@@ -141,7 +141,19 @@ aside .pages{display:flex;align-items:center;justify-content:space-between;gap:.
 .nav button{letter-spacing:.045em}
 .realmLedger .roomArt{position:relative;flex:1;min-height:5em;margin:1em 0 2.2em;background-position:center;background-size:cover;border:1px solid #ad9773}
 .realmLedger .roomArt .token{position:absolute;bottom:-1.75em;right:.7em;width:6.2em;height:6.2em;border:1px solid #ac8a5a;border-radius:50%;background-color:#faf2d9;mix-blend-mode:normal;box-shadow:0 .2em .8em #271b1340}
-.icon.token{background-image:var(--relics);background-size:300% 200%;background-repeat:no-repeat}
+.icon.token{background-size:300% 200%;background-repeat:no-repeat}
+.realmProgress{display:grid;grid-template-columns:repeat(3,1fr);margin:1em 0;padding:.72em 0;list-style:none;border-block:1px solid #baa48188;background:#b4975920}
+.realmProgress li{display:grid;justify-items:center;gap:.25em;font-size:.95em}
+.realmProgress li+li{border-left:1px solid #baa48188}
+.realmProgress li>span:first-child{letter-spacing:.12em}
+.realmProgress .icon{width:4.5em;height:4.5em;margin:0}
+.realmProgress b{font-size:.88em;letter-spacing:.08em;padding:.14em .54em}
+.realmProgress .taken b{color:#fffbe9;background:var(--jade)}
+.realmProgress .here b{color:#fffbe9;background:var(--verm)}
+.realmProgress .later{color:#756951}
+.realmProgress .later .icon{filter:grayscale(1);opacity:.48}
+.dialog .returnNotice{color:#68583c;font-size:.96em}
+.dialog .pauseReason{color:var(--verm)}
 .realmLedger .card .meta{min-height:2.7em;gap:.45em;line-height:1.4;font-size:.92em}
 .realmLedger .card .meta small{white-space:nowrap}
 .realmLedger .card p{min-height:4.86em}

@@ -18,7 +18,7 @@ import {area} from './ecology.js';
 import {books} from './realms/scrolls.js';
 import {admit} from './realms/challenge.js';
 import {volumeFor,canBreak,breakthrough,opened,complete,secondsLeft} from './realms/journey.js';
-import {RealmView,realmLedger,displayRelics,gateStatus,introduction,portrait,relic} from './realms/field-view.js';
+import {RealmView,realmLedger,realmProgress,returnNotice,displayRelics,gateStatus,introduction,portrait,relic} from './realms/field-view.js';
 
 const compass='<svg class="north" viewBox="-41 -58 82 104"><circle cy="4" r="32" stroke="#696a52" fill="#f9f5e3aa"/><circle cy="4" r="26" stroke="#958768" stroke-dasharray="1 4" fill="none"/><path d="M0 -32L7 4 0 38 -7 4Z" fill="#263f3d"/><path d="M0 -32L7 4H-7Z" fill="#a63d22"/><path d="M-38 4L0 0 38 4 0 8Z" fill="#967a4f"/><text y="-37" font-family="KaiTi,serif" font-size="19" fill="#273a31" text-anchor="middle">北</text></svg>';
 const art=(i)=>'<span class="icon" data-i="'+i+'"><img alt="'+GOODS[i].name+'" draggable="false"></span>';
@@ -42,8 +42,8 @@ export class Expedition{
       if(b&&!b.disabled){b.blur();this.act(b.dataset.do)}
     });
     this.keys=new Set();this.scene='away';this.clear();
-    window.addEventListener('blur',()=>{if(this.active)this.blur()});
-    document.addEventListener('visibilitychange',()=>{if(this.active&&document.hidden)this.blur()});
+    window.addEventListener('blur',()=>{if(this.active)this.blur('窗口失去焦点，已自动暂停。')});
+    document.addEventListener('visibilitychange',()=>{if(this.active&&document.hidden)this.blur('页面转入后台，已自动暂停。')});
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
     window.addEventListener('mouseup',e=>{if(e.button===0)this.left=false});
   }
@@ -52,8 +52,8 @@ export class Expedition{
   get pass(){return this.field.passage}
   q(s){return this.el.querySelector(s)}
   clear(){this.keys.clear();this.guard=this.left=this.click=false;this.mouse=this.skill=this.evade=this.sword=null;if(this.game)clearCombatInput(this.game.p)}
-  blur(){
-    this.clear();if(this.fighting)this.pause();
+  blur(reason){
+    this.clear();if(this.fighting)this.pause(reason);
     if(this.scene==='intro')this.holdIntro(true);
   }
   holdIntro(held){
@@ -293,7 +293,7 @@ export class Expedition{
     else if(id==='enter'&&p.canEnter(g)){this.start(false)}
     else if(id==='retry'&&this.scene==='lost'||id==='nextRoom'&&this.scene==='won'&&p.stage<3){this.start(true)}
     else if(id==='pause')this.pause();
-    else if(id==='resume'&&this.scene==='paused'){this.scene='battle';this.q('.shade')?.remove();this.clear();this.sound.pause(false)}
+    else if(id==='resume'&&this.scene==='paused'&&!this.surfaceLost&&!document.hidden){this.scene='battle';this.q('.shade')?.remove();this.clear();this.sound.pause(false)}
   }
   realmAction(id,b){
     const g=this.field,heading=b.name+'　／　'+b.level+' 级';
@@ -328,17 +328,17 @@ export class Expedition{
     const heading=b.name+'　／　'+room;
     if(g.status==='lost'){
       this.scene='lost';this.save();
-      this.dialog(g.lastBlow?'败于'+g.lastBlow:'暂退一步','<p>'+tip+'</p><p>已过关卡保留。原地重试不受闭门影响。</p>',
+      this.dialog(g.lastBlow?'败于'+g.lastBlow:'暂退一步',realmProgress(this)+'<p>'+tip+'</p>'+returnNotice(this),
         btn('leave','返回山野')+btn('retry','重试本关　F',true),heading);
     }else if(!this.visit.finish(g,this.save)){
       this.scene='unwritten';
       this.save.hold(b.name+' · '+room+'　'+name+' × '+n,()=>this.finishRealm(),()=>this.exit());
-      this.dialog('信物尚未入卷','<p>本关胜利尚未保存。请检查存储空间或其他窗口。直接离开将放弃本关进度。</p>',
+      this.dialog('信物尚未入卷',realmProgress(this)+'<p>本关胜利尚未保存。请检查存储空间或其他窗口。直接离开将放弃本关进度。</p>',
         btn('leave','放弃本关')+btn('record','重试写入　F',true),heading);
     }else{
       this.scene='won';
       const next=b.rooms[this.visit.room];
-      this.dialog(name+' × '+n,relic(b,g.room)+'<p>'+story+'</p><p>'+(next?'下一关 · '+next[0]+'。'+next[4]+(this.visit.room===2?' 首领战限服一株枫露草，服下即消耗，重试不返还。':''):
+      this.dialog(name+' × '+n,realmProgress(this)+'<p>'+story+'</p><p>'+(next?'下一关 · '+next[0]+'。'+next[4]+(this.visit.room===2?' 首领战限服一株枫露草，服下即消耗，重试不返还。':''):
         '三物已齐。'+b.level+' 级经验满后，可从行囊确认突破'+b.realm+'。')+'</p>',
         btn('leave','返回山野')+(next?btn('nextRoom','继续闯关　F',true):btn('ledger','查看突破　F',true)),heading);
     }
@@ -374,22 +374,41 @@ export class Expedition{
       if(e.button===0)this.left=this.click=true;
       if(e.button===2)this.guard=true;
     };
-    canvas.oncontextlost=()=>{if(this.fighting)this.pause()};
-    canvas.oncontextrestored=()=>{if(this.canvas===canvas&&this.game===game){this.view=new View(canvas.getContext('2d'),this.assets,game);this.paint(true)}};
+    this.surfaceLost=false;
+    const current=()=>this.canvas===canvas&&this.game===game;
+    canvas.oncontextlost=()=>{
+      if(!current())return;
+      this.surfaceLost=true;
+      if(this.fighting)this.pause();
+      if(this.scene==='paused')this.pauseNotice('画面恢复中，战斗已暂停。');
+    };
+    canvas.oncontextrestored=()=>{
+      if(!current())return;
+      this.view=new View(canvas.getContext('2d'),this.assets,game);this.paint(true);
+      this.surfaceLost=false;
+      if(this.scene==='paused')this.pauseNotice('画面已恢复，按 P 继续挑战。');
+    };
     this.hudText='';this.paint();
   }
-  pause(){
+  pauseNotice(reason){
+    const message=this.q('.pauseReason');
+    message.hidden=!reason;message.textContent=reason;
+    this.q('[data-do="resume"]').disabled=this.surfaceLost;
+  }
+  pause(reason=''){
     if(!this.fighting)return;
     this.scene='paused';this.clear();this.sound.pause(true);
+    const notice='<p class="pauseReason" role="status" hidden></p>';
     if(this.visit){
       const b=this.visit.book,r=b.rooms[this.game.room];
-      this.dialog('暂歇片刻','<p>'+r[4]+'</p><p>'+skillHelp(this.game.p.weapon)+'</p><p>离开保留已过关卡，再入场需等山门开放。</p>',
-        btn('leave','返回山野')+btn('resume','继续挑战',true),b.name+' · '+r[0]);return;
+      this.dialog('暂歇片刻',notice+realmProgress(this)+'<p>'+r[4]+'</p><p>'+skillHelp(this.game.p.weapon)+'</p>'+returnNotice(this),
+        btn('leave','返回山野')+btn('resume','继续挑战',true),b.name+' · '+r[0]);
+    }else if(this.guardSite){
+      this.dialog('暂歇片刻',notice+'<p>侧绕石柱可以拉开距离。离开后守卫回防，下次可从头挑战。</p><p>'+skillHelp(this.game.p.weapon)+'</p>',btn('leave','返回山野')+btn('resume','继续挑战',true),this.game.rule.name);
+    }else{
+      this.dialog('暂歇片刻',notice+'<p>挑战不限时。退出后已结算的材料保留，未完成的一关须在下一次入场时重试。</p><p>左键挥剑　·　右键弹反　·　Shift 闪避</p><p>'+skillHelp(this.game.p.weapon)+'</p>',btn('leave','离开秘境')+btn('resume','继续挑战',true));
     }
-    if(this.guardSite){
-      this.dialog('暂歇片刻','<p>侧绕石柱可以拉开距离。离开后守卫回防，下次可从头挑战。</p><p>'+skillHelp(this.game.p.weapon)+'</p>',btn('leave','返回山野')+btn('resume','继续挑战',true),this.game.rule.name);return;
-    }
-    this.dialog('暂歇片刻','<p>挑战不限时。退出后已结算的材料保留，未完成的一关须在下一次入场时重试。</p><p>左键挥剑　·　右键弹反　·　Shift 闪避</p><p>'+skillHelp(this.game.p.weapon)+'</p>',btn('leave','离开秘境')+btn('resume','继续挑战',true));
+    this.pauseNotice(reason);
   }
   key(e){
     const k=e.code;

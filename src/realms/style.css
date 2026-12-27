@@ -72,6 +72,11 @@ small{font-size:1.09cqw;color:var(--muted)}
 .dialog .right{margin-left:auto}
 .dialog .prize{justify-content:center;background:#c9ad751a;border-block:1px solid #b4a48173;margin:.9cqw 0}
 .dialog .prize span{font-size:1.65cqw}
+.dialog .lesson{padding:.75cqw 0;border-block:1px solid var(--line)}
+.dialog .lesson button,.pauseReason,.saveStatus button,.saveStatus:has(button) small{color:var(--red)}
+.saveStatus{margin:.5cqw 0;line-height:1.6}
+.prize .saveStatus{max-width:21cqw}
+.prize>span:not(.relic){white-space:nowrap}
 .center{text-align:center}
 .movie{background:#101516;color:#fff4d5;overflow:hidden}
 .movie .scene{object-position:center}
@@ -82,7 +87,10 @@ small{font-size:1.09cqw;color:var(--muted)}
 .inscription .role{font-size:1.35cqw;color:#ffe2ac;letter-spacing:.16em;display:inline-block;vertical-align:bottom;margin:0 1cqw .55cqw .3cqw}
 .inscription .quote{font-size:1.5cqw;letter-spacing:.32em;margin-top:.68cqw;padding-top:.72cqw;border-top:1px solid #ffdf9f8c}
 .skip,.hud button{font-size:1.16cqw}
-.skip{position:absolute;bottom:6.9%;right:3.4%;padding:.52cqw 1cqw;background:#0e1c1caf;border:1px solid #dfb98280;z-index:1}
+.skip{position:absolute;bottom:6.9%;right:3.4%;display:flex;background:#0e1c1caf;border:1px solid #dfb98280;z-index:1}
+.skip button{padding:.52cqw 1cqw}
+.skip button+button{border-left:1px solid #dfb98280}
+.skip button:hover{color:#ffdfa0;background:#65301caa}
 #ink{position:absolute;inset:0;background:#101716;pointer-events:none}
 .hud{pointer-events:none;color:#fff4df;text-shadow:1px 1px 3px #140d06}
 .hud button{pointer-events:auto}

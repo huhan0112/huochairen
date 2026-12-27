@@ -55,6 +55,7 @@ nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hov
 #start kbd{font-size:.62em}
 .hint{font:calc(15*var(--u))/1.1 var(--kai);opacity:.8;margin-top:.45em;letter-spacing:.04em}
 #arena{touch-action:none;color:#fff7df;overflow:hidden}#play{width:100%;height:100%;cursor:crosshair}
+#dropFlight{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .headband,.footband{position:absolute;inset:0 0 auto;height:17%;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;background:linear-gradient(#0a201edd,transparent);padding:2.3vh 3.7vw 0;text-shadow:0 1px 5px #081711;letter-spacing:.04em}
 .footband{inset:auto 0 0;align-items:end;background:linear-gradient(transparent,#0b211ee8);padding:0 3.7vw 3.2vh}
 .headband button,.footband button{pointer-events:auto}
@@ -424,8 +425,8 @@ nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hov
 .roomFoot{border-top:1px solid var(--rule);padding:.97em .36em 0;min-height:2.3em;letter-spacing:.02em;flex:none}
 .keys{gap:1.6em}
 .keys kbd{font-size:.92em;color:#382d24}
-[data-scene=bag] #toast{top:2.4vh;bottom:auto;font-size:clamp(13px,1.33vw,23px);padding:.47em 1.25em;box-shadow:0 2px 4px #162e2920}
-@media(max-width:660px){[data-scene=bag] #toast{top:7vh;left:50%;max-width:96vw}}
+[data-scene=bag] #toast{top:2.4vh;bottom:auto;width:max-content;max-width:94vw;white-space:normal;text-align:center;text-wrap:pretty;font-size:clamp(13px,1.33vw,23px);padding:.47em 1.25em;box-shadow:0 2px 4px #162e2920}
+@media(max-width:660px){[data-scene=bag] #toast{top:7vh}}
 @media(max-width:1090px) and (min-width:901px) and (min-height:601px){
   .room{grid-template-columns:39.7% 33.2% minmax(0,1fr)}
   [data-scene=bag] .paper{--rim:2vw;--side:1.6vw}
@@ -527,6 +528,28 @@ nav button:hover:enabled,#gate .ranks button:hover:enabled,.pauseKeys button:hov
 .schoolChange{white-space:nowrap}
 .passive p b{font-weight:400;color:var(--ink)}
 .passive p{font: .96em/1.42 var(--kai);margin:.13em 0 0;color:var(--muted)}
+.passive [data-return-demo]{color:#146254;text-decoration:underline;text-underline-offset:.2em;white-space:nowrap}
+.returnDemo{width:min(920px,96vw,145vh);max-width:96vw;max-height:95vh;overscroll-behavior:contain;background:var(--silk,none),#fcf6e7;color:var(--ink);border:1px solid #a48957;padding:clamp(12px,2vw,28px);text-align:center;font:clamp(14px,1.3vw,20px)/1.55 var(--kai);box-shadow:inset 0 0 0 5px #fff9,0 12px 60px #18171155}
+.returnDemo::backdrop{background:#101f20bf}
+.returnDemo h2{font-size:1.9em;margin-bottom:.2em}
+.returnPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em;margin:.8em 0 .4em}
+.returnPair figure{position:relative;background:linear-gradient(#e1d9bc55,#e1d9bc11 54%,#cec49e66);border-block:1px solid var(--rule)}
+.returnPair figure:last-child{background:linear-gradient(#bfdad065,#bfdbcd11 54%,#b4cbb977);color:#075947}
+.returnPair figcaption{font-size:1.12em;padding-top:.35em}
+.returnPair canvas{display:block;width:100%;height:auto}
+.returnPair b{position:absolute;bottom:.35em;right:.6em;font:1.45em var(--brush);color:var(--red)}
+.returnPair figure:last-child b{color:#075947}
+.returnDemo [role=status]{font-size:1.15em;font-weight:bold}
+.returnKeys{display:flex;justify-content:center;gap:.65em;margin-top:.85em}
+.returnKeys button{border:1px solid var(--rule);padding:.55em 1em}
+.returnKeys button[aria-pressed=true],.returnKeys button:last-child{color:#fff8e7;background:#24564d}
+@media(max-width:550px){.returnDemo{padding:12px 7px}.returnKeys button{padding:.6em}.returnPair figcaption{font-size:.96em}.returnPair b{font-size:1.1em}}
+@media(max-height:590px){
+  .returnDemo{width:min(96vw,max(330px,calc(245vh - 440px)));font-size:14px;padding:8px}
+  .returnDemo h2{font-size:1.35em;margin-bottom:0}
+  .returnPair{margin:.2em 0}.returnPair figcaption{font-size:1em;padding-top:0}
+  .returnKeys{margin-top:.35em}.returnKeys button{padding:.35em .9em}
+}
 .passive+.setInfo{margin-top:.62em}.passive+.setInfo h4{font-size:1.14em}
 .passive+.setInfo>div:first-child{margin-bottom:.31em}
 .passive+.setInfo .setLine{min-height:1.8em}

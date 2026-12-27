@@ -50,6 +50,7 @@ export class Meeting{
   start(){
     const {s,j,p}=this,part=p.part;
     if(part==='deliver'&&j.hasLetter())return this.offerLetter();
+    if(part==='return'&&j.returnReady(s))return this.offerReturn();
     if(j.done(s))return this.summary(j.notes.get(s.id).code,true);
     if(isGuard(s)&&!j.clears.has(s.id)&&s.kind!=='raid'){
       const rule=GUARDS[s.zone],rank=j.rank(s);
@@ -70,9 +71,13 @@ export class Meeting{
       case 'injured':a=[act('aid','取药相助','耗枫露草 1 株',{disabled:!this.g.travel.book.herbs}),act('bind','以布裹伤','不耗药草'),leave];break;
       case 'raid':a=[act('enter','拔剑破阵','迎战三人'),act('passage','以理劝退','取路引，不开箱'),leave];break;
       case 'field':
-        if(part==='herb'){b='药包就在脚下。解开线结，远处的纸鸢就会随风而去。';a=[act('herb','取下药包','获枫露草 1 株'),leave]}
-        else if(part==='letter'){b=j.letter?'这只纸鸢没有署名。让它乘风再飞一回吧。':'纸鸢摇摇晃晃，尾端系着一封画了斜松的家书。';a=[act(j.letter?'release':'letter',j.letter?'放飞纸鸢':'替人收信'),leave]}
-        else a=[act('unravel','拾起线头','可以折返'),leave];
+        if(part==='herb'){
+          b=j.letter?'取下药包，远处的纸鸢就会随风而去。':'取下药包，东边的家书就会随纸鸢飞走。想收信，还来得及折返。';
+          a=[act('herb','取下药包','获枫露草 1 株'),leave];
+        }else if(part==='letter'){
+          b=j.letter?'这只纸鸢没有署名。放飞它，西边的药包就取不回来了。':'纸鸢尾端系着一封画了斜松的家书。收下信，西边的药包就取不回来了。';
+          a=[act(j.letter?'release':'letter',j.letter?'放飞纸鸢':'替人收信'),leave];
+        }else a=[act('unravel','拾起线头','可以折返'),leave];
         break;
       case 'hills':a=[part==='rub'?act('rub','缺口题名'):act('rubbing',part==='left'?'拓西碑':'拓东碑'),leave];break;
       case 'forest':
@@ -88,7 +93,7 @@ export class Meeting{
     return this.set('talk',heading,b,a,{icon:p.icon});
   }
   close(){
-    this.closed=true;if(this.j.dialog===this)this.j.dialog=null;
+    this.closed=true;this.retry=null;if(this.j.dialog===this)this.j.dialog=null;
     if(this.j.bloom?.id===this.id)this.j.bloom=null;
     return {closed:true};
   }
@@ -111,18 +116,43 @@ export class Meeting{
     if(!page)return this.close();
     return this.set('talk',page.title,page.body,page.actions,{icon:'item-3',seal:'家书',aside:page.aside});
   }
+  offerReturn(asked=false){
+    const score=this.j.standing.get('forest')||0,hasHerb=this.g.travel.book.herbs>0;
+    const options={icon:'item-10',seal:'回芦花原'};
+    if(score<=0&&!asked)return this.set('choice','线头又散了',score<0?
+      '寻鸢人认出了你，却把线轴往袖里收了收。「松林里有人提过你。你也见过我爹？」':
+      '寻鸢人正低着头，试着用一只手打结。她看了看你，又朝松风林那头望了一眼。',
+      [act('ask_return','说起那封家书','问她为何只用一只手'),leave],options);
+    const change=this.j.standing.get('field')>=2?'芦花原乡评已满':'芦花原乡评 +1';
+    return this.set('choice','小指上的红痕',score>0?
+      '「松林里的人说你肯帮忙！」她迎上来，摊开被线勒红的小指。「劳你搭把手。这只鸢，我想让爹在山那边也瞧得见。」':
+      '听你说起爹用小指解开了线圈，她这才笑了。她伸出手，小指上勒了一道红痕。「我也想学他，偏把自己套住了。」',
+      [act('return_aid','赠一株枫露草',hasHerb?change:'行囊没有枫露草',{disabled:!hasHerb}),
+        act('return_knot','替她系个活扣','不耗药草，乡评不变'),leave],
+      {...options,aside:'两件事只能选一件。也可以先离开，稍后再来。'});
+  }
+  echo(){
+    const end=this.j.notes.get('letter:return')?.code;
+    const [heading,body]=end==='return_aid'?
+      ['「你瞧，已经不疼了。」','她伸出小指，勒痕只剩浅浅一道。枫露草的叶脉夹在纸鸢尾上，像一片小小的翅膀。']:
+      end==='return_knot'?
+        ['「这回，换我教爹了。」','她用小指轻轻一勾，活扣松了。再绕一圈，纸鸢便稳稳地迎着风，朝那棵歪松飞去。']:
+        ['「他用小指解的，对不对？」','纸鸢尾上留了一个小圈。东边的芦花动了动，寻鸢人正俯身捡拾散开的线头。'];
+    return this.set('talk',heading,body,[done],{seal:'回音',icon:'item-10',
+      aside:end?'合卷后按 L，可在「江湖纪事」重温这段往事。':'沿鸢线向东走，和寻鸢人说话。'});
+  }
   summary(code,again=false){
-    const key=code==='reply'?'letter:reply':this.id,result=this.j.describe(key,code,again);
+    const returnCode=['return_aid','return_knot'].includes(code),
+      key=code==='reply'?'letter:reply':returnCode?'letter:return':this.id,
+      result=this.j.describe(key,code,again);
     const witness=code==='exposed'?'exposed':code==='kept'?'unseen':null;
     const letter=code==='fire'&&this.j.hasLetter();
     const chest=this.j.chests.get(key),actions=letter?[act('offer','取出家书','给他看信封上的斜松')]:merchant(this.s)?[ask]:[];
-    if(code==='letter'&&this.j.hasLetter()&&this.j.letterHearth(this.g)){
-      actions.push(act('follow_letter','去找借火人','指路至松风林'));
+    if(code==='letter'&&this.j.hasLetter()&&(this.j.demo||this.j.letterHearth(this.g))){
+      actions.push(act('follow_letter','去找借火人',this.j.demo?'前往松风林':'指路至松风林'));
     }
-    if(code==='letter'&&again&&this.j.notes.has('letter:reply')){
-      return this.set('talk','「他用小指解的，对不对？」','寻鸢人没等你答，就把新线也打了个圈。风一来，第二只纸鸢便从她掌心飞了出去。',[done],
-        {seal:'回音',icon:'item-10',aside:'家书已送达。按 L 在「江湖纪事」回看。'});
-    }
+    if(code==='reply'&&this.j.returnSite)actions.push(act('follow_return','回芦花原报平安',this.j.demo?'前往断鸢家书':'指路至拾信处'));
+    if(code==='letter'&&again&&this.j.notes.has('letter:reply'))return this.echo();
     const gear=!again&&byId(chest?.itemId),kit=this.g.travel;
     let comparison;
     if(gear&&owned(kit.book,gear)){
@@ -131,12 +161,13 @@ export class Meeting{
       comparison={current,...pieceChange(gear,kit.gear)};
       actions.push(act('inspect','查看装备','行囊中试穿'));
     }
-    const aside=code==='letter'?(this.j.demo?'按 L，去「江湖试游」选「借火人」。':'到松风林替行脚人添柴，再把信交给他。'):
+    const aside=code==='letter'?(this.j.demo?'选「去找借火人」可直接前往松风林。':'到松风林替行脚人添柴，再把信交给他。'):
       code==='reply'?'下次经过芦花原，记得告诉寻鸢人。':
+      returnCode?(code==='return_aid'?'枫露草已留下，寻鸢人的手不再被线勒伤。':'鸢线已系回活扣，等下一阵风替她报平安。'):
       again?isTreasure(this.s)&&code!=='passage'?'已取 · 原物已入行囊，本次不再结算。':'此事已记入江湖纪事，本次不再结算。':
       chest?.crystals?'墨晶可在工坊兑换行装。按 L 查看地方小景。':letter?'怀中的家书正等着交给他。':'合卷后按 L，可在「江湖纪事」回看。';
     return this.set('result',result.name,result.detail,[...actions,done],
-      {icon:result.icon,actor:null,witness,items:result.items,comparison,seal:chest?(again?'已取':'拾遗'):null,
+      {icon:result.icon,actor:null,witness,items:result.items,comparison,seal:returnCode?'回访':chest?(again?'已取':'拾遗'):null,
         aside:result.complete?'此地已收齐。'+aside:aside,bloom:!!chest&&!again&&!this.g.fx.reduced});
   }
   askRoad(answer=directions(this.j,this.g,this.s)){
@@ -150,10 +181,17 @@ export class Meeting{
   next(n,body){
     if(!this.j.advance(this.g,this.s,n,this.save))return this.failure(()=>this.next(n,body));
     this.j.tracked=n?this.s:null;
-    return this.set('result',this.p.name,body,[done],{witness:null,aside:'按 L 可查看方位与进度。'});
+    return this.set('result',this.p.name,body,[done],{witness:null,aside:'合卷后按 L，可查看方位与进度。'});
   }
   failure(retry){
     this.retry=retry;
+    if(this.s.kind==='field'||this.s.kind==='forest'&&this.j.hasLetter()){
+      if(!this.actions.some(a=>a.id==='retry')){
+        this.actions=[act('retry','重试保存'),...this.actions.map(a=>a.id==='cancel'?a:{...a,disabled:true})];
+        this.model={...this.model,actions:this.actions,aside:'暂未写入画卷。物品和纪事未变，可重试原选择或离开。'};
+      }
+      return this.model;
+    }
     return this.set('result','暂未写入画卷','本次没有领取奖励或消耗物品。请检查本地存储后重试。',[act('retry','重试保存'),done],{witness:null});
   }
   settle(id){
@@ -166,7 +204,8 @@ export class Meeting{
     if(cancel(id,this.phase))return this.close();
     if(!this.actions.some(a=>a.id===id&&!a.disabled))return this.model;
     const {s,j,g,p}=this;
-    if(g.p.down||dist(g.p,p)>(isGuard(s)?160:125))return this.close();
+    if(g.p.down||g.ended||dist(g.p,p)>(isGuard(s)?160:125))return this.close();
+    if(p.part==='return'&&!j.returnReady(s))return this.close();
     if(id==='retry'&&this.retry){const fn=this.retry;this.retry=null;return fn()}
     if(this.refresh()&&id==='take')return this.model;
     switch(id){
@@ -178,8 +217,15 @@ export class Meeting{
       case 'take':id=this.witness==='watched'?'exposed':'kept';break;
       case 'enter':this.close();return {battle:s};
       case 'offer':return this.offerLetter();
+      case 'ask_return':return this.offerReturn(true);
       case 'read_knot':return this.offerLetter(true);
+      case 'follow_return':{
+        if(!j.returnReady(j.returnSite))return this.model;
+        if(j.demo)return {...this.close(),visit:j.returnSite.id};
+        j.tracked=j.returnSite;return this.close();
+      }
       case 'follow_letter':{
+        if(j.demo&&j.hasLetter())return {...this.close(),visit:'story_forest'};
         const hearth=j.letterHearth(g);
         if(!hearth)return this.model;
         j.tracked=hearth;return this.close();
@@ -190,7 +236,8 @@ export class Meeting{
         this.close();return {reward};
       }
       case 'open':id=j.loot(s);break;
-      case 'unravel':return this.next(1,'西边近处是药包，向东沿字纸走到尽头是家书。取一端，另一端就会随风而去。');
+      case 'unravel':return this.next(1,(j.letter?'向西取药，或向东放飞纸鸢。':'沿鸢线向东走，替人收信。向西几步，可取药包。')+
+        '两头只能选一头，没选定前随时可以折返。');
       case 'rubbing':{
         const n=j.stage(s)|(p.part==='left'?1:2);
         return this.next(n,n===3?'两张拓印合拢，缺口朝南。两碑正中的南侧，有一方卧石。':'拓下半张山形。再到另一块碑旁拓下余下的半张。');

@@ -24,12 +24,19 @@ export function validMarker(d){
     (d.brief===true||whole(d.level)&&d.level>=1&&d.level<=100&&whole(d.kills)&&
       whole(d.elapsed)&&clean(d.zone,40)&&Array.isArray(d.ranks)&&d.ranks.every(n=>[10,20,30].includes(n)));
 }
+const injuries=new Map([
+  ['slash','刀锋'],['thrust','突刺'],['quake','震地'],['rush','冲撞'],['arrow','流矢'],['fissure','地裂'],['maple','落枫'],
+  ['knife','短刀'],['pounce','狐影突进'],['shield','盾撞'],['sweep','横扫'],['charge','冲撞']
+]);
+export function injuryName(cause){
+  if(!clean(cause,48))return '墨灵';
+  return injuries.get(cause)??(/^\p{Script=Han}+(?:·\p{Script=Han}+)*$/u.test(cause)?cause:'墨灵');
+}
 export function biography(g){
   const {p,land,scroll:s,passage:pass}=g,zone=land.atlas.sample(p.x,p.y).zone;
   const names={field:'平野',hills:'山岭',forest:'林地',bowl:'盆地',bamboo:'竹海',maple:'丹枫谷'};
-  const cause={slash:'刀锋',thrust:'突刺',quake:'震地',rush:'冲撞',arrow:'流矢',fissure:'地裂',maple:'落枫'};
   return {schema:8,state:'ended',id:s.id,updated:Date.now(),revision:s.revision+1,retired:[...s.retired,s.id],
-    level:g.run.level,zone:zone.name||names[zone.type]||'山野',cause:String(cause[g.lastInjury]||g.lastInjury||'墨灵').slice(0,48),
+    level:g.run.level,zone:zone.name||names[zone.type]||'山野',cause:injuryName(g.lastInjury),
     elapsed:Math.floor(g.time),kills:g.stats.killed,ranks:[pass?.done&&10,pass?.volumes.wind.advanced&&20,pass?.volumes.forge.advanced&&30].filter(Boolean)};
 }
 

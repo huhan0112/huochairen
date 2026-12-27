@@ -5,7 +5,8 @@ import {REGIONS,regionName} from './routes.js';
 const outcomes=new Map([
   ['returned',[1,'归还遗囊']],['exposed',[-1,'私取遗囊，有人看见']],
   ['kept',[0,'私取遗囊，无人看见']],['aid',[1,'赠草救人']],
-  ['bind',[0,'削鞘裹伤']],['home',[1,'指点归途']]
+  ['bind',[0,'削鞘裹伤']],['home',[1,'指点归途']],
+  ['return_aid',[1,'回芦花原赠药']],['return_knot',[0,'回芦花原系线']]
 ]);
 export const isDeed=code=>outcomes.has(code);
 export const attitude=n=>n<0?'戒备':n>0?'信任':'寻常';

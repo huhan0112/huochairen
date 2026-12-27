@@ -133,7 +133,7 @@ export function person(c,g,n){
     if(id.endsWith('-idle'))waiting(c,id,x,y,scale,flip,j.clock+j.watchTime+n.s.x);
     else drawSprite(c,id,x,y,{scale,flip});
   }
-  if(n.role==='passer'||j.done(n.s)&&!(n.s.kind==='forest'&&j.hasLetter()))return;
+  if(n.role==='passer'||j.done(n.s)&&!(n.s.kind==='forest'&&j.hasLetter())&&!j.returnReady(n.s))return;
   const badge=STORIES[n.s.kind]?.[3];
   if(badge)paintSprite(c,badge,x-14,y-110,28,28);
 }
@@ -234,7 +234,7 @@ export function vignette(c,g,s){
       for(let k=1;k<=3;k++)twig(c,...spot('reed'+k,(k-2)*172,0),k,opened||[2,1,3].slice(0,n).includes(k));
       sprite('bamboo_s_a',0,160,115,'listen');if(!opened)item(4,0,158,52,'listen');break;
   }
-  if(!opened||s.kind==='forest'&&j.hasLetter()){
+  if(!opened||s.kind==='forest'&&j.hasLetter()||j.returnReady(s)){
     for(const p of j.points){
       if(p.site!==s||p.part==='remember'||dist(g.p,p)>483)continue;
       const v=g.fx.reduced?0:sin(g.time*3.6)*2;

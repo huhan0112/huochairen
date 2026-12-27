@@ -24,24 +24,45 @@ a:first-child{border-color:#a33828}
 b{display:block;font-size:clamp(28px,2.45vw,36px)}
 b:after{content:'›';color:#a33828;position:absolute;right:18px}
 p{margin:3px 0 0;font-size:16px;color:#4f594c}
+p+p{margin-top:8px}
+strong{color:#a33828}
+kbd{font-family:inherit;font-weight:bold;color:#233a36;white-space:nowrap}
 footer{margin-top:32px;font-size:15px;color:#515c50}
-footer strong{color:#a33828}
+footer strong{white-space:nowrap}
+@media(max-width:960px){
+  nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  nav a:first-child:nth-last-child(3){grid-column:1/-1}
+  a{padding:12px 28px 15px 16px}
+}
+@media(max-width:600px){
+  header,footer{flex-wrap:wrap;gap:8px 14px}
+  header small{width:100%}
+  h1{font-size:clamp(46px,16vw,68px)}
+  h2{font-size:23px;letter-spacing:.06em}
+  nav{grid-template-columns:1fr}
+}
 </style></head>
 <body><main>
 <header><h1>画中行</h1><span>整合预览</span><small>电脑键鼠　·　离线版　__VERSION__</small></header>
 <section><h2>山野与修习</h2><nav>
-<a href="Inkbound.html"><b>山野拾遗</b><p>选普通卷或绝命卷。按 R 服药，F 开箱，L 查看地方小景和乡评。</p></a>
+<a href="Inkbound.html"><b>山野拾遗</b>
+  <p>在选卷页点<strong>江湖试游</strong>，选「断鸢家书」。按 <kbd>F</kbd> 拾线。向东收信，向西取药，<strong>只能选一处</strong>，确认前可折返。</p>
+  <p>也可选<strong>行装试穿</strong>，用 <kbd>A / D</kbd> 换整套。按 <kbd>R</kbd> 筛到「行旅」，点开一件装备，再按 <kbd>H</kbd> 看回锋对照。</p>
+</a>
 <a href="Practice.html"><b>练剑场</b><p>练青溪剑意、落日蓄势和寒月连锋。点「试服」练用药，R 重置。</p></a>
-<a href="MapleSeal.html"><b>丹枫谷守印</b><p>独立挑战三重守印，与山魈过招。</p></a>
+<a href="MapleSeal.html"><b>丹枫谷守印</b>
+  <p>独立试打无需练级。按 <kbd>1 / 2 / 3</kbd> 选难度，按 <kbd>F</kbd> 入谷，空格跳过转场。</p>
+  <p>山野画卷五级开放初印。到古枫下按 <kbd>F</kbd> 触印。</p>
+</a>
 </nav></section>
 <section><h2>破境试打与动作研究</h2><nav>
-<a href="RealmDuo.html"><b>破境双卷</b><p>用示例角色试打断风崖、烬炉关六战。</p></a>
-<a href="YanBoss.html"><b>止马台</b><p>直达守崖将燕回，拆解三阶段枪法。</p></a>
+<a href="RealmDuo.html"><b>破境双卷</b><p>试打断风崖、烬炉关六战。按 P 暂停，进度单独保存。</p></a>
+<a href="YanBoss.html"><b>止马台</b><p>单练回马枪、护旗和断旗阵。败退后可重练或完整切磋。</p></a>
 <a href="Yan.html"><b>燕回演武</b><p>单人动作研究，查看姿势与落脚。</p></a>
 </nav></section>
 <section><h2>听雨竹海</h2><nav>
 <a href="BambooDuel.html"><b>青竹试剑</b><p>在雨竹小榭、竹阵泉台任选二至四阶，直接与青竹剑客交手。</p></a>
 <a href="Bamboo.html"><b>听雨一刺</b><p>对照少侠与剑客的身法，半速看收肘、回刺和虚招。</p></a>
 </nav></section>
-<footer><strong>预览画卷</strong>　旧卷确认升级后保留原件。绝命卷在山野身亡后永久结束。独立试打只用虚拟补给，奖励不写入山野。</footer>
+<footer><strong>预览画卷</strong><span>旧卷确认升级后保留原件。绝命卷在山野身亡后永久结束。试游和试穿不存档。破境双卷单独记录试打进度。独立试打只用虚拟补给，奖励不写入山野。</span></footer>
 </main></body></html>

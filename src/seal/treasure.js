@@ -48,8 +48,8 @@ function ribbon(c,point,u,ink,light){
   c.restore();
 }
 // Settlement is already committed. This layer only draws on the frozen frame.
-export function treasureFlight(view,items,u,reduced,atlas){
-  const {c,art}=view,{unit,px,py,ox,oy,cx,cy,span,step}=landing(view,items.length);
+export function treasureFlight(c,view,items,u,reduced,atlas){
+  const {art}=view,{unit,px,py,ox,oy,cx,cy,span,step}=landing(view,items.length);
   const rise=ease(u,0,.23),alpha=ease(u,0,.095)*ease(u,1,.938);
   const cellW=atlas.naturalWidth/3,cellH=atlas.naturalHeight/2;
   c.save();c.setTransform(unit,0,0,unit,0,0);c.imageSmoothingQuality='high';

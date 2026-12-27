@@ -21,9 +21,14 @@ function rewardCard(item){
   if(gear)art.innerHTML=gearIcon(gear.series,gear.q,gear.i);
   else if(item.kind==='herb')art.innerHTML=materialIcon();
   else if(item.kind==='crystal')art.innerHTML=crystalIcon;
-  else if(item.kind==='stamp'){
-    const mark=document.createElement('b');mark.className='goldSeal';
-    mark.textContent=item.name.slice(0,2);art.append(mark);
+  else if(item.kind==='stamp'||item.kind==='rubbing'){
+    // The two map materials need a shape of their own. A text-only badge made
+    // a chest look as if it had granted another title, especially beside gear.
+    const mark=document.createElement('span');mark.className='materialSeal '+item.kind;
+    mark.setAttribute('aria-hidden','true');
+    const glyph=document.createElement('b');glyph.textContent=item.kind==='stamp'?'印':'拓';
+    const caption=document.createElement('i');caption.textContent=item.kind==='stamp'?'金印':'残拓';
+    mark.append(glyph,caption);art.append(mark);
   }else{
     const print=document.createElement('canvas');print.width=print.height=112;
     paint(print,'item-11');art.append(print);

@@ -29,15 +29,18 @@ function connect(g,e,cut=BY_ID.cut){
   g.hit(e,0,[e.x,e.y,21],g.p.action);
 }
 test('the actual approaching edge decides parry, early guard or injury with the same input',()=>{
-  for(const [frames,mult] of [[14,0],[19,0],[21,0],[22,.4],[34,.4],[35,1]]){
+  // Contact time is the elapsed guard time, in 120 Hz simulation steps.
+  for(const [frames,mult] of [[14,0],[19,0],[21,0],[22,0],[23,0],[24,0],[25,.4],[34,.4],[35,1]]){
     const g=field(),e=body(g),cues=[];
     g.sound=(name,pitch)=>{if(name==='parry'||name==='clink')cues.push([name,pitch])};
     prepareMask(g,e,openAttack(g,e,95));
     tick(g,frames,{guard:true});e.timer=0;
+    near(g.p.action.t,frames*STEP);
     const before=g.p.hp;
     advanceThreat(g,e,STEP);
     near(before-g.p.hp,Math.min(48,20*e.strength*mult));
     assert.equal(g.stats.parries,+!mult);
+    if(mult)assert.ok(!(g.p.counterUntil>g.time));
     assert.deepEqual(cues,mult===1?[]:[mult?['clink',.89]:['parry',1.23]]);
     if(!mult){
       assert.equal(e.move,null);assert.equal(e.state,'recover');

@@ -21,7 +21,7 @@ import {AudioBus} from './sound.js';
 
 import {Ceremony,loadShards,progress} from './attune.js';
 import {Archive,restore,snapshot,NAMES} from './archive.js';
-import {newScroll} from './scroll-record.js';
+import {newScroll,injuryName} from './scroll-record.js';
 import {decision,download,lifeText} from './scroll-ui.js';
 import {resetArt} from './weapon-art.js';
 import {TRIAL_HERBS} from './medicine.js';
@@ -165,7 +165,7 @@ async function boot(){
   }
   save.preserve=()=>{if(!book.preserve())menu.toast('副本未能保存，主卷仍可继续写入')};
   save.blocked=()=>blocked;
-  save.hold=(label,retry,abandon=null)=>{
+  save.hold=(label,retry,abandon=null,title='未写入 · 奖励尚未入袋')=>{
     if(blocked)return;
     blocked=true;flush();sound.pause(true);menu.dismiss();
     const resume=fn=>()=>{blocked=false;sound.pause(pause||document.hidden);fn()};
@@ -179,13 +179,13 @@ async function boot(){
       const discard=conflict||!abandon?()=>location.reload():resume(abandon);
       actions.push([conflict?'载入最新画卷':'放弃本次结果',()=>decision('确认离开？','本次未写入的结果将丢失，已保存的进度不受影响。',[
         ['返回',show],['确认放弃',discard,'danger']],{locked:true}),'danger']);
-      decision(conflict?'画卷已在另一窗口改动':'未写入 · 奖励尚未入袋',label+'\n'+
+      decision(conflict?'画卷已在另一窗口改动':title,label+'\n'+
         (conflict?'此页无法覆盖新记录。':'请检查存储空间。结果仅保留在当前窗口，强行关闭会丢失。'),actions,{locked:true});
     };
     show();
   };
-  function checkpoint(receipt,label){
-    if(!save(receipt))save.hold(label,()=>checkpoint(receipt,label));
+  function checkpoint(receipt,label,title){
+    if(!save(receipt))save.hold(label,()=>checkpoint(receipt,label,title),null,title);
   }
   function endScroll(){
     blocked=true;flush();sound.pause(true);
@@ -470,10 +470,19 @@ async function boot(){
     g.tick(dt,action);
     if(g.ended){endScroll();return}
     if(blocked)return;
-    if(g.jianghu?.message){menu.toast(g.jianghu.message);g.jianghu.message='';if(!g.jianghu.unwritten)save()}
-    if(g.jianghu?.unwritten){
-      const id=g.jianghu.unwritten;g.jianghu.unwritten=null;
-      checkpoint('reveal/'+id,'破岩与藏物记录等待写入');
+    const reborn=before!==g.stats.downs,reveal=g.jianghu?.unwritten;
+    if(g.jianghu?.message){
+      menu.toast(g.jianghu.message);g.jianghu.message='';
+      if(!reveal&&!reborn)save();
+    }
+    // One snapshot covers both the fatal hit and anything uncovered that tick.
+    if(reveal)g.jianghu.unwritten=null;
+    if(reborn){
+      checkpoint('rebirth/'+g.stats.downs,'最后一击　'+injuryName(g.lastInjury)+'。保存后原地满血复起，回到 1 级。'+
+        (reveal?'本次发现的藏物将一同保存。':''),'重生尚未写入');
+      if(blocked)return;
+    }else if(reveal){
+      checkpoint('reveal/'+reveal,'破岩与藏物记录等待写入');
       if(blocked)return;
     }
     if(!g.run.choices&&g.notedLevel!==g.run.level){
@@ -494,7 +503,7 @@ async function boot(){
     g.notedCap=full;
     if(!g.p.down&&g.travel.rest.size&&(action.mx||action.my||g.p.action||g.time-g.lastCombat<1.5))g.travel.advance(dt);
     if(g.run.choices)beginChoice();
-    else if(before!==g.stats.downs||epoch!==g.passage.epoch||finds!==g.travel.book.fieldDrops||g.time-lastSave>=5)save();
+    else if(!reborn&&!reveal&&(epoch!==g.passage.epoch||finds!==g.travel.book.fieldDrops||g.time-lastSave>=5))save();
   }
   function draw(){
     showPad();

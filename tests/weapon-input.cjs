@@ -220,7 +220,8 @@ async function contact(page,muted=false){
   });
   const parry=await snap();
   assert.equal(parry.hp,before.hp);assert.equal(parry.parries,1);assert.equal(parry.intent,1);
-  assert(audio.ticks>=19&&audio.ticks<=21);assert(Math.abs(audio.gainDb-4)<.01);
+  assert(audio.ticks>=19&&audio.ticks<=21);
+  assert(Math.abs(audio.gainDb-5)<.01,`Expected +5 dB parry gain, got ${audio.gainDb} dB`);
   assert.equal(audio.parry,!muted);
   if(muted){
     assert(audio.reduced);assert.equal(audio.sendPeak,0);assert.equal(audio.mixPeak,0);

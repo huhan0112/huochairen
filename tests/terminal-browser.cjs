@@ -11,7 +11,7 @@ const url=pathToFileURL(path.resolve(file)).href+'?probe&gallery&seed='+seed;
 const errors=[],checks=[];
 const pass=label=>{checks.push(label);console.log('PASS',label)};
 
-async function verify(p){
+async function verify(p,failRebirth){
   const {need}=await import('../src/growth.js');
   const slot=i=>p.locator(`#gallery [data-slot="${i}"]`);
   const dialog=name=>p.getByRole('dialog',{name,exact:true});
@@ -53,10 +53,48 @@ async function verify(p){
       move:{kind:'arrow',x,y,a:0,cos:1,sin:0,active:.25,length:199,radius:15,power:1,rest:.85}});
     ink.step(1);
     if(g.stats.downs!==1||p.down<=0||p.hp!==0||g.lastInjury!=='arrow')throw Error('Arrow did not kill hero');
-    return {x:p.x,y:p.y,elapsed:g.time};
+    return {x:p.x,y:p.y,elapsed:g.time,down:p.down};
   });
 
-  const ordinary=await create(0),at=await hit(),down=await read(0);
+  const ordinary=await create(0);
+  const failedHit=async()=>{
+    const raw=()=>p.evaluate(k=>localStorage.getItem(k),prefix+0),before=await raw();
+    assert.deepEqual([ordinary.downs,ordinary.run.history.length],[0,1]);
+    await p.evaluate(key=>{
+      const set=Storage.prototype.setItem;
+      window.rebirth={attempts:0,blocked:true,restore(){Storage.prototype.setItem=set}};
+      Storage.prototype.setItem=function(name,value){
+        if(this===localStorage&&name===key){
+          window.rebirth.attempts++;
+          if(window.rebirth.blocked)throw new DOMException('Simulated quota failure','QuotaExceededError');
+        }
+        return set.call(this,name,value);
+      };
+    },prefix+0);
+    const death=await hit(),pending=dialog('重生尚未写入');
+    const retry=pending.getByRole('button',{name:'重试保存',exact:true});
+    const state=()=>p.evaluate(()=>{
+      const {time,p,stats,run,scroll}=ink.g;
+      return [time,p.down,p.hp,p.x,p.y,stats.downs,run.level,scroll.revision,ink.status().pause];
+    });
+    const frozen=[death.elapsed,death.down,0,death.x,death.y,1,1,ordinary.scroll.revision,false];
+    for(const attempts of [1,2]){
+      if(attempts===2)await retry.click();
+      await pending.waitFor();
+      const text=await pending.innerText();
+      assert.match(text,/最后一击\s+流矢/);assert.doesNotMatch(text,/\barrow\b/i);
+      await p.keyboard.press('Escape');await p.keyboard.press('p');await step(240);
+      assert.ok(await pending.isVisible());
+      assert.deepEqual(await state(),frozen);
+      assert.equal(await raw(),before);
+      assert.equal(await p.evaluate(()=>window.rebirth.attempts),attempts);
+    }
+    await p.evaluate(()=>{window.rebirth.blocked=false});
+    await retry.click();await pending.waitFor({state:'hidden'});
+    assert.equal(await p.evaluate(()=>{window.rebirth.restore();return window.rebirth.attempts}),3);
+    return death;
+  };
+  const at=await (failRebirth?failedHit():hit()),down=await read(0);
   assert.equal(down.scroll.revision,ordinary.scroll.revision+1);
   assert.equal(down.scroll.id,ordinary.scroll.id);
   assert.deepEqual([down.downs,down.run.history,down.run.xp,down.hp,down.x,down.y],[1,[],0,100,at.x,at.y]);
@@ -68,9 +106,18 @@ async function verify(p){
     assert.deepEqual(actual,[ordinary.scroll.id,1,0,1,0,100,100,true,at.x,at.y]);
   };
   await step(142);await recovered();
-  await p.keyboard.press('Escape');await ready();await reload();
+  // Leaving the field performs a separate save. Check the death revision first.
+  assert.deepEqual(await read(0),down);
+  await p.keyboard.press('Escape');await ready();
+  const exited=await read(0);
+  await reload();
   assert.equal(await slot(0).locator('.enter').textContent(),'继续');
   await slot(0).click();await p.waitForFunction(()=>!!ink.g);await recovered();
+  assert.equal(await p.evaluate(()=>ink.g.scroll.revision),exited.scroll.revision);
+  if(failRebirth){
+    pass('普通卷重生连续两次写入失败，显示流矢并冻结，旧卷不变，恢复后只写一次，复起重载只计一次倒下');
+    return preview?'preview':'main';
+  }
   await p.keyboard.press('Escape');await ready();
   const saved=await read(0);
   pass('普通卷二级山野中箭，倒下即存，原地满血复起，重载继续保持一级与一次倒下');
@@ -138,14 +185,18 @@ async function verify(p){
 
 (async()=>{
   const b=await chromium.launch({channel,headless:true,args:['--mute-audio']});
-  try{
+  const run=async failRebirth=>{
     const ctx=await b.newContext({offline:true,viewport}),p=await ctx.newPage();
     p.setDefaultTimeout(10000);
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
     p.on('requestfailed',r=>errors.push(r.failure()?.errorText||'Request failed'));
     p.on('request',r=>{if(/^https?:/i.test(r.url()))errors.push('Remote request')});
-    const edition=await verify(p);await ctx.close();assert.deepEqual(errors,[]);
+    try{return await verify(p,failRebirth)}finally{await ctx.close()}
+  };
+  try{
+    const edition=await run(false);
+    assert.equal(await run(true),edition);assert.deepEqual(errors,[]);
     console.log(JSON.stringify({edition,channel,browser:b.version(),viewport,seed,checks,errors}));
   }finally{await b.close()}
 })().catch(err=>{console.error(err,errors);process.exitCode=1});

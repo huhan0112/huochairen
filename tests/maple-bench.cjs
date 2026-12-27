@@ -28,7 +28,7 @@ async function trial(ctx){
   page.on('request',r=>{if(/^https?:/i.test(r.url()))errors.push('Remote request')});
   await page.addInitScript(({legacy,raw})=>{
     localStorage.setItem(legacy,raw);
-    window.metrics={lost:0,hidden:0,decoded:[],saves:[]};
+    window.metrics={lost:0,hidden:0,decoded:[],saves:[],plateDecode:[],tileReads:[]};
     document.addEventListener('contextlost',e=>{if(e.isTrusted)metrics.lost++},true);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)metrics.hidden++});
     window.addEventListener('inkbound:save',e=>metrics.saves.push(e.detail.cost));
@@ -37,6 +37,18 @@ async function trial(ctx){
       const t=performance.now();
       await decode.call(this);
       metrics.decoded.push(performance.now()-t);
+    };
+    const bitmap=window.createImageBitmap;
+    if(bitmap)window.createImageBitmap=async function(...args){
+      const t=performance.now(),img=await bitmap.apply(this,args);
+      if(img.width===1536&&img.height===1024)metrics.plateDecode.push(performance.now()-t);
+      return img;
+    };
+    const read=CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData=function(...args){
+      if(this.canvas.width!==192||this.canvas.height!==192)return read.apply(this,args);
+      const t=performance.now(),pixels=read.apply(this,args);
+      metrics.tileReads.push(performance.now()-t);return pixels;
     };
   },{legacy,raw});
   await page.goto(pathToFileURL(path.resolve(file)).href+'?probe&gallery&inspect&trace&reveal',{timeout:90000});
@@ -178,16 +190,25 @@ async function trial(ctx){
     check(ink.valley===a&&a.scene==='home','Duplicate shrine controller or failed re-entry');
     key('Digit1');key('KeyF');key('Space');
     check(a.game.tier===0&&a.scene==='fight','Wrong second difficulty');
+    metrics.tileReads.length=0;
     const fight=await run(5400,true);
     check(a.scene==='settling','Victory skipped drop flight');
-    const reveal=[],start=await frame();
+    const layer=root.getElementById('dropFlight'),wonAt=a.game.time;
+    if(!baseline)check(layer&&!layer.hidden&&layer.width===canvas.width&&layer.height===canvas.height,
+      'Reward canvas must cover the final battle frame');
+    const reveal=[],dropCpu=[],start=await frame();
     let ts=start;
     while(ts-start<580){
-      a.reveal(ts-start);
+      dropCpu.push(unit(()=>a.reveal(ts-start)));
       const next=await frame();reveal.push(next-ts);ts=next;
     }
     transitions.dropFlight=stats(reveal);
+    transitions.dropCpu=stats(dropCpu);
+    check(a.game.time===wonAt&&a.state.book.total===1,'Drop animation advanced the fight or duplicated settlement');
+    transitions.plateDecode=stats(metrics.plateDecode);
+    transitions.firstWinTileReads=metrics.tileReads.map(round);
     transitions.summary=unit(()=>key('KeyF'));
+    if(!baseline)check(layer.hidden&&!layer.width&&!layer.height,'Reward canvas retained after skip');
     check(a.scene==='won'&&a.state.book.total===1&&a.game.reward.length===2&&fight.groups.boss,'Missing boss or first victory');
     check(root.getElementById('clock').textContent==='成'&&root.getElementById('bossLife').hidden,'Stale boss meter');
     const herb=root.querySelector('#result .note .herb svg')?.getBoundingClientRect();

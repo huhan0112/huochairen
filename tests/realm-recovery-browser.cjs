@@ -8,7 +8,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const {chromium}=require('playwright-core');
-const [file='dist/Inkbound.html',channel=process.env.STORY_CHANNEL||'msedge']=process.argv.slice(2);
+const [file='dist/Inkbound.html',channel=process.env.STORY_CHANNEL||'msedge',out]=process.argv.slice(2);
 const viewport={width:1440,height:810},seed='scroll-bridge';
 const header=Buffer.alloc(1024),fd=fs.openSync(file,'r');
 try{fs.readSync(fd,header)}finally{fs.closeSync(fd)}
@@ -62,6 +62,13 @@ async function fight(p,room){
       },i);
       assert.equal(state.room,room);
       if(state.scene!=='battle'){
+        if(state.scene==='paused'){
+          const reason=await p.evaluate(()=>({
+            reason:ink.expedition.q('.pauseReason')?.textContent,focused:document.hasFocus(),
+            hidden:document.hidden,surfaceLost:ink.expedition.surfaceLost
+          }));
+          assert.fail('Unexpected pause '+JSON.stringify({room,time:state.time,...reason}));
+        }
         assert.notEqual(state.scene,'lost',JSON.stringify(state));
         assert.ok(state.hits>0);
         if(room===2){
@@ -108,6 +115,17 @@ async function verify(ctx,b){
   const read=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
   const scene=()=>p.evaluate(()=>ink.expedition.scene);
   const action=id=>p.locator(`#expedition [data-do="${id}"]`);
+  const stamps=()=>p.locator('#expedition .realmProgress b').allTextContents();
+  const shot=async name=>{
+    const icons=p.locator('#expedition .realmProgress .token');
+    assert.equal(await icons.count(),3);
+    assert.ok(await icons.evaluateAll(nodes=>nodes.every(el=>
+      getComputedStyle(el).backgroundImage.startsWith('url("data:image/png')&&el.offsetWidth>0
+    )),'Each seal needs the embedded relic atlas');
+    if(!out)return;
+    fs.mkdirSync(out,{recursive:true});
+    await p.screenshot({path:path.join(out,`${b.id}-${name}.jpg`),quality:90});
+  };
   const retry=p.getByRole('button',{name:'重试保存',exact:true});
   const live=()=>p.evaluate(id=>{
     const {g}=ink,x=g.passage.volumes[id];
@@ -115,6 +133,7 @@ async function verify(ctx,b){
   },b.id);
   const enter=async(reload=false)=>{
     if(reload)await p.reload({timeout:90000});else await p.goto(url,{timeout:90000});
+    await p.bringToFront();
     await p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
     await p.locator('#gallery [data-slot="0"]').waitFor();
     if(!reload)assert.deepEqual(await read(),initial);
@@ -170,12 +189,29 @@ async function verify(ctx,b){
   const expected=[id,rank,0,0,false,need(rank)+123,null];
   assert.deepEqual(await live(),expected);
   await admit(0);
-  await press('p');assert.equal(await scene(),'paused');await press('p');
+  await press('p');assert.equal(await scene(),'paused');
+  assert.deepEqual(await stamps(),['本关','未过关','未过关']);
+  await press('p');
+  // A lost canvas must not permit blind input, even if the player presses P.
+  await p.evaluate(()=>{
+    window.previousArena=ink.expedition.canvas;
+    previousArena.dispatchEvent(new Event('contextlost'));
+  });
+  assert.equal(await scene(),'paused');assert.ok(await action('resume').isDisabled());
+  await press('p');await step(120);
+  assert.equal(await p.evaluate(()=>ink.expedition.game.time),0);
+  await p.evaluate(()=>previousArena.dispatchEvent(new Event('contextrestored')));
+  assert.equal(await scene(),'paused');assert.ok(await action('resume').isEnabled());
+  await press('p');
   await p.mouse.click(710,316);await step(90);
   assert.ok(await p.evaluate(()=>ink.expedition.game.stats.strikes>0));
   await step(24000);
   assert.equal(await scene(),'lost');assert.deepEqual(await live(),expected);
+  assert.deepEqual(await stamps(),['可重试','未过关','未过关']);
+  await shot('retry');
   await action('retry').click();
+  await p.evaluate(()=>previousArena.dispatchEvent(new Event('contextlost')));
+  assert.equal(await scene(),'battle','A retired canvas cannot pause a retry');
   assert.deepEqual(await p.evaluate(()=>{
     const {game:g}=ink.expedition;return [g.room,g.p.hp===g.p.maxHP,g.stats.downs];
   }),[0,true,0]);
@@ -183,20 +219,33 @@ async function verify(ctx,b){
   const first=await read();
   await fault('realm/'+b.id+'/0');
   assert.equal(await fight(p,0),'unwritten');
+  assert.deepEqual(await stamps(),['待保存','未过关','未过关']);
   const recorded=await recover(first,expected);
   assert.equal(await scene(),'won');assert.deepEqual(await read(),recorded);
+  assert.deepEqual(await stamps(),['已入卷','下一关','未过关']);
   expected[3]=1;assert.deepEqual(await live(),expected);
   assert.equal(recorded.passage.volumes[b.id].seals,1);
   await press('f');await step(36);
   assert.equal(await p.evaluate(()=>ink.expedition.game.room),1);
   await enter(true);assert.deepEqual(await live(),expected);
   await admit(1);
+  await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  assert.equal(await scene(),'paused');
+  assert.match(await p.locator('#expedition .pauseReason').textContent(),/窗口失去焦点/);
+  assert.ok((await p.locator('#expedition .returnNotice').textContent()).includes(b.rooms[1][0]));
+  assert.deepEqual(await stamps(),['已入卷','本关','未过关']);
+  const clocks=()=>p.evaluate(id=>[ink.expedition.game.time,ink.g.passage.volumes[id].elapsed],b.id);
+  const frozen=await clocks();await step(240);assert.deepEqual(await clocks(),frozen);
+  await shot('resume');
+  await press('p');assert.equal(await scene(),'battle');
   pass(`${b.name} 首胜两次配额失败回滚，重试写入一次，第二关中断重载后可续`);
   assert.equal(await fight(p,1),'won');
   expected[3]=3;assert.deepEqual(await live(),expected);
   await action('nextRoom').click();assert.equal(await scene(),'intro');
   await press('Space');assert.equal(await scene(),'battle');
   assert.equal(await fight(p,2),'won');
+  assert.deepEqual(await stamps(),['已入卷','已入卷','已入卷']);
+  await shot('complete');
   expected[3]=7;assert.deepEqual(await live(),expected);
   await press('f');
   const amounts=p.locator('#expedition .realmLedger .amount');

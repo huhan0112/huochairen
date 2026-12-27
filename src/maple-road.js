@@ -43,8 +43,21 @@ export function mapleRoad(sound,save,leave){
     key:e=>api.key(e),
     get screen(){return api},
     equip(gear,t,series){
-      field.travel.equip(field,gear,t.sword,series);
-      t.look=field.p.look;t.hp=field.p.hp;save();
+      const {travel:kit,p,run}=field;
+      // A new grip can add pose fields and move foot locks in place. Stage
+      // them on a draft so a failed write leaves the live actor untouched.
+      const before={...kit},draft={...p},stats=run.stats,blade=kit.book.quickBlade;
+      for(const k of ['plantL','plantR','unwrap'])if(p[k])draft[k]={...p[k]};
+      let saved=false;
+      try{
+        field.p=draft;kit.equip(field,gear,t.sword,series);saved=save();
+      }finally{
+        field.p=p;
+        if(!saved){Object.assign(kit,before);kit.book.quickBlade=blade;run.stats=stats}
+      }
+      if(!saved)return false;
+      Object.assign(p,draft);
+      t.look=p.look;t.hp=p.hp;return true;
     },
     archiveKit(t){
       field.travel.restyle(field.p);t.look=field.p.look;

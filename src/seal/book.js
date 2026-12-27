@@ -46,10 +46,10 @@ function progress(b){
   return `<div class="folioCount"><strong>本卷守印 ${n(b.total)} 次</strong>　${filled(b.best)} / 6 部位　·　${next}<br>烬印保底 ${b.dry} / ${LIMIT}　·　墨晶 ${n(b.crystals)}</div>`;
 }
 export class Book{
-  constructor(state,refresh,notify){
+  constructor(state,refresh,notify,getArt){
     this.state=state;this.refresh=refresh;this.notify=notify;
     this.rng=alea('maple-ledger',Date.now());this.sim=collection();this.sampleTier=0;
-    this.room=new FittingRoom(state,refresh,notify,icon);
+    this.room=new FittingRoom(state,refresh,notify,icon,getArt);
     $('folio').onclick=e=>this.command(e.target.closest('button'));
   }
   command(b){
