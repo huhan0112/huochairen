@@ -1,4 +1,4 @@
-import {residentSample} from './ink-resident.js';
+import {drawResident} from './ink-resident.js';
 import {DEPTH,TAU,clamp,dist,ease} from '../math.js';
 import {oval,glow,line} from '../paint.js';
 import {bearing} from '../passage.js';
@@ -141,7 +141,7 @@ export function person(c,g,n){
   // here would contradict the actual witness check during confirmation.
   const facingPlayer=j.focus?.id===n.s.id&&n.role==='speaker';
   const flip=facingPlayer?g.p.x>x:n.moving&&n.travelPose?.dx?n.travelPose.dx>0:cos(n.a)>0;
-  if(!residentSample(c,n,x,y,flip,j.clock+j.watchTime+n.s.x)&&!drawWalker(c,id,x,y,74,flip,n.travelPose)){
+  if(!drawResident(c,n,x,y,flip,j.clock+j.watchTime+n.s.x,id)&&!drawWalker(c,id,x,y,74,flip,n.travelPose)){
     if(id.endsWith('-idle'))waiting(c,id,x,y,scale,flip,j.clock+j.watchTime+n.s.x);
     else drawSprite(c,id,x,y,{scale,flip});
   }

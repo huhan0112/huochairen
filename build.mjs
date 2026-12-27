@@ -17,8 +17,8 @@ for(const id of [...Object.keys(pkg.dependencies),'quickselect']){
 }
 credits.push('Ma Shan Zheng · glyph subset\n'+await fs.readFile('art/OFL.txt','utf8'));
 const practice=process.argv.includes('--practice'),preview=process.argv.includes('--preview');
-const packed=!practice&&!preview&&!process.argv.includes('--offline');
-const out=process.argv.slice(2).find(a=>!a.startsWith('--'))||'dist/Inkbound.html';
+const packed=!practice&&!preview&&process.argv.includes('--pack');
+const out=process.argv.slice(2).find(a=>!a.startsWith('--'))||(packed?'dist/Inkbound-pack.html':'dist/Inkbound.html');
 const dir=path.resolve(path.dirname(out));
 const asset=packed?'file':'dataurl';
 const result=await build({...(packed?{outfile:path.join(dir,'game.js'),assetNames:'assets/[name]-[hash]'}:{}),absWorkingDir:process.cwd(),entryPoints:[practice?'./src/practice/main.js':'./src/main.js'],bundle:true,write:false,format:'iife',target:'es2020',

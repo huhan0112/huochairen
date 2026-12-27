@@ -144,6 +144,8 @@ npm run build:preview
 npm run build:dialogue
 npm test
 npm run build
+npm run build:offline
+npm run build:pack
 npm run build:practice
 npm run build:seal
 npm run build:realms
@@ -153,8 +155,8 @@ node tests/footwork.mjs
 git diff --check
 ```
 
-- `build:seal` 写入 `设计提案/画中行·丹枫谷守印.html`。`build:realms` 同时生成双卷与燕回专项，`build:yan` 生成单人样片。其他入口见上表。
-- 历史整合记录中的 `npm test` 385/385 仅用于当时版本对照。当前整合副本 `npm test` 已通过 446/446。浏览器回归另行运行。安装 Edge 并将 `NODE_PATH` 指向含 `playwright-core` 的独立 `node_modules` 目录后，执行 `node tests/scroll-migration-browser.cjs` 可复验两个入口的旧档迁移。报告和截图保存在 `dist/checks/scroll-migration/`，不提交。
+- `build:seal` 写入 `设计提案/画中行·丹枫谷守印.html`。`build:realms` 同时生成双卷与燕回专项，`build:yan` 生成单人样片。默认 `build` 和 `build:offline` 生成可在 `file://` 双击运行的内嵌单文件，`build:pack` 才生成需要 HTTP 服务的外置素材包。其他入口见上表。
+- 历史整合记录中的 `npm test` 385/385 仅用于当时版本对照。当前整合副本本轮干净副本 `npm test` 已通过 466/466。浏览器回归另行运行。安装 Edge 并将 `NODE_PATH` 指向含 `playwright-core` 的独立 `node_modules` 目录后，执行 `node tests/scroll-migration-browser.cjs` 可复验两个入口的旧档迁移。报告和截图保存在 `dist/checks/scroll-migration/`，不提交。默认入口的 file:// 断网验收可运行 `node tests/offline-entry-browser.cjs dist/Inkbound.html msedge 1024`，截图保存在 `dist/checks/`，不提交。
 - 桌面浏览器断网复验。新开临时档确认没有初始服装。进大世界、练剑、丹枫谷、沉钟渡三关和双卷六关，分别测试四边和相对两端。拉远、转身、闪避、弹反、切剑、进出行囊、暂停恢复时不能错位或露出攻击路径。核对[主角十二套行装](境界突破/双关实作/主角十二套行装.jpg)。
 - 自动化以 **0 失败、0 非预期跳过**为准。`tests/arena.test.mjs` 含两套场景 4,608 组取景与瞄准检查。`tests/footwork.mjs` 对三把武器、三档速度、六类移动共 54 组采样，观察支撑脚在真实世界坐标的偏移。
 - 原 notebook 分支五组种子共 100 场脚本对战，没有卡在战斗上限。启用防御的燕回 15/15，铸阙 12/15，其中双刀 2/5。两名首领的直剑只追砍对照组各 0/5。脚本能读取内部出招时间，只用于验证流程、追击和防守价值，**不能当作真人通关率**。

@@ -1,9 +1,28 @@
 {
-  "version": 1,
+  "version": 2,
+  "residents": [
+    "villager",
+    "merchant",
+    "wanderer",
+    "healer",
+    "wounded",
+    "hermit",
+    "broker",
+    "disciple",
+    "outlaw",
+    "renegade"
+  ],
+  "nonHuman": [
+    "knife",
+    "fox",
+    "elite",
+    "crane",
+    "shield"
+  ],
   "texture": "cast.png",
   "size": [
     3456,
-    4992
+    5248
   ],
   "density": 4,
   "origin": "top-left",
@@ -14,7 +33,8 @@
   "rig": "rig.json",
   "actions": [
     "actions.json",
-    "yan.json"
+    "yan.json",
+    "residents.json"
   ],
   "frames": {
     "hero-front": {
@@ -93,75 +113,75 @@
       "durationMs": 0
     },
     "villager-front": {
-      "name": "村民",
+      "name": "普通百姓",
       "actor": "villager",
       "layer": "upper",
       "facing": "front",
       "rect": [
         0,
         832,
-        1152,
-        832
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        464,
-        130,
-        659,
-        407
+        176,
+        50,
+        371,
+        327
       ],
       "referenceHeight": 400,
       "frameCount": 1,
       "durationMs": 0
     },
     "villager-right": {
-      "name": "村民",
+      "name": "普通百姓",
       "actor": "villager",
       "layer": "upper",
       "facing": "right",
       "rect": [
-        1152,
+        576,
         832,
-        1152,
-        832
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        512,
-        130,
-        667,
-        415
+        224,
+        50,
+        379,
+        335
       ],
       "referenceHeight": 400,
       "frameCount": 1,
       "durationMs": 0
     },
     "villager-left": {
-      "name": "村民",
+      "name": "普通百姓",
       "actor": "villager",
       "layer": "upper",
       "facing": "left",
       "rect": [
-        2304,
-        832,
         1152,
-        832
+        832,
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        483,
-        130,
-        631,
-        415
+        195,
+        50,
+        343,
+        335
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -173,20 +193,20 @@
       "layer": "upper",
       "facing": "front",
       "rect": [
-        0,
-        1664,
-        1152,
-        832
+        1728,
+        832,
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        484,
-        123,
-        678,
-        549
+        196,
+        43,
+        390,
+        469
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -198,20 +218,20 @@
       "layer": "upper",
       "facing": "right",
       "rect": [
-        1152,
-        1664,
-        1152,
-        832
+        2304,
+        832,
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        452,
-        124,
-        673,
-        545
+        164,
+        44,
+        385,
+        465
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -223,170 +243,820 @@
       "layer": "upper",
       "facing": "left",
       "rect": [
-        2304,
-        1664,
-        1152,
-        832
+        2880,
+        832,
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        481,
-        125,
-        699,
-        545
+        193,
+        45,
+        411,
+        465
       ],
       "referenceHeight": 400,
       "frameCount": 1,
       "durationMs": 0
     },
-    "knife-front": {
-      "name": "圆面短刀",
-      "actor": "knife",
-      "layer": "study",
+    "wanderer-front": {
+      "name": "流浪侠客",
+      "actor": "wanderer",
+      "layer": "upper",
       "facing": "front",
       "rect": [
         0,
-        2496,
-        1152,
-        832
+        1344,
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        452,
-        128,
-        699,
-        553
+        200,
+        50,
+        371,
+        323
       ],
       "referenceHeight": 400,
       "frameCount": 1,
       "durationMs": 0
     },
-    "knife-right": {
-      "name": "圆面短刀",
-      "actor": "knife",
-      "layer": "study",
+    "wanderer-right": {
+      "name": "流浪侠客",
+      "actor": "wanderer",
+      "layer": "upper",
       "facing": "right",
       "rect": [
-        1152,
-        2496,
-        1152,
-        832
+        576,
+        1344,
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        452,
-        128,
-        719,
-        553
+        180,
+        54,
+        361,
+        319
       ],
       "referenceHeight": 400,
       "frameCount": 1,
       "durationMs": 0
     },
-    "knife-left": {
-      "name": "圆面短刀",
-      "actor": "knife",
-      "layer": "study",
+    "wanderer-left": {
+      "name": "流浪侠客",
+      "actor": "wanderer",
+      "layer": "upper",
       "facing": "left",
       "rect": [
-        2304,
-        2496,
         1152,
-        832
+        1344,
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        452,
-        128,
-        719,
-        553
+        221,
+        50,
+        391,
+        319
       ],
       "referenceHeight": 400,
       "frameCount": 1,
       "durationMs": 0
     },
-    "elite-front": {
-      "name": "大型墨灵",
-      "actor": "elite",
-      "layer": "study",
+    "healer-front": {
+      "name": "采药游医",
+      "actor": "healer",
+      "layer": "upper",
+      "facing": "front",
+      "rect": [
+        1728,
+        1344,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        159,
+        50,
+        371,
+        323
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "healer-right": {
+      "name": "采药游医",
+      "actor": "healer",
+      "layer": "upper",
+      "facing": "right",
+      "rect": [
+        2304,
+        1344,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        135,
+        50,
+        348,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "healer-left": {
+      "name": "采药游医",
+      "actor": "healer",
+      "layer": "upper",
+      "facing": "left",
+      "rect": [
+        2880,
+        1344,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        227,
+        50,
+        431,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "wounded-front": {
+      "name": "负伤剑客",
+      "actor": "wounded",
+      "layer": "upper",
       "facing": "front",
       "rect": [
         0,
-        3328,
-        1152,
-        832
+        1856,
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        428,
-        80,
-        703,
-        553
+        200,
+        74,
+        381,
+        471
       ],
       "referenceHeight": 400,
       "frameCount": 1,
       "durationMs": 0
     },
-    "elite-right": {
-      "name": "大型墨灵",
-      "actor": "elite",
-      "layer": "study",
+    "wounded-right": {
+      "name": "负伤剑客",
+      "actor": "wounded",
+      "layer": "upper",
       "facing": "right",
       "rect": [
-        1152,
-        3328,
-        1152,
-        832
+        576,
+        1856,
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        428,
-        80,
-        703,
-        553
+        182,
+        72,
+        379,
+        471
       ],
       "referenceHeight": 400,
       "frameCount": 1,
       "durationMs": 0
     },
-    "elite-left": {
-      "name": "大型墨灵",
-      "actor": "elite",
-      "layer": "study",
+    "wounded-left": {
+      "name": "负伤剑客",
+      "actor": "wounded",
+      "layer": "upper",
+      "facing": "left",
+      "rect": [
+        1152,
+        1856,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        200,
+        74,
+        390,
+        471
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "hermit-front": {
+      "name": "隐世高人",
+      "actor": "hermit",
+      "layer": "upper",
+      "facing": "front",
+      "rect": [
+        1728,
+        1856,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        204,
+        59,
+        379,
+        475
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "hermit-right": {
+      "name": "隐世高人",
+      "actor": "hermit",
+      "layer": "upper",
+      "facing": "right",
+      "rect": [
+        2304,
+        1856,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        204,
+        59,
+        379,
+        475
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "hermit-left": {
+      "name": "隐世高人",
+      "actor": "hermit",
+      "layer": "upper",
+      "facing": "left",
+      "rect": [
+        2880,
+        1856,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        200,
+        59,
+        347,
+        471
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "broker-front": {
+      "name": "神秘商人",
+      "actor": "broker",
+      "layer": "upper",
+      "facing": "front",
+      "rect": [
+        0,
+        2368,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        211,
+        50,
+        391,
+        323
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "broker-right": {
+      "name": "神秘商人",
+      "actor": "broker",
+      "layer": "upper",
+      "facing": "right",
+      "rect": [
+        576,
+        2368,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        224,
+        50,
+        370,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "broker-left": {
+      "name": "神秘商人",
+      "actor": "broker",
+      "layer": "upper",
+      "facing": "left",
+      "rect": [
+        1152,
+        2368,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        202,
+        50,
+        343,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "disciple-front": {
+      "name": "名门弟子",
+      "actor": "disciple",
+      "layer": "upper",
+      "facing": "front",
+      "rect": [
+        1728,
+        2368,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        203,
+        41,
+        373,
+        384
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "disciple-right": {
+      "name": "名门弟子",
+      "actor": "disciple",
+      "layer": "upper",
+      "facing": "right",
+      "rect": [
+        2304,
+        2368,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        186,
+        41,
+        348,
+        384
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "disciple-left": {
+      "name": "名门弟子",
+      "actor": "disciple",
+      "layer": "upper",
+      "facing": "left",
+      "rect": [
+        2880,
+        2368,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        227,
+        41,
+        393,
+        388
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "outlaw-front": {
+      "name": "拦路山贼",
+      "actor": "outlaw",
+      "layer": "upper",
+      "facing": "front",
+      "rect": [
+        0,
+        2880,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        200,
+        74,
+        427,
+        387
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "outlaw-right": {
+      "name": "拦路山贼",
+      "actor": "outlaw",
+      "layer": "upper",
+      "facing": "right",
+      "rect": [
+        576,
+        2880,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        182,
+        72,
+        447,
+        347
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "outlaw-left": {
+      "name": "拦路山贼",
+      "actor": "outlaw",
+      "layer": "upper",
+      "facing": "left",
+      "rect": [
+        1152,
+        2880,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        132,
+        74,
+        390,
+        343
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "renegade-front": {
+      "name": "竹间客",
+      "actor": "renegade",
+      "layer": "upper",
+      "facing": "front",
+      "rect": [
+        1728,
+        2880,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        145,
+        39,
+        371,
+        387
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "renegade-right": {
+      "name": "竹间客",
+      "actor": "renegade",
+      "layer": "upper",
+      "facing": "right",
+      "rect": [
+        2304,
+        2880,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        159,
+        46,
+        350,
+        395
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "renegade-left": {
+      "name": "竹间客",
+      "actor": "renegade",
+      "layer": "upper",
+      "facing": "left",
+      "rect": [
+        2880,
+        2880,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        221,
+        46,
+        421,
+        391
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "guard-outlaw-right": {
+      "name": "拦路山贼",
+      "actor": "outlaw",
+      "layer": "guard",
+      "facing": "right",
+      "rect": [
+        0,
+        3392,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        182,
+        72,
+        348,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "guard-outlaw-left": {
+      "name": "拦路山贼",
+      "actor": "outlaw",
+      "layer": "guard",
+      "facing": "left",
+      "rect": [
+        576,
+        3392,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        227,
+        74,
+        406,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "guard-wanderer-right": {
+      "name": "流浪侠客",
+      "actor": "wanderer",
+      "layer": "guard",
+      "facing": "right",
+      "rect": [
+        1728,
+        3392,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        180,
+        54,
+        361,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "guard-wanderer-left": {
+      "name": "流浪侠客",
+      "actor": "wanderer",
+      "layer": "guard",
       "facing": "left",
       "rect": [
         2304,
-        3328,
-        1152,
-        832
+        3392,
+        576,
+        512
       ],
       "pivot": [
-        576,
-        552
+        288,
+        472
       ],
       "bounds": [
-        428,
-        80,
-        703,
-        553
+        221,
+        50,
+        406,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "guard-disciple-right": {
+      "name": "名门弟子",
+      "actor": "disciple",
+      "layer": "guard",
+      "facing": "right",
+      "rect": [
+        0,
+        3904,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        189,
+        41,
+        348,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "guard-disciple-left": {
+      "name": "名门弟子",
+      "actor": "disciple",
+      "layer": "guard",
+      "facing": "left",
+      "rect": [
+        576,
+        3904,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        227,
+        41,
+        406,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "guard-renegade-right": {
+      "name": "竹间客",
+      "actor": "renegade",
+      "layer": "guard",
+      "facing": "right",
+      "rect": [
+        1728,
+        3904,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        189,
+        46,
+        350,
+        319
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "guard-renegade-left": {
+      "name": "竹间客",
+      "actor": "renegade",
+      "layer": "guard",
+      "facing": "left",
+      "rect": [
+        2304,
+        3904,
+        576,
+        512
+      ],
+      "pivot": [
+        288,
+        472
+      ],
+      "bounds": [
+        221,
+        46,
+        406,
+        319
       ],
       "referenceHeight": 400,
       "frameCount": 1,
@@ -399,7 +1069,7 @@
       "facing": "front",
       "rect": [
         0,
-        4160,
+        4416,
         1152,
         832
       ],
@@ -424,7 +1094,7 @@
       "facing": "right",
       "rect": [
         1152,
-        4160,
+        4416,
         1152,
         832
       ],
@@ -449,7 +1119,7 @@
       "facing": "left",
       "rect": [
         2304,
-        4160,
+        4416,
         1152,
         832
       ],

@@ -21,6 +21,7 @@
     "build:preview": "node scripts/build-preview.mjs",
     "check:art": "node scripts/field-art.mjs",
     "test": "node --test --test-timeout=60000 tests/*.test.mjs src/realms/*.test.mjs src/realms/yan/*.test.mjs",
+    "build:pack": "node build.mjs dist/Inkbound-pack.html --pack",
     "build:offline": "node build.mjs dist/Inkbound.offline.html --offline",
     "art:cast": "node scripts/export-style.mjs"
   },

@@ -7,8 +7,21 @@
     "hero":{"label":"少侠","span":[1,1],"scale":1,"heads":5.5,"shoulders":0.16,"details":3},
     "villager":{"label":"村民","span":[0.87,0.93],"scale":0.90,"heads":5,"shoulders":0.17,"details":2},
     "merchant":{"label":"行脚商人","span":[0.94,1.00],"scale":0.97,"heads":5.2,"shoulders":0.19,"details":2},
-    "knife":{"label":"圆面短刀","span":[0.92,1.00],"scale":0.95,"heads":5,"shoulders":0.18,"details":2},
-    "elite":{"label":"大型墨灵","span":[1.20,1.30],"scale":1.25,"heads":5.6,"shoulders":0.22,"details":4},
+    "knife":{"label":"圆面短刀","span":[0.92,1.00],"scale":0.95,"form":"spirit","details":2},
+    "elite":{"label":"大型墨灵","span":[1.20,1.30],"scale":1.25,"form":"spirit","details":4},
     "wind":{"label":"燕回","span":[1.50,1.65],"scale":1.60,"heads":6,"shoulders":0.23,"details":5}
+  },
+  "nonHuman":{"outline":[0.60,0.80],"inside":[0.28,0.42],"edge":"dry-ink-breaks","kinds":["knife","fox","elite","crane","shield"],"preserveSilhouette":true},
+  "residents":{
+    "villager":{"tier":"villager","label":"普通百姓","coat":"paper","trim":"jade"},
+    "merchant":{"tier":"merchant","label":"行脚商人","coat":"jade","trim":"paper"},
+    "wanderer":{"tier":"merchant","label":"流浪侠客","coat":"far","trim":"cloth"},
+    "healer":{"tier":"villager","label":"采药游医","coat":"jade","trim":"paper"},
+    "wounded":{"tier":"merchant","label":"负伤剑客","coat":"far","trim":"paper"},
+    "hermit":{"tier":"merchant","label":"隐世高人","coat":"paper","trim":"tea"},
+    "broker":{"tier":"merchant","label":"神秘商人","coat":"dark","trim":"cloth"},
+    "disciple":{"tier":"villager","label":"名门弟子","coat":"paper","trim":"dark"},
+    "outlaw":{"tier":"merchant","label":"拦路山贼","coat":"tea","trim":"fold"},
+    "renegade":{"tier":"merchant","label":"竹间客","coat":"dark","trim":"jade"}
   }
 }

@@ -168,7 +168,7 @@ npm run build:seal
 npm test
 ```
 
-用桌面浏览器打开 `dist/Inkbound.html`，点选一幅画卷。首次移动、出剑或闪避后开始接敌。游戏离线运行，无需服务器和账号。
+双击 `dist/Inkbound.html`，点选一幅画卷。首次移动、出剑或闪避后开始接敌。游戏离线运行，无需服务器和账号。
 
 **先试后撤。** 按住 **A** 往左走，把鼠标放在角色右侧，按住左键。留意第一剑转身、退步时的支撑脚和接剑时剑尖的去向。松开左键稍等，再按 **W** 或 **S** 横移，向右重新起手。按 **2** 试落日的斜劈与双手重劈，按 **3** 试寒月的交叉双斩。
 
@@ -386,7 +386,11 @@ npm run build
 npm test
 ```
 
-构建输出为 `dist/Inkbound.html`。运行 `node build.mjs 路径/文件名.html` 可另存。开源组件许可证见 [LICENSES.txt](LICENSES.txt)。山水、图集与面板底画使用项目自制及 AI 生成素材。题字使用 Ma Shan Zheng 字形子集，见 [字体许可](art/OFL.txt)。
+默认 `npm run build` 生成可单独复制、双击游玩的 `dist/Inkbound.html`。`npm run build:offline` 用同一流程另存为 `dist/Inkbound.offline.html`，两份都使用正式画卷，测试请用隔离浏览器。
+
+`npm run build:pack` 另生成 HTTP 版 `dist/Inkbound-pack.html`，部署时一并提供同级的 `game.js`、`manifest.json` 和 `assets/`。此版选卷后才请求山野资源，双卷图片随进入加载。独立画稿、骨骼和动作的入口是 `assets/manifest.json`。
+
+运行 `node build.mjs 路径/文件名.html` 可另存。开源组件许可证见 [LICENSES.txt](LICENSES.txt)。山水、图集与面板底画使用项目自制及 AI 生成素材。题字使用 Ma Shan Zheng 字形子集，见 [字体许可](art/OFL.txt)。
 
 | 代码 | 负责内容 |
 | --- | --- |

@@ -1,3 +1,4 @@
+import {drawRetainer} from './ink-resident.js';
 import alea from 'alea';
 import {Renderer} from '../render.js';
 import {DEPTH,TAU,clamp,ease} from '../math.js';
@@ -144,6 +145,7 @@ function terrain(art,g,r){
   return plate;
 }
 export function guardBody(c,e,v,x,y,h,time){
+  if(drawRetainer(c,e,v,x,y,h,time))return;
   if(e.boss&&e.actor==='bamboo'&&e.rank>=2){
     paintBambooGuard(c,e,x,y,h,time);return;
   }

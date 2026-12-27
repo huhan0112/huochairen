@@ -57,7 +57,7 @@ export const bootstrap=`
     const script=document.createElement('script');script.src='./game.js';
     await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;document.head.append(script)});
   }catch(e){
-    status.textContent=location.protocol==='file:'?'素材包需使用本地服务，离线请打开 Inkbound.offline.html':'素材清单或程序未能载入';
+    status.textContent=location.protocol==='file:'?'素材包需使用本地服务，离线请打开 Inkbound.html':'素材清单或程序未能载入';
     button.hidden=false;button.onclick=()=>location.reload();console.error(e);
   }
 })();`;
