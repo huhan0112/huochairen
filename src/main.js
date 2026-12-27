@@ -1,3 +1,5 @@
+import {loadGroup} from './asset-loader.js';
+import {loadResidents} from './jianghu/ink-resident.js';
 import buildings from '../art/chronicle-buildings.png';
 import {prepareTownArt} from './chronicle/streets.js';
 import {crossing} from './chronicle/ink.js';
@@ -42,49 +44,38 @@ import {mapleRoad,atShrine,waymark,nearest} from './maple-road.js';
 import {createTutorial,restoreTutorial,updateTutorial,markTutorial,skipTutorial} from './tutorial.js';
 import {hudGoal} from './mainline.js';
 
-function bootLoading(){
-  const root=document.getElementById('inkbound-loading');
-  if(!root)return {step(){},done(){},fail(){}};
-  const bar=root.querySelector('progress'),status=root.querySelector('.loading-status'),retry=root.querySelector('button');
-  let count=0;
-  const step=label=>{
-    count=Math.min(7,count+1);
-    if(bar)bar.value=count;
-    if(status)status.textContent=(count===7?'\u5c71\u6cb3\u5df2\u7ecf\u5c55\u5f00 \u00b7 \u6b63\u5728\u843d\u7b14':'\u6b63\u5728\u51c6\u5907'+label+' \u00b7 '+count+' / 7');
-  };
-  const done=()=>{if(bar)bar.value=7;root.hidden=true};
-  const fail=error=>{
-    if(status)status.textContent='\u753b\u5377\u672a\u80fd\u5c55\u5f00\uff0c\u8bf7\u91cd\u65b0\u5c1d\u8bd5';
-    if(retry){retry.hidden=false;retry.onclick=()=>location.reload()}
-    root.removeAttribute('hidden');
-    console.error('Inkbound boot failed',error);
-  };
-  return {step,done,fail};
-}
-
 async function boot(){
   const {canvas,context}=init('scroll');
-  const loading=bootLoading();
   const q=new URLSearchParams(location.search),manual=q.has('probe');
   const sound=new AudioBus();
-  const resources=[
-    ['\u5c71\u91ce\u7b14\u58a8',()=>loadArt()],['\u4fee\u884c\u788e\u7247',()=>loadShards()],['\u5c71\u6cb3\u98ce\u666f',()=>loadLandscape()],
-    ['\u5267\u60c5\u63d2\u753b',()=>loadStory()],['\u5b57\u4f53\u4e0e\u753b\u9762',()=>prepare()],['\u6c5f\u6e56\u624b\u518c',()=>loadBook(closeups)],
-    ['\u57ce\u9547\u753b\u7a3f',()=>prepareTownArt(buildings)]
-  ];
-  let art,shards,landscape,storyArt;
-  try{
-    [art,shards,landscape,storyArt]=await Promise.all(resources.map(([label,load])=>Promise.resolve().then(load).then(value=>{loading.step(label);return value})));
-  }catch(error){loading.fail(error);throw error}
+  let storage=null;
+  try{storage=window.localStorage}catch{}
+  const book=new Archive(storage,{preview:!!document.querySelector('meta[name="inkbound-preview"]')});
+  await loadGroup('画卷',[['选卷画面',prepare]]);
+  // The chooser needs neither a world nor a renderer. Keep the acquired
+  // archive lock while loading, and open the file only after all decodes.
+  let select,ready=false;
+  const selection=new Promise(resolve=>{select=resolve});
+  const menu=gallery(book,(i,file)=>{
+    if(ready)return play(i,file);
+    select([i,file]);return true;
+  },sound,data=>{if(ready)preview(data)});
+  const galleryKey=e=>{if(!e.repeat&&menu.visible())menu.key(e.code)};
+  if(manual&&!q.has('gallery')){menu.hide();select([null,{data:null,raw:null}])}
+  else {menu.show();window.addEventListener('keydown',galleryKey);canvas.dataset.gallery='1'}
+  const first=await selection;
+  window.removeEventListener('keydown',galleryKey);
+  let [art,shards,landscape,storyArt]=await loadGroup('山野',[
+    ['山野笔墨',loadArt],['修行碎片',loadShards],['山河风景',loadLandscape],
+    ['剧情插画',()=>loadStory(true)],['江湖手册',()=>loadBook(closeups,'field')],
+    ['城镇画稿',()=>prepareTownArt(buildings)],['人物墨稿',loadResidents]
+  ]);
   art.landscape=landscape;art.drawFerry=drawFerry;
   let g=null,renderer=null,ceremony=null,passageFilm=null,pendingInspection=null;
   let interrupted=false,revision=0,retry=0;
   let keys=new Set(),mx=null,my=null,left=false,skill=null,pause=false;
   let click=false,guard=false,evade=null,sword=null,heldCard=-1,lastSave=0,numbers=true;
   let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let storage=null;
-  try{storage=window.localStorage}catch{}
-  const book=new Archive(storage,{preview:!!document.querySelector('meta[name="inkbound-preview"]')});
   let shakeScale=1;
   const tracking=()=>!!(g&&(g.passage.focus||g.passage.guide(g)));
   const road=mapleRoad(sound,save,settings=>{
@@ -125,8 +116,6 @@ async function boot(){
     touch?.update(false,false,false,false);
     road.enter(g,art,{type,reward,numbers,where:pause?'暂停':'山野',guest:book.slot===null});
   }
-  const menu=gallery(book,play,sound,preview);
-  loading.done();
   const journey=new JourneyUI({game:()=>g,save,flush,draw,sound,toast:(...args)=>menu.toast(...args),
     cross(info){passageFilm={...info,time:0};sound.play('rise');flush();draw()},
     resource(id){
@@ -651,8 +640,9 @@ async function boot(){
         level:g.run.level,xp:g.run.xp,choices:g.run.choices,attributes:g.run.stats,auto:false,skills:{...g.p.cooldown},pause,profile:road.active&&road.screen.scene==='bag'}:null
     };
   }
-  if(manual&&!q.has('gallery')){menu.hide();play(null,{data:null,raw:null})}
-  else menu.show();
+  ready=true;
+  try{if(play(...first)===false){book.close();menu.show()}}
+  catch(error){book.close();menu.show();menu.toast('画卷未能打开，请重试',true);console.error(error)}
   canvas.dataset.ready='1';
   if(!manual)loop.start();
 }

@@ -1,6 +1,7 @@
+import rig from '../../art/portable/rig.json' with {type:'json'};
 import {mountYan,animateYan} from './yan/combat.js';
 import {angleMix,clamp,decay,ease,mix,RAD,STEP} from '../math.js';
-import {motion,rest,dualGrip,toolLength} from './motion-library.js';
+import {motion,rest,dualGrip,toolLength,easing} from './motion-library.js';
 import {advanceTravel,rhythm,travelContact} from '../locomotion.js';
 import {forgeBody,regularBody,fitForge} from './forge-body.js';
 const {sin,cos,sqrt,hypot,abs,min,max,PI}=Math;
@@ -31,7 +32,7 @@ export function sampleClip(key,u){
   for(let i=1;i<frames.length;i++)if(frames[i][0]>=u){
     const a=frames[i-1],b=frames[i],v=clamp((u-a[0])/(b[0]-a[0]));
     // Some velocity through internal keys keeps cuts from stopping mid-swing.
-    const f=v*(.36+.64*v*(3-2*v));
+    const f=v*(easing.linear+easing.smooth*v*(3-2*v));
     return a.map((x,j)=>j?mix(x,b[j],f):u);
   }
   return frames[frames.length-1].slice();
@@ -49,11 +50,7 @@ export function mountFighter(e){
   animateFighter(e,0);
 }
 // Forward reach, height, yaw, pitch and arm swing in the carrying pose.
-const carryPose={
-  hook:[20,-19,5,-13,4],coal:[19,-16,7,12,3],
-  saber:[19,-17,-15,9,5],bow:[24,-15,4,8,2],
-  guard:[16,-19,4,8,2],shield:[14,-19,5,12,2],pike:[15,-18,3,7,2]
-};
+const carryPose=rig.carry;
 // Action timing is shared with the simulation. A follow-through survives
 // starting the next wind-up, but an interruption always wins.
 function controls(e,t,r){

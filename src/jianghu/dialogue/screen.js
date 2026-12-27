@@ -14,7 +14,7 @@ import {controls} from './controls.js';
 const scenes=new Map([doctor,injured,villager].map(s=>[s.kind,{script:s,frames:encounterFrames(s)}]));
 scenes.set('road',{frames:roadFrames});
 export const closeups=new Set([...scenes.values()].flatMap(scene=>Object.values(scene.frames)));
-export async function loadStory(){
+export async function loadStory(strict=false){
   if(typeof INK_STORY==='undefined')return null;
   const images={};
   try{
@@ -24,6 +24,7 @@ export async function loadStory(){
     }));
     return images;
   }catch(e){
+    if(strict)throw e;
     console.warn('插画未能载入，本次使用普通事件面板。',e);
     return null;
   }

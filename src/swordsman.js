@@ -1,3 +1,5 @@
+import styleGuide from '../art/portable/style.json' with {type:'json'};
+const {arm,leg:legWidth,spine}=styleGuide.stroke;
 import {mix,cos,sin,PI,TAU,abs,proj,hypot,atan2,clamp,DEPTH,HEIGHT,HERO_SCALE,blend,sub} from './math.js';
 import {INK,DARK,RED,CREAM,line,oval,ink,poly,spear,glow,gleam} from './paint.js';
 
@@ -335,10 +337,10 @@ export function drawHero(c,p,ghost=null,cache=null){
     const legs=[q.L,q.R].sort((u,v)=>u[2][1]-v[2][1]);
     const rightNear=q.right[0][1]>q.left[0][1];
     const armNear=rightNear?q.right:q.left,armFar=rightNear?q.left:q.right;
-    limb(c,armFar,4.18,false,ghost,false);
-    limb(c,legs[0],4.82,false,ghost,true);
-    limb(c,legs[1],5.08,true,ghost,true);
-    line(c,[hip,neck,head],ghost||INK,6.5);
+    limb(c,armFar,arm[0],false,ghost,false);
+    limb(c,legs[0],legWidth[0],false,ghost,true);
+    limb(c,legs[1],legWidth[1],true,ghost,true);
+    line(c,[hip,neck,head],ghost||INK,spine);
     tapered(c,hip,neck,3.6,4.62,ghost||'#101920');
     if(!ghost){
       const belt=proj(blend(q.hip,q.neck,.16));
@@ -348,7 +350,7 @@ export function drawHero(c,p,ghost=null,cache=null){
       line(c,[[-4.35,-1.5],[4.45,-1.16]],'#e84a21',1.82);
       c.restore();
     }
-    limb(c,armNear,4.42,true,ghost,false);
+    limb(c,armNear,arm[1],true,ghost,false);
     if(!ghost)collar(c,neck);
     face(c,q,ghost,p);
     if(!ghost)drawOutfit(c,p,q,proj,p.clock);

@@ -20,7 +20,9 @@
     "build:cast": "node src/study/build-cast.mjs",
     "build:preview": "node scripts/build-preview.mjs",
     "check:art": "node scripts/field-art.mjs",
-    "test": "node --test --test-timeout=60000 tests/*.test.mjs src/realms/*.test.mjs src/realms/yan/*.test.mjs"
+    "test": "node --test --test-timeout=60000 tests/*.test.mjs src/realms/*.test.mjs src/realms/yan/*.test.mjs",
+    "build:offline": "node build.mjs dist/Inkbound.offline.html --offline",
+    "art:cast": "node scripts/export-style.mjs"
   },
   "dependencies": {
     "alea": "1.0.1",

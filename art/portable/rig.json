@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "axes": [
+    "forward",
+    "right",
+    "up"
+  ],
+  "angles": "degrees",
+  "root": "ground",
+  "parents": {
+    "ground": null,
+    "pelvis": "ground",
+    "chest": "pelvis",
+    "neck": "chest",
+    "head": "neck",
+    "shoulder0": "chest",
+    "elbow0": "shoulder0",
+    "hand0": "elbow0",
+    "shoulder1": "chest",
+    "elbow1": "shoulder1",
+    "hand1": "elbow1",
+    "hip0": "pelvis",
+    "knee0": "hip0",
+    "ankle0": "knee0",
+    "toe0": "ankle0",
+    "hip1": "pelvis",
+    "knee1": "hip1",
+    "ankle1": "knee1",
+    "toe1": "ankle1",
+    "grip": "hand0",
+    "tip": "grip",
+    "butt": "grip",
+    "offTip": "hand1"
+  },
+  "regularBody": {
+    "thigh": 25,
+    "shin": 25,
+    "torso": 27,
+    "arm": 18,
+    "fore": 18,
+    "head": 9.65,
+    "neck": 15.8,
+    "foot": 6,
+    "height": 87
+  },
+  "forgeBody": {
+    "thigh": 27.400000000000002,
+    "shin": 28.496000000000006,
+    "torso": 29.832,
+    "arm": 18.983999999999998,
+    "fore": 19.888,
+    "head": 8.28,
+    "neck": 11.600000000000001,
+    "foot": 9.2,
+    "height": 99
+  },
+  "toolLength": {
+    "wind": 114,
+    "guard": 74,
+    "pike": 94,
+    "forge": 59,
+    "shield": 38,
+    "saber": 43,
+    "hook": 52,
+    "bow": 24,
+    "coal": 6
+  },
+  "dualGrip": [
+    "wind",
+    "pike",
+    "forge"
+  ],
+  "carry": {
+    "hook": [20,-19,5,-13,4],
+    "coal": [19,-16,7,12,3],
+    "saber": [19,-17,-15,9,5],
+    "bow": [24,-15,4,8,2],
+    "guard": [16,-19,4,8,2],
+    "shield": [14,-19,5,12,2],
+    "pike": [15,-18,3,7,2]
+  }
+}

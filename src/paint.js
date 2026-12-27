@@ -1,3 +1,4 @@
+import style from '../art/portable/style.json' with {type:'json'};
 import {getStroke} from 'perfect-freehand';
 import {TAU,PI,cos,sin,hypot,mix,clamp,min,max} from './math.js';
 import garden from '../art/garden.png';
@@ -11,7 +12,7 @@ import relics from '../art/seal-relics.png';
 import spirits from '../art/spirits.png';
 import readySpirits from '../art/spirits-ready.png';
 
-export const INK='#101b21',DARK='#112b32',CREAM='#fff8df',RED='#d52c1a';
+export const {ink:INK,dark:DARK,paper:CREAM,red:RED}=style.palette;
 export function offscreen(w,h){
   const c=document.createElement('canvas');
   c.width=Math.ceil(w);c.height=Math.ceil(h);return c;

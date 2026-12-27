@@ -1,3 +1,4 @@
+import {packageArt,bootstrap} from './scripts/package-art.mjs';
 import {build} from './scripts/bundle.mjs';
 import {artBook,embedBook} from './scripts/field-art.mjs';
 import {portraits} from './src/jianghu/hero-portrait.js';
@@ -16,9 +17,13 @@ for(const id of [...Object.keys(pkg.dependencies),'quickselect']){
 }
 credits.push('Ma Shan Zheng · glyph subset\n'+await fs.readFile('art/OFL.txt','utf8'));
 const practice=process.argv.includes('--practice'),preview=process.argv.includes('--preview');
-const result=await build({absWorkingDir:process.cwd(),entryPoints:[practice?'./src/practice/main.js':'./src/main.js'],bundle:true,write:false,format:'iife',target:'es2020',
-  loader:{'.png':'dataurl','.jpg':'dataurl','.css':'text','.html':'text','.woff2':'dataurl'},minify:true,legalComments:'none',charset:'utf8',logLevel:'warning'});
-const js=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
+const packed=!practice&&!preview&&!process.argv.includes('--offline');
+const out=process.argv.slice(2).find(a=>!a.startsWith('--'))||'dist/Inkbound.html';
+const dir=path.resolve(path.dirname(out));
+const asset=packed?'file':'dataurl';
+const result=await build({...(packed?{outfile:path.join(dir,'game.js'),assetNames:'assets/[name]-[hash]'}:{}),absWorkingDir:process.cwd(),entryPoints:[practice?'./src/practice/main.js':'./src/main.js'],bundle:true,write:false,format:'iife',target:'es2020',
+  loader:{'.png':asset,'.jpg':asset,'.css':'text','.html':'text','.woff2':asset},minify:true,legalComments:'none',charset:'utf8',logLevel:'warning'});
+const js=packed?bootstrap:result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
 const start='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'+
   (preview?'<meta name="inkbound-preview" content="1">':'')+
   '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'+
@@ -31,7 +36,10 @@ const start='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'+
   '<canvas id="scroll" aria-label="\u753b\u4e2d\u884c\uff0cWASD \u79fb\u52a8\uff0c\u5de6\u952e\u6216 J \u6325\u5251\uff0cQ \u7a81\u51fb\uff0cE \u89e3\u56f4\uff0cShift \u95ea\u907f\uff0c\u9f20\u6807\u53f3\u952e\u5f39\u53cd\uff0cT \u5c71\u6cb3\u56fe\uff0cTab \u6216 B \u67e5\u770b\u884c\u56ca\u4e0e\u88c5\u5907\uff0cG \u8ffd\u8e2a\uff0cL \u6c5f\u6e56\u89c1\u95fb\uff0c\u9760\u8fd1\u4eba\u7269\u6216\u5730\u6807\u6309 F \u4ea4\u4e92"></canvas>';
 const notices=credits.join('\n\n').replaceAll('\r\n','\n');
 const end='\n<!--\nOpen source notices\n'+notices.replaceAll('--','- -')+'\n--></body></html>';
-const out=process.argv[2]||'dist/Inkbound.html';
+if(packed){
+  await packageArt(dir,result);
+  await fs.writeFile(path.join(dir,'game.js'),result.outputFiles.find(f=>f.path===path.join(dir,'game.js')).contents);
+}
 await fs.mkdir(path.dirname(out),{recursive:true});
 const target=await fs.open(out,'w');
 async function embedStory(){
@@ -49,8 +57,8 @@ async function embedStory(){
 }
 try{
   await target.writeFile(start+'<script>');
-  if(!practice){await embedBook(target,await artBook());await embedStory()}
+  if(!practice&&!packed){await embedBook(target,await artBook());await embedStory()}
   await target.writeFile(js+'</script>'+end);
 }finally{await target.close()}
 await fs.writeFile('LICENSES.txt',notices+'\n');
-console.log('Built '+out+' ('+(100*(await fs.stat(out)).size/1048576|0)/100+' MiB, fully embedded)');
+console.log('Built '+out+' ('+(100*(await fs.stat(out)).size/1048576|0)/100+' MiB, '+(packed?'external pack':'fully embedded')+')');

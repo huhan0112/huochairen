@@ -3,13 +3,13 @@
 const frames=typeof INK_JIANGHU==='undefined'?{}:INK_JIANGHU.frames;
 const cache=new Map();
 const surfaceMarks=new Map();
-let pending;
+const pending=new Map();
 export const definition=id=>frames[id];
 export const plateFor=id=>cache.get(id);
 export const catalogue=()=>Object.values(frames);
-export function loadBook(native=new Set()){
+export function loadBook(native=new Set(),group='all'){
   if(typeof INK_JIANGHU==='undefined')return Promise.resolve();
-  if(pending)return pending;
+  if(pending.has(group))return pending.get(group);
   const urls=INK_JIANGHU.urls;
   const byIndex=urls.map(()=>[]);
   for(const f of catalogue())byIndex[f.image].push(f);
@@ -17,6 +17,8 @@ export function loadBook(native=new Set()){
   async function worker(){
     while(next<urls.length){
       const i=next++,image=new Image();
+      const combat=byIndex[i][0].sheet==='combat';
+      if(group!=='all'&&combat!==(group==='combat')||byIndex[i].every(f=>cache.has(f.id)))continue;
       image.src=urls[i];await image.decode();
       for(const f of byIndex[i]){
         const [sx,sy,w,h]=f.rect;
@@ -40,8 +42,11 @@ export function loadBook(native=new Set()){
       image.removeAttribute('src');
     }
   }
-  pending=Promise.all([worker(),worker(),worker()]).catch(e=>{pending=null;throw e});
-  return pending;
+  const task=Promise.allSettled([worker(),worker(),worker()]).then(results=>{
+    const fail=results.find(r=>r.status==='rejected');
+    if(fail){pending.delete(group);throw fail.reason}
+  });
+  pending.set(group,task);return task;
 }
 export function drawSprite(c,id,x,y,{width,height,scale,flip=false,pivot,alpha=1}={}){
   const f=frames[id],img=cache.get(id);

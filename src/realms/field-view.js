@@ -20,6 +20,7 @@ import {books,nextRoom,count} from './scrolls.js';
 import {canBreak,canChallenge,secondsLeft,opened,complete} from './journey.js';
 
 const floors=[[range,pass,wind],[coal,sluice,forge]];
+export const realmImages=b=>[...floors[books.indexOf(b)],portrait(b),b.id==='wind'?cliffRoad:furnaceRoad,relics];
 const order=['壹','贰','叁'];
 export const portrait=b=>b.id==='wind'?yan:zhu;
 export function introduction(host,b,buttons){

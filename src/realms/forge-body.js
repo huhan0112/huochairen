@@ -1,17 +1,10 @@
-import {HEAD,THIGH,SHIN,UPPER_SCALE} from '../proportions.js';
-import {UPPER,FORE} from '../release.js';
+import rig from '../../art/portable/rig.json' with {type:'json'};
 import {STEP,clamp,decay,mix} from '../math.js';
 
 // The original hammer and all weapon tracks are in 1.20 arena units.
 // Remap only the skeleton into that space. A worn suit measures .96 of
 // the shared boss rig (Yan wears .91). Weapon reach remains untouched.
-const fit=.96/1.20;
-export const forgeBody={
-  thigh:THIGH*fit,shin:SHIN*fit,torso:33*UPPER_SCALE*fit,
-  arm:UPPER*UPPER_SCALE*fit,fore:FORE*UPPER_SCALE*fit,
-  head:HEAD*fit,neck:14.5*fit,foot:9.2,height:99
-};
-export const regularBody={thigh:25,shin:25,torso:27,arm:18,fore:18,head:9.65,neck:15.8,foot:6,height:87};
+export const {regularBody,forgeBody}=rig;
 
 // Suspended metal follows the shoulder at different rates. Neither
 // scrubbing nor drawing an extra frame advances these angular springs.

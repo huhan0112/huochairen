@@ -1,3 +1,5 @@
+import {loadGroup,decode} from './asset-loader.js';
+import {loadBook} from './jianghu/atlas.js';
 import {heroRealm,realmLabel,threshold,realmPrinciple} from './chronicle/realms.js';
 import {postBattleGoal,hudGoal} from './mainline.js';
 import {chartGuide,townBusiness} from './chronicle/guide.js';
@@ -23,7 +25,7 @@ import {area} from './ecology.js';
 import {books} from './realms/scrolls.js';
 import {admit} from './realms/challenge.js';
 import {volumeFor,canBreak,breakthrough,opened,complete,secondsLeft} from './realms/journey.js';
-import {RealmView,realmLedger,realmProgress,returnNotice,displayRelics,gateStatus,introduction,portrait,relic} from './realms/field-view.js';
+import {realmImages,RealmView,realmLedger,realmProgress,returnNotice,displayRelics,gateStatus,introduction,portrait,relic} from './realms/field-view.js';
 
 const compass='<svg class="north" viewBox="-41 -58 82 104"><circle cy="4" r="32" stroke="#696a52" fill="#f9f5e3aa"/><circle cy="4" r="26" stroke="#958768" stroke-dasharray="1 4" fill="none"/><path d="M0 -32L7 4 0 38 -7 4Z" fill="#263f3d"/><path d="M0 -32L7 4H-7Z" fill="#a63d22"/><path d="M-38 4L0 0 38 4 0 8Z" fill="#967a4f"/><text y="-37" font-family="KaiTi,serif" font-size="19" fill="#273a31" text-anchor="middle">北</text></svg>';
 const art=(i)=>'<span class="icon" data-i="'+i+'"><img alt="'+GOODS[i].name+'" draggable="false"></span>';
@@ -71,9 +73,20 @@ export class Expedition{
     this.clear();this.view=this.game=this.canvas=null;
     this.scene='intro';this.introHeld=false;this.sound.unlock();this.sound.pause(false);
   }
+  prepareArt(id,entries,next){
+    this.loadedArt??=new Set();
+    if(this.loadedArt.has(id))return false;
+    this.scene='loading';this.clear();this.sound.pause(true);this.host.inert=true;
+    loadGroup('准备入关',entries).then(()=>{
+      this.loadedArt.add(id);this.host.inert=false;
+      if(this.active&&this.scene==='loading')next();
+    });
+    return true;
+  }
   openGuard(g,assets,site,settings){
     this.field=g;this.assets=assets;this.options=settings;
     this.host.hidden=false;this.guardSite=site;this.entered=false;
+    if(this.prepareArt('combat',[['守关人物',()=>loadBook(new Set(),'combat')]],()=>this.openGuard(g,assets,site,settings)))return;
     if(!isBambooGuard(site)){this.start(false);return}
     this.beginIntro();
     this.film=bambooEntrance(this,site,btn);
@@ -111,6 +124,7 @@ export class Expedition{
   show(type){
     const p=this.pass,g=this.field;
     const volume=volumeFor(type);
+    if(volume&&this.prepareArt(type,realmImages(volume).map(url=>[volume.name,()=>decode(url)]),()=>this.show(type)))return;
     if(this.chart){
       this.homeView=[this.chart.x,this.chart.y,this.chart.zoom];
       this.chart.destroy();this.chart=null;
@@ -260,6 +274,7 @@ export class Expedition{
     this.pictures();
   }
   act(id){
+    if(this.scene==='loading')return;
     const p=this.pass,g=this.field;
     if(g.p.action?.kind==='herb'&&['admit','enter','ascend','breakRealm'].includes(id)){
       this.dialog('正在收药','<p>先回山野完成服药动作，再进入秘境或突破。</p>',btn('field','回到山野',true),'画卷　／　枫露草');
@@ -478,6 +493,7 @@ export class Expedition{
     this.pauseNotice(reason);
   }
   key(e){
+    if(this.scene==='loading')return;
     const k=e.code;
     if(k==='Tab'||k==='Space'||k.startsWith('Arrow'))e.preventDefault();
     if(e.repeat)return;

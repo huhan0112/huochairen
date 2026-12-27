@@ -1,0 +1,471 @@
+{
+  "version": 1,
+  "texture": "cast.png",
+  "size": [
+    3456,
+    4992
+  ],
+  "density": 4,
+  "origin": "top-left",
+  "axes": "right,down",
+  "pivot": "frame-local ground",
+  "bounds": "frame-local inclusive alpha >= 24",
+  "style": "style.json",
+  "rig": "rig.json",
+  "actions": [
+    "actions.json",
+    "yan.json"
+  ],
+  "frames": {
+    "hero-front": {
+      "name": "少侠",
+      "actor": "hero",
+      "layer": "study",
+      "facing": "front",
+      "rect": [
+        0,
+        0,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        448,
+        49,
+        640,
+        562
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "hero-right": {
+      "name": "少侠",
+      "actor": "hero",
+      "layer": "study",
+      "facing": "right",
+      "rect": [
+        1152,
+        0,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        327,
+        118,
+        978,
+        562
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "hero-left": {
+      "name": "少侠",
+      "actor": "hero",
+      "layer": "study",
+      "facing": "left",
+      "rect": [
+        2304,
+        0,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        173,
+        101,
+        760,
+        562
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "villager-front": {
+      "name": "村民",
+      "actor": "villager",
+      "layer": "upper",
+      "facing": "front",
+      "rect": [
+        0,
+        832,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        464,
+        130,
+        659,
+        407
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "villager-right": {
+      "name": "村民",
+      "actor": "villager",
+      "layer": "upper",
+      "facing": "right",
+      "rect": [
+        1152,
+        832,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        512,
+        130,
+        667,
+        415
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "villager-left": {
+      "name": "村民",
+      "actor": "villager",
+      "layer": "upper",
+      "facing": "left",
+      "rect": [
+        2304,
+        832,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        483,
+        130,
+        631,
+        415
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "merchant-front": {
+      "name": "行脚商人",
+      "actor": "merchant",
+      "layer": "upper",
+      "facing": "front",
+      "rect": [
+        0,
+        1664,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        484,
+        123,
+        678,
+        549
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "merchant-right": {
+      "name": "行脚商人",
+      "actor": "merchant",
+      "layer": "upper",
+      "facing": "right",
+      "rect": [
+        1152,
+        1664,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        452,
+        124,
+        673,
+        545
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "merchant-left": {
+      "name": "行脚商人",
+      "actor": "merchant",
+      "layer": "upper",
+      "facing": "left",
+      "rect": [
+        2304,
+        1664,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        481,
+        125,
+        699,
+        545
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "knife-front": {
+      "name": "圆面短刀",
+      "actor": "knife",
+      "layer": "study",
+      "facing": "front",
+      "rect": [
+        0,
+        2496,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        452,
+        128,
+        699,
+        553
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "knife-right": {
+      "name": "圆面短刀",
+      "actor": "knife",
+      "layer": "study",
+      "facing": "right",
+      "rect": [
+        1152,
+        2496,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        452,
+        128,
+        719,
+        553
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "knife-left": {
+      "name": "圆面短刀",
+      "actor": "knife",
+      "layer": "study",
+      "facing": "left",
+      "rect": [
+        2304,
+        2496,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        452,
+        128,
+        719,
+        553
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "elite-front": {
+      "name": "大型墨灵",
+      "actor": "elite",
+      "layer": "study",
+      "facing": "front",
+      "rect": [
+        0,
+        3328,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        428,
+        80,
+        703,
+        553
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "elite-right": {
+      "name": "大型墨灵",
+      "actor": "elite",
+      "layer": "study",
+      "facing": "right",
+      "rect": [
+        1152,
+        3328,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        428,
+        80,
+        703,
+        553
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "elite-left": {
+      "name": "大型墨灵",
+      "actor": "elite",
+      "layer": "study",
+      "facing": "left",
+      "rect": [
+        2304,
+        3328,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        428,
+        80,
+        703,
+        553
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "wind-front": {
+      "name": "燕回",
+      "actor": "wind",
+      "layer": "study",
+      "facing": "front",
+      "rect": [
+        0,
+        4160,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        459,
+        60,
+        787,
+        553
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "wind-right": {
+      "name": "燕回",
+      "actor": "wind",
+      "layer": "study",
+      "facing": "right",
+      "rect": [
+        1152,
+        4160,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        348,
+        88,
+        827,
+        553
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    },
+    "wind-left": {
+      "name": "燕回",
+      "actor": "wind",
+      "layer": "study",
+      "facing": "left",
+      "rect": [
+        2304,
+        4160,
+        1152,
+        832
+      ],
+      "pivot": [
+        576,
+        552
+      ],
+      "bounds": [
+        348,
+        88,
+        827,
+        553
+      ],
+      "referenceHeight": 400,
+      "frameCount": 1,
+      "durationMs": 0
+    }
+  }
+}

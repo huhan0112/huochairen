@@ -22,7 +22,7 @@ const sources={name:'project-sources',setup(b){
     return {path:absolute,namespace:'project'};
   });
   b.onLoad({filter:/.*/,namespace:'project'},async ({path})=>{
-    const loader=b.initialOptions.loader?.[extname(path)]||'js';
+    const loader=b.initialOptions.loader?.[extname(path)]||(extname(path)==='.json'?'json':'js');
     return {contents:loader==='empty'?'':await readFile(path),loader,resolveDir:dirname(path)};
   });
 }};
