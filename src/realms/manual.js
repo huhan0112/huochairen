@@ -2,6 +2,7 @@ import {names} from './duo.js';
 import {STEP,clamp,DEPTH,HEIGHT} from '../math.js';
 import {kit,motion} from './motion-library.js';
 import {actor} from './actors.js';
+import {figureScale} from './ink-figure.js';
 import {rehearsal,stages,start,facings} from './rehearsal.js';
 import {chain} from './yan/encounter.js';
 const yanMoves={phrase:'回风四式',vault:'错步压枪',lift:'迟来刺',drive:'贯崖冲',wheel:'绷旗回扫',return:'垂旗返刺',
@@ -33,15 +34,15 @@ export function openManual(view,which,reduced,leave){
   // Fit the entire swing once. Per-frame zoom would disguise foot sliding
   // and make the apparent weapon length change near impact.
   function fit(){
-    const probe=rehearsal(role,clip,dir,true);
+    const probe=rehearsal(role,clip,dir,true),scale=figureScale(role);
     let top=0,bottom=0,left=0,right=0;
     while(probe.g.time<probe.duration){
       for(let n=0;n<4;n++)probe.advance();
-      const p=probe.e.rig.pose;
+      const {x,y,rig:{pose:p}}=probe.e;
       for(const v of [p.head,p.tip,p.butt,p.offTip,...p.arms.flat(),...p.legs.flat()]){
-        const y=v[1]*DEPTH-v[2]*HEIGHT;
-        top=Math.min(top,y);bottom=Math.max(bottom,y);
-        left=Math.min(left,v[0]);right=Math.max(right,v[0]);
+        const px=x+(v[0]-x)*scale,py=y*DEPTH+((v[1]-y)*DEPTH-v[2]*HEIGHT)*scale;
+        top=Math.min(top,py);bottom=Math.max(bottom,py);
+        left=Math.min(left,px);right=Math.max(right,px);
       }
     }
     if(role==='wind'){

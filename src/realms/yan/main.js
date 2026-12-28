@@ -30,7 +30,7 @@ async function start(){
     main.classList.toggle('study',on);
     $('#study').textContent=on?'返回演武':'原画对照';
     $('#study').setAttribute('aria-pressed',String(on));
-    canvas.setAttribute('aria-label',on?'左侧是断风崖首领原画，右侧是使用同一套衣甲的燕回。点击返回演武。':'燕回的回风枪演示。空格暂停，左右方向键逐帧。');
+    canvas.setAttribute('aria-label',on?'左侧是断风崖首领原画，右侧是实时墨线燕回。点击返回演武。':'燕回的回风枪演示。空格暂停，左右方向键逐帧。');
     if(on)study(c,Math.floor(studyTime/STEP)%frames);
     else draw();
     previous=performance.now();

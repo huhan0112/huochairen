@@ -5,6 +5,7 @@ import {skillFloor,resourceStrip} from '../skill-ink.js';
 import {floaters} from '../ink-impact.js';
 import {DEPTH,HEIGHT,clamp,CAPTION_LIFT} from '../math.js';
 import {actor,line,disc,poly} from './actors.js';
+import {figureScale} from './ink-figure.js';
 import {anvils,rocks,springs,channelEnd,waterEnd} from './duo.js';
 const {PI,cos,sin}=Math;
 const ink='#202e2f',gold='#ffd48b',red='#be381b',teal='#147a77';
@@ -113,7 +114,7 @@ export function paint(c,g,f){
   for(const e of active)if(!e.dead){
     const m=e.plan;
     const head=e.rig.pose.head;
-    const crown=head[1]*DEPTH-head[2]*HEIGHT-(e.role==='wind'?65:39)*e.rig.s;
+    const crown=e.y*DEPTH+((head[1]-e.y)*DEPTH-head[2]*HEIGHT)*figureScale(e.role)-39*e.rig.s;
     let y=Math.min(e.y*DEPTH-(e.boss?129:101),crown);
     if(y<(-f.y+106)/f.h)y=e.y*DEPTH+27/f.h;
     // Cast time and health bars have a fixed screen size, independent

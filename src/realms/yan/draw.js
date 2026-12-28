@@ -2,7 +2,8 @@ import style from '../../../art/portable/style.json' with {type:'json'};
 const P=style.palette;
 import {DEPTH,PI,clamp,ease,proj} from '../../math.js';
 import {paintYan} from './costume.js';
-import {mantle} from './silks.js';
+import {figureScale,windBanner} from '../ink-figure.js';
+const scale=figureScale('wind');
 const {cos,sin}=Math;
 function line(c,a,b,w,col){
   c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineWidth=w;c.strokeStyle=col;c.stroke();
@@ -18,10 +19,10 @@ function seal(c,x,y,s,a,q,t,fall=0){
   c.restore();
 }
 function fracture(c,r,t){
-  const {x,y,s,cloth}=r.breakPose;
+  const {x,y,cloth}=r.breakPose,s=r.breakPose.s*scale;
   c.save();c.translate(x-t*93,y-t*88+106*t*t);c.scale(s,s);c.rotate(-t*.83);
   c.globalAlpha=1-ease(t,.26,1.04);
-  mantle(c,cloth);
+  windBanner(c,proj(cloth.pin),Math.sign(cloth.flow)||1,cloth.signal);
   for(let j=0;j<11;j++){
     const a=3.88*j,x=-32+cos(a)*t*124,y=-64+sin(a)*t*78;
     line(c,[x,y],[x-7*cos(a+t*9),y+5*sin(a+t*7)],2,j%3?P.fold:P.cloth);
@@ -29,8 +30,8 @@ function fracture(c,r,t){
   c.restore();
 }
 export function drawYan(c,g,e,bones){
-  const r=e.rig,t=g.time,q=r.actor,light=g.fx.reduced,s=r.s;
-  const age=t-e.tornAt,delay=e.tornBy==='寮瑰紑鏈嚮'?.085:0;
+  const r=e.rig,t=g.time,q=r.actor,light=g.fx.reduced,s=r.s*scale;
+  const age=t-e.tornAt,delay=e.tornBy==='弹开末击'?.085:0;
   const torn=g.phase===2&&(e.tornAt==null||age>=delay);
   c.save();
   if(!light){
@@ -43,14 +44,14 @@ export function drawYan(c,g,e,bones){
   paintYan(c,{...q,torn},{cloth:true,bones});
   c.restore();
   if(g.flag&&!e.dead)seal(c,e.x,e.y*DEPTH,s,r.a,q,t);
-  if(e.tornBy==='缁曡儗鏂╂墸'&&age<.62&&r.breakPose){
-    const b=r.breakPose;seal(c,b.x,b.y,b.s,b.a,b.cloth,t,age);
+  if(e.tornBy==='绕背斩扣'&&age<.62&&r.breakPose){
+    const b=r.breakPose;seal(c,b.x,b.y,b.s*scale,b.a,b.cloth,t,age);
   }
   if(!light&&!e.dead){
     const m=e.plan;
     if(m&&t>=m.lock&&t<m.hit){
       const u=clamp(1-(m.hit-t)/.23);
-      const [x,y]=proj(r.pose.tip);
+      const [tx,ty]=proj(q.tip),x=e.x+tx*s,y=e.y*DEPTH+ty*s;
       c.globalAlpha=u;
       for(const a of [.35,PI/2+.35]){
         const l=5+u*6;

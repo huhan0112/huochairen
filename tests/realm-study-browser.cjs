@@ -77,7 +77,16 @@ async function run(browser,name,viewport){
     assert.match(await text('#panel'),/败于/);await layout('defeat');await storage();
   }
   async function blur(){
-    await other.bringToFront();await page.locator('.pauseReason').waitFor({state:'attached'});
+    assert(await page.evaluate(()=>document.hasFocus()));
+    await other.bringToFront();
+    // Some headless Edge builds keep emulated focus after switching tabs.
+    // Release it on the loaded document and require a real focus change.
+    if(await page.evaluate(()=>document.hasFocus())){
+      await cdp.send('Emulation.setFocusEmulationEnabled',{enabled:true});
+      await cdp.send('Emulation.setFocusEmulationEnabled',{enabled:false});
+    }
+    assert.equal(await page.evaluate(()=>document.hasFocus()),false);
+    await page.locator('.pauseReason').waitFor({state:'attached'});
     await page.bringToFront();assert(await page.evaluate(()=>document.hasFocus()));
     assert.match(await text('.pauseReason'),/窗口失去焦点|页面转入后台/);
   }

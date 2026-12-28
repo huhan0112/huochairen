@@ -13,9 +13,12 @@ try{
     const f=frames[key];return {...f,src:'data:image/png;base64,'+textures[f.image].src.toString('base64')};
   });
   const concept='data:image/png;base64,'+await readFile('art/style-guide/concept.png','base64');
+  const {books}=JSON.parse(await readFile('art/portable/realm-visuals.json','utf8'));
+  const portraits={};
+  for(const [id,book] of Object.entries(books))portraits[id]='data:image/png;base64,'+await readFile(book.portrait,'base64');
   const bundle=await build({entryPoints:['scripts/style-plate.js'],bundle:true,write:false,format:'iife',globalName:'sheet',loader:{'.png':'dataurl','.jpg':'dataurl','.css':'text','.html':'text','.woff2':'dataurl'}});
   await page.addScriptTag({content:bundle.outputFiles[0].text});
-  const {image,board,manifest}=await page.evaluate(args=>sheet.render(...args),[originals,concept]);
+  const {image,board,manifest}=await page.evaluate(args=>sheet.render(...args),[originals,concept,portraits]);
   for(const [file,data] of [['portable/cast.png',image],['style-guide/comparison.png',board]])await writeFile('art/'+file,Buffer.from(data.split(',')[1],'base64'));
   await writeFile('art/portable/manifest.json',JSON.stringify(manifest,null,2)+'\n');
 }finally{await browser.close()}

@@ -17,7 +17,7 @@ export async function createStudy(bg,sideView){
   write(c,'守崖将 · 回风枪',62,149,23);
   line(c,[[305,57],[305,129]],gold,1.15);
   write(c,'衣 甲 对 照',337,91,35,ink);
-  write(c,'止 马 台     /     白 缨   ·   金 鳞   ·   绛 披',339,128,18,'#826942');
+  write(c,'止 马 台     /     登 场 原 画   ·   实 战 墨 线',339,128,18,'#826942');
   for(const [x,label,sub] of [[54,'首领登场原画','断 风 崖    ·    原 画 局 部'],[818,'燕回定势','演 武 模 型    ·    实 时 绘 制']]){
     c.strokeStyle=gold;c.lineWidth=1;c.strokeRect(x-5,top-5,cardW+10,cardH+10);
     if(x===54){

@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "root": "repository",
+  "portraitUse": [
+    "volume-preview",
+    "trial-cover",
+    "entrance",
+    "yan-study-reference"
+  ],
+  "switch": "过场结束或跳过后移除立绘。战场只挂载本关空景与实时角色。",
+  "combat": {
+    "roles": [
+      "bow",
+      "saber",
+      "pike",
+      "coal",
+      "hook",
+      "shield",
+      "guard",
+      "forge",
+      "wind"
+    ],
+    "renderer": "src/realms/ink-figure.js",
+    "specs": "art/portable/combat-actors.json",
+    "rig": "art/portable/rig.json",
+    "actions": [
+      "art/portable/actions.json",
+      "art/portable/yan.json"
+    ]
+  },
+  "relics": "docs/境界突破/双关提案/art/relics.png",
+  "books": {
+    "wind": {
+      "actors": [
+        "hero",
+        "wind"
+      ],
+      "portrait": "src/realms/art/wind-armored.png",
+      "road": "docs/境界突破/双关提案/art/wind-road.png",
+      "backgrounds": [
+        "src/realms/art/wind-range.png",
+        "src/realms/art/wind-pass.png",
+        "src/realms/art/wind-stage.png"
+      ]
+    },
+    "forge": {
+      "actors": [
+        "hero",
+        "forge"
+      ],
+      "portrait": "src/realms/art/forge-armored.png",
+      "road": "docs/境界突破/双关提案/art/forge-road.png",
+      "backgrounds": [
+        "src/realms/art/forge-coal.png",
+        "src/realms/art/forge-sluice.png",
+        "src/realms/art/forge-stage.png"
+      ]
+    }
+  }
+}

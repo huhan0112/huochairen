@@ -53,12 +53,12 @@ const saveStatus=()=>`<div class="saveStatus" role="status">${saveProblem?
   `<small>${saveProblem}本次进度仅本页有效。</small>${saveAction(false)}`:
   '<small>已保存到本机试打记录</small>'}</div>`;
 const relic=n=>`<span class="relic" style="background-position:${n*50}% ${i*100}%"></span>`;
-const art=key=>artbook[book().id+key];
+const art=()=>artbook[book().id];
 const resetKeys=()=>{keys.clear();held=false;edge={};bank=0;if(g)clearCombatInput(g.p)};
 const booklet=()=>progress().advanced?book().gift+' · 已悟':nextRoom(progress())===3?'材料齐备':'凭证 '+nextRoom(progress())+' / 3';
 function yanHome(){
   const b=book();
-  view.innerHTML=`<section class="home"><img class="scene" alt="白缨重甲，燕回横枪守崖" src="${art('armored')}"></section>
+  view.innerHTML=`<section class="home"><img class="scene" alt="白缨重甲，燕回横枪守崖" src="${art().portrait}"></section>
     <div class="header"><div class="brand">画中行<span class="seal">决战</span></div>
       <div class="yanPlace">断 风 崖　 ／　 止 马 台</div>
       <div class="tools">${btn('manual','演武谱')}${btn('sound',audio.muted?'音效关':'音效开')}${btn('motion',minimal?'弱动效':'全动效')}${btn('volumes','破境双卷 ↗')}</div></div>
@@ -84,7 +84,7 @@ function home(){
   if(yanPage){yanHome();return}
   drill=0;
   const b=book(),save=progress(),n=nextRoom(save);
-  view.innerHTML=`<section class="home"><img class="scene" alt="${b.title}${b.boss}对阵红巾侠客" src="${art('armored')}"></section>
+  view.innerHTML=`<section class="home"><img class="scene" alt="${b.title}${b.boss}对阵红巾侠客" src="${art().portrait}"></section>
    <div class="header"><div class="brand">画中行<span class="seal">破境</span></div>
    <nav>${books.map((v,j)=>btn('book'+j,'<i>'+threshold(v.level)+'</i>'+v.name,j===i?'active':'')).join('')}</nav>
    <div class="tools">${i?'':btn('yan','燕回分段')}${btn('manual','演武谱')}${btn('sound',audio.muted?'音效关':'音效开')}${btn('motion',minimal?'弱动效':'全动效')}${btn('help','试炼说明')}</div></div>
@@ -126,7 +126,7 @@ function showRoom(n,kind){
   state='brief';
   modal(`<div class="row headingRow"><div><div class="over">${book().name}　/　${num[room]}　·　${practice?'切磋':'试炼'}</div>
    <h2>${name}</h2><small>${foes}</small></div><div class="center">${relic(n)}<small>${item} × ${qty}</small></div></div>
-   <img class="strip" alt="${book().name}关隘长卷" src="${art('road')}" style="object-position:${room*50}% 54%">
+   <img class="strip" alt="${book().name}关隘长卷" src="${art().road}" style="object-position:${room*50}% 54%">
    <p>${tip}</p>${keysHelp()}
    <div class="row">${btn('home','回卷','outline')}<small>${practice?'仅供练习 · 不发放材料':'初次通关 · 固定获得'}　</small>${btn('enter',room===2?'赴会':'迎战','primary')}</div>`);
 }
@@ -141,7 +141,7 @@ function reward(){
 function movie(preview){
   resetKeys();state='movie';closeModal();
   const controls=`<div class="skip">${btn('pause','P　暂停')}${btn('skip','空格　跳过 ›')}</div>`;
-  film={preview,advance:entrance(view,book(),art('road'),art('armored'),controls,minimal,sound)};
+  film={preview,advance:entrance(view,book(),art().road,art().portrait,controls,minimal,sound)};
 }
 function skip(){
   if(state!=='movie')return;
@@ -155,12 +155,11 @@ function start(){
   const f=frame(g);
   pointer.x=g.boss?.role==='wind'?f.x+g.boss.x*f.w:720;
   pointer.y=g.boss?.role==='wind'?f.y+(g.boss.y*DEPTH-AIM_LIFT)*f.h:180;
-  const backdrop=[['range','pass','stage'],['coal','sluice','stage']][i][room];
   view.innerHTML=`<div class="field" id="scene" aria-hidden="true"></div><canvas class="reticle" id="board" width="1440" height="810"></canvas>
   <div class="hud"><div class="badge"><div class="row"><span>${b.name} · ${roomData()[0]}</span><span class="small" id="life"></span></div>
   <div class="hp"><i id="hp"></i></div><div class="small" id="stance"></div></div><div id="boss" class="enemy"></div>
   ${btn('pause','暂停　Esc','pause')}<div class="hint" id="tip"></div><footer id="skills"></footer></div>`;
-  mountScene($('scene'),art(backdrop),i===1);
+  mountScene($('scene'),art().backgrounds[room],i===1);
   canvas=$('board');c=canvas.getContext('2d');g.note(!i&&room===2?drills[drill][2]:roomData()[4],3);
   render();sound('swap');
 }

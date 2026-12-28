@@ -1149,5 +1149,6 @@
       "frameCount": 1,
       "durationMs": 0
     }
-  }
+  },
+  "realmVisuals": "realm-visuals.json"
 }

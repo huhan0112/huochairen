@@ -1,9 +1,10 @@
 import {drawYan} from './yan/draw.js';
 import {drawSoldier} from './soldier-costume.js';
 import {drawForge} from './forge-costume.js';
+import {figureScale} from './ink-figure.js';
 import {DEPTH,HEIGHT,clamp,mix} from '../math.js';
 import style from '../../art/portable/style.json' with {type:'json'};
-const {sin,cos,PI}=Math,{ink,cloth,paper:pale,red,tea,jade,dark,fold,silk,light}=style.palette;
+const {sin,cos,PI}=Math,{ink,cloth,paper:pale,jade,dark,fold,silk}=style.palette;
 export function line(c,col,w,...pts){
   c.beginPath();for(const [x,y] of pts)c.lineTo(x,y);
   c.strokeStyle=col;c.lineWidth=w;c.stroke();
@@ -15,103 +16,9 @@ export function poly(c,color,...pts){
 export function disc(c,x,y,r,color,h=r){
   c.fillStyle=color;c.beginPath();c.ellipse(x,y,r,h,0,0,2*PI);c.fill();
 }
-function metal(c,color,...pts){
-  line(c,ink,2.6,...pts,pts[0]);poly(c,color,...pts);
-}
-function braid(c,t,x,y,col,span,droop=0){
-  c.save();c.translate(x,y);c.scale(span/60,1);
-  const f=sin(t*5)*4;
-  for(let i=0;i<2;i++){
-    c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-18,-16+f,-35,-1+droop,-63+i*13,-18+i*6+droop+f);
-    c.bezierCurveTo(-45,0+i*6+droop,-21,-9+f,0,4);c.fillStyle=col;c.fill();c.strokeStyle=ink;c.lineWidth=.55;c.stroke();
-  }c.restore();
-}
-function plate(c,x,y,w,h,col){
-  metal(c,col,[x-w,y],[x+w,y],[x+w*.78,y+h-2],[x,y+h+1],[x-w*.78,y+h-2]);
-  line(c,cloth,.85,[x-w*.78,y+2],[x,y+4],[x+w*.76,y+2]);
-}
-function between(p,q,k){return [mix(p[0],q[0],k),mix(p[1],q[1],k)]}
 function section(c,a,b,fn){
   const x=b[0]-a[0],y=b[1]-a[1];
   c.save();c.translate(...a);c.rotate(Math.atan2(y,x));fn(Math.hypot(x,y));c.restore();
-}
-function blade(c,a,b,curve=1){
-  section(c,a,b,d=>{
-    line(c,ink,4,[-5,0],[4,0]);
-    metal(c,jade,[2,-3],[d*.63,-2],[d,-curve*8],[d*.83,0],[d*.53,3],[2,3]);
-    line(c,pale,1.5,[3,2],[d*.6,2],[d*.83,0],[d,-curve*8]);
-    line(c,tea,3,[2,-5],[2,5]);
-  });
-}
-function chain(c,a,b,loft,t,casting){
-  const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-  const n=casting?Math.max(10,Math.ceil(len/6)):10;let p=a;
-  for(let i=1;i<=n;i++){
-    const u=i/n,q=between(a,b,u);q[1]+=(loft+sin(t*7+u*5)*1.2)*sin(u*PI);
-    line(c,ink,3.3,p,q);line(c,i%2?cloth:tea,1.4,p,q);p=q;
-  }
-  section(c,a,b,d=>{
-    c.beginPath();c.arc(d+7,0,7,PI*.73,PI*2.23);c.strokeStyle=ink;c.lineWidth=4;c.stroke();
-    c.strokeStyle=cloth;c.lineWidth=1;c.stroke();
-    poly(c,ink,[d+14,4],[d+8,1],[d+11,6]);
-  });
-}
-function weapons(c,e,g,pose,project,hand){
-  const k=e.role,t=g.time,r=e.rig,m=e.plan;
-  const a=project(pose.grip),b=project(pose.tip),tail=project(pose.butt),back=project(pose.arms[1][2]);
-  if(k==='saber'){
-    if(hand===1)blade(c,back,project(pose.offTip),-1);
-    else blade(c,a,b);
-    return;
-  }
-  if(k==='bow'){
-    const lean=sin(r.a)*6,L=[a[0]+lean-4*cos(r.a),a[1]-31],R=[a[0]-lean-4*cos(r.a),a[1]+30];
-    const hinge=[a[0]+4*cos(r.a),a[1]];
-    c.beginPath();c.moveTo(...L);c.quadraticCurveTo(hinge[0],a[1],...R);
-    c.strokeStyle=ink;c.lineWidth=3.9;c.stroke();c.strokeStyle=cloth;c.lineWidth=1.8;c.stroke();
-    line(c,tea,1.5,L,back,R);line(c,pale,.7,L,back,R);
-    if(m&&!m.launch){
-      line(c,ink,1.7,back,b);
-      section(c,back,b,d=>poly(c,dark,[d+5,0],[d-3,-3],[d-3,3]));
-    }
-    return;
-  }
-  if(k==='hook'){
-    let tip=b;
-    if(m?.kind==='line'&&m.launch)tip=projectile(m,t,project);
-    else if(e.strike?.kind==='line'&&t-e.strike.at<.31){
-      const st=e.strike,f=1-clamp((t-st.at)/.31)**1.6;
-      if(st.launch)tip=between(b,project(st.launch.to),f);
-    }
-    chain(c,a,tip,mix(16,3,r.weight),t,tip!==b);return;
-  }
-  if(k==='coal'){
-    if(m?.launch||!m&&e.next>t+.35)return;
-    disc(c,...a,8,fold);disc(c,...a,5,silk);disc(c,...a,2.6,pale);
-    poly(c,light,a,[a[0]-6,a[1]-7],[a[0]-2,a[1]-16],[a[0]+4,a[1]-2]);return;
-  }
-  const hammer=k==='shield';
-  line(c,ink,hammer?6:4.1,tail,b);line(c,tea,hammer?2.4:1.4,tail,b);
-  line(c,pale,.65,[tail[0],tail[1]-1],[b[0],b[1]-1]);
-  disc(c,...tail,2.7,cloth);
-  section(c,a,b,d=>{
-    c.translate(d,0);
-    if(hammer){
-      if(k==='shield')c.scale(.62,.62);
-      metal(c,tea,[-15,-18],[-10,-22],[13,-22],[17,-17],[17,18],[11,22],[-11,22],[-15,17]);
-      poly(c,jade,[-11,-20],[12,-20],[7,-15],[-14,-15]);
-      for(const side of [-1,1]){
-        line(c,cloth,2.3,[-13,side*15],[15,side*15]);
-        line(c,silk,1,[-7,side*18],[10,side*18]);
-      }
-      plate(c,0,-8,8,16,fold);disc(c,0,0,4,silk);disc(c,0,0,1.9,pale);
-      if(m?.kind==='hammer'&&t>=m.lock)line(c,pale,3.6,[-10,21],[11,21]);
-    }else{
-      braid(c,t,-20,0,red,24,15);
-      metal(c,jade,[-22,0],[-15,-4],[1,0],[-15,4]);line(c,pale,1.1,[-19,0],[0,0]);
-      line(c,cloth,2.4,[-21,-3],[-21,3]);line(c,cloth,1,[-26,-2],[-26,2]);
-    }
-  });
 }
 function projectile(m,t,project){
   const {from,to,start,peak}=m.launch,v=clamp((t-start)/(m.hit-start));
@@ -146,11 +53,13 @@ export function actor(c,g,e,showRig=false){
   const side=cos(r.lag)>=0?1:-1;
   c.save();c.translate(e.x,e.y*DEPTH);c.scale(s,s);
   if(e.dead){const v=e.fall/e.deathTime;c.globalAlpha=v;c.rotate((1-v)*1.39*side)}
+  const scale=figureScale(k);
+  c.save();c.scale(scale,scale);
   if(k==='forge'){
-    drawForge(c,g,e,P);if(showRig)rigOverlay(c,p,P);
-    c.restore();return;
-  }
-  drawSoldier(c,g,e,P,hand=>weapons(c,e,g,p,P,hand));
-  missiles(c,e,t,P);if(showRig)rigOverlay(c,p,P);
+    drawForge(c,g,e,P);
+  }else drawSoldier(c,g,e,P);
+  if(showRig)rigOverlay(c,p,P);
+  c.restore();
+  if(k!=='forge')missiles(c,e,t,P);
   c.restore();
 }
