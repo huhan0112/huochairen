@@ -38,7 +38,7 @@ function contour(c,points){
 function upperBody(c,id,frame,hem,sleeve,swing){
   const paint=()=>drawSprite(c,id,0,0,{scale:200/frame.referenceHeight});
   c.save();c.beginPath();c.moveTo(-300,-330);c.lineTo(-300,hem[1]);
-  contour(c,hem);c.lineTo(300,hem.at(-1));c.lineTo(300,-330);c.closePath();c.clip();
+  contour(c,hem);c.lineTo(300,hem[hem.length-1]);c.lineTo(300,-330);c.closePath();c.clip();
   if(!sleeve){paint();c.restore();return}
   // Keep the handle and blade on one rigid layer. Overlap the shoulder
   // seam so it cannot detach while the arm swings through the elbow.

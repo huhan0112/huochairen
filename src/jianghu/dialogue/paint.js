@@ -430,8 +430,9 @@ export function stage(images,atlas,script=null){
       const g=c.createLinearGradient(0,490,0,900);g.addColorStop(0,'#112e2e00');g.addColorStop(.31,'#17262299');g.addColorStop(1,'#0e211fdb');
       c.fillStyle=g;c.fillRect(0,500,1600,400);
       c.shadowColor='#192421d6';c.shadowBlur=5;c.shadowOffsetY=2;
-      label(c,v.status[0],800,594,60,'#fff5dc','center',true,6);
-      label(c,v.status[1],800,653,25,'#f4dba9','center',false,2);
+      const [title,detail='']=v.receipt.shown.split('\n');
+      label(c,title,800,594,60,'#fff5dc','center',true,6);
+      label(c,detail,800,653,25,'#f4dba9','center',false,2);
       c.shadowColor='transparent';
       if(s.aside)label(c,s.aside,800,809,22,'#ffebc8','center',false,1);
       buttons(c,v);c.restore();return;
@@ -442,14 +443,16 @@ export function stage(images,atlas,script=null){
     art(c,s.warning?'red':'jade',118,577,tagW,84);
     label(c,name,118+tagW/2,620,35,'#fff3cf','center',true,4);
     if(s.choices){
-      label(c,s.text,800,696,34,ink,'center',false,1.25);buttons(c,v);
+      c.font=face(34,false);
+      const edge=800-(c.measureText(s.text).width+1.25*(Array.from(s.text).length-1))/2;
+      label(c,v.line.shown,edge,696,34,ink,'left',false,1.25);buttons(c,v);
       if(s.aside)label(c,s.aside,800,837,21,'#705833','center',false,1);
     }else{
-      const full=s.text.split('\n'),chars=Array.from(s.text),show=chars.slice(0,Math.ceil(chars.length*v.lit)).join('').split('\n');
+      const full=s.text.split('\n'),show=v.line.shown.split('\n');
       const pos=full.length>1?697:s.outcome?702:722;
       for(let i=0;i<show.length;i++)label(c,show[i],169,pos+i*54,35,'#202f2c','left',false,2.25);
       if(s.outcome){
-        label(c,v.status[0]+'   ·   '+v.status[1],170,773,25,rust,'left',false,1);
+        label(c,v.receipt.shown.replace('\n','   ·   '),170,773,25,rust,'left',false,1);
       }
       if(v.lit>=1){
         const px=1432,py=811+sin(t*3.8)*3;

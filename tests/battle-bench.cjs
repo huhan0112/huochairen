@@ -28,14 +28,14 @@ for(let run=0;run<+passes;run++){
    window.lost=0;document.addEventListener('DOMContentLoaded',()=>document.querySelector('canvas').addEventListener('contextlost',()=>lost++));
  },{data:save,key});
  await p.goto(game+'?probe&gallery');
- await p.waitForSelector('canvas[data-ready="1"]');
+ await p.waitForSelector('canvas[data-gallery="1"]');
  await p.keyboard.press('1');
  // Older builds opened a v3 scroll directly. Current builds require consent.
  await p.waitForFunction(()=>window.ink?.g||document.querySelector('dialog[open]'));
  const upgrading=!await p.evaluate(()=>!!ink.g);
  if(upgrading){
    await p.getByRole('button',{name:'升级并继续',exact:true}).click();
-   await p.waitForFunction(()=>!!ink.g);
+   await p.waitForFunction(()=>!!window.ink?.g);
    const migrated=await p.evaluate(({key,data})=>{
      const d=JSON.parse(localStorage.getItem(key.replace('.hero.','.v8.hero.')));
      const raw=JSON.stringify(data),backup=key.replace('.hero.','.v8.hero.')+'.backup';

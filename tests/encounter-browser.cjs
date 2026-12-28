@@ -35,7 +35,7 @@ async function run(p,files){
   p.on('requestfailed',r=>errors.push(r.failure()?.errorText||'Request failed'));
   p.on('request',r=>{if(/^https?:/i.test(r.url()))errors.push('Remote request')});
   const ready=async()=>{
-    await p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
+    await p.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});
     await p.locator('#gallery .manage').waitFor();
   };
   const reload=async()=>{await p.reload({timeout:90000});await ready()};
@@ -74,7 +74,7 @@ async function run(p,files){
     found:d.kit?.foundHerbs||0,spent:d.kit?.spentHerbs||0});
   async function enter(i){
     const d=await read(i);
-    await slot(i).click();await p.waitForFunction(()=>!!ink.g);
+    await slot(i).click();await p.waitForFunction(()=>!!window.ink?.g);
     const v=await view();assert.equal(v.id,d.scroll.id);
     assert.deepEqual(v.position,[d.x,d.y]);assert.deepEqual(v.notes,d.jianghu.notes);
     assert.deepEqual(v.social,d.jianghu.social);assert.equal(v.herbs,d.kit?.materials[0]?.[1]||0);

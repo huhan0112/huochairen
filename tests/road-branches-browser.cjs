@@ -21,7 +21,7 @@ async function run(p){
   p.on('request',r=>{if(/^https?:/i.test(r.url()))errors.push('Remote request')});
   const slot=i=>p.locator(`#gallery [data-slot="${i}"]`);
   const ready=async()=>{
-    await p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});await slot(0).waitFor();
+    await p.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});await slot(0).waitFor();
   };
   const button=name=>p.getByRole('button',{name,exact:typeof name==='string'});
   const press=k=>p.keyboard.press(k),step=n=>p.evaluate(n=>ink.step(n),n);
@@ -126,7 +126,7 @@ async function run(p){
     assert.deepEqual(saved.jianghu.clues,d.jianghu.clues);return saved;
   }
   for(const c of cases){
-    await slot(c.i).click();await button('普通画卷').click();await p.waitForFunction(()=>!!ink.g);
+    await slot(c.i).click();await button('普通画卷').click();await p.waitForFunction(()=>!!window.ink?.g);
     const fresh=await read(c.i);assert.equal(fresh.seed,'Jade');assert.equal(fresh.scroll.mode,'normal');
     assert.deepEqual(fresh.jianghu.notes,[]);assert.equal(fresh.schema,8);
     await p.keyboard.down('a');
@@ -162,7 +162,7 @@ async function run(p){
   assert.equal(new Set(cases.map(c=>c.saved.scroll.id)).size,3);
   await p.reload({timeout:90000});await ready();
   for(const c of cases){
-    assert.deepEqual(await read(c.i),c.saved);await slot(c.i).click();await p.waitForFunction(()=>!!ink.g);
+    assert.deepEqual(await read(c.i),c.saved);await slot(c.i).click();await p.waitForFunction(()=>!!window.ink?.g);
     const before=await view();assert.deepEqual(before.position,[c.saved.x,c.saved.y]);
     assert.deepEqual(before.notes,c.saved.jianghu.notes);assert.deepEqual(before.social,c.saved.jianghu.social);
     assert.deepEqual(before.clues,c.saved.jianghu.clues);assert.deepEqual(before.standing,[['hills',c.score]]);

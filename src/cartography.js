@@ -80,9 +80,10 @@ function landscape(c,a,x,y,w){
   c.drawImage(a,x-w/2,y-h/2,w,h);
 }
 export class Chart{
-  constructor(host,g,art,select){
+  constructor(host,g,art,select,guide=chartGuide(g)){
     this.host=host;this.g=g;this.art=art;this.select=select;
-    this.guide=chartGuide(g);
+    this.guide=guide;
+    this.layer=this.guide.goal?'story':'all';
     this.canvas=host.querySelector('canvas');this.legend=host.querySelector('.landmarks');
     this.x=g.p.x;this.y=g.p.y;this.homeZoom=this.zoom=clamp(.51*host.clientHeight/Math.max(host.clientWidth,1),.29,.42);
     this.land=offscreen(1,1);this.stencil=offscreen(1,1);
@@ -103,6 +104,13 @@ export class Chart{
       this.scale(Math.exp(-clamp(e.deltaY*(e.deltaMode?18:1),-180,180)*.0022),...point(e));
     };
     this.legend.onclick=e=>{const b=e.target.closest('[data-site]');if(b)this.select(b.dataset.site)};
+  }
+  sites(){
+    const {towns,marks,list}=this.guide;
+    if(this.layer==='gates')return marks;
+    if(this.layer==='towns')return towns;
+    if(this.layer==='visits'||this.layer==='loot')return [];
+    return list;
   }
   destroy(){cancelAnimationFrame(this.raf);this.host.onwheel=null}
   request(){if(!this.raf)this.raf=requestAnimationFrame(()=>{this.raf=0;this.draw()})}
@@ -282,9 +290,18 @@ export class Chart{
       markup.push('<button data-site="'+key+'" class="spot '+(story?'storyMark':'townMark')+(chosen?' selected':'')+'" style="'+at(x+dx,y+dy)+'">'+label+'</button>');
     };
     if(target)routeMark(target,'quest',name||'此处',true);
-    for(const town of towns)routeMark(town,'town:'+town.id,town.name,false);
+    const pinned=g.jianghu?.towns?.pinned;
+    if(this.layer==='visits'){
+      for(const row of this.guide.errands)if(row.target)routeMark(row.target,'errand:'+row.id,(row.visit?'访 · ':'托 · ')+row.who.split(' · ').pop(),false);
+    }
+    for(const town of towns){
+      const key='town:'+town.id;
+      if(this.layer==='all'||this.layer==='towns'||this.selected===key||pinned===town||
+        (this.layer==='story'&&(town.id===target?.town||Math.hypot(g.p.x-town.x,g.p.y-town.y)<town.r)))routeMark(town,key,town.name,false);
+    }
     for(const {key,s,x,y} of near.sort((a,b)=>(b.key===this.selected)-(a.key===this.selected))){
       if(x<0||x>w||y<0||y>h)continue;
+      if(this.layer!=='all'&&this.layer!=='gates'&&key!==this.selected&&pass.focus!==key)continue;
       const bell=s.kind==='bell';
       const [ax,ay]=[[0,-clamp(z*587,62,132)],[0,68],[95,-40],[-95,-40],[108,32],[-105,39],[0,-112]].find(([a,b])=>fits(x+a,y+b,83,26))||[0,0];
       if(!ax&&!ay&&abs(px-x)<33&&abs(py-y)<34)continue;

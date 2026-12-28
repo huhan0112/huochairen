@@ -40,7 +40,7 @@ const save=()=>fs.writeFileSync(tag+'.json',JSON.stringify(record,null,2));
       // Match the starting random stream without changing spawn or damage rules.
       await p.addInitScript(s=>{let z=s;Math.random=()=>((z=(Math.imul(1664525,z)+1013904223)>>>0)/4294967296)},seed);
       await p.goto(pathToFileURL(path.resolve(file)).href+'?inspect&gallery'+(trace?'&trace':''));
-      await p.waitForSelector('canvas[data-ready="1"]',{timeout:60000});
+      await p.waitForSelector('canvas[data-gallery="1"]',{timeout:60000});
       await p.keyboard.press('1');await p.waitForFunction(()=>window.ink?.g?.run.level===100);
       await p.mouse.move(1550,517);await p.mouse.down();
     }

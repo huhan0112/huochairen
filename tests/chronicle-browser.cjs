@@ -19,7 +19,7 @@ async function opening(p){
   const hold=async(k,n)=>{await down(k);try{await tick(n)}finally{await up(k)}};
   const state=()=>p.evaluate(()=>{const g=ink.g,j=g.jianghu,b=g.travel.book;return {x:g.p.x,y:g.p.y,focus:j.focus?.id,quest:j.towns.main?.id,log:[...g.saga.log],battle:g.saga.battle,herbs:b.herbs,crystals:b.crystals,kills:g.stats.killed,hp:g.p.hp,lesson:g.tutorial.index,choices:!!g.run.choices}});
   const shot=name=>p.screenshot({path:path.join(out,name+'.png')});
-  const ready=()=>p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
+  const ready=()=>p.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});
   const slot=p.locator('#gallery [data-slot="0"]');
   const act=id=>p.locator(`#jianghu-event nav [data-do="${id}"]:visible`);
   const choose=async id=>{await act(id).click();await tick(2)};
@@ -90,7 +90,7 @@ async function opening(p){
   await map.locator('[data-do="followQuest"].mapleRoute').click();await tick(28);await shot('11-onward');
   assert.equal(await p.evaluate(()=>ink.g.tutorial.done&&ink.g.tutorial.flags.route&&!ink.g.passage.focus),true);
   pass('开箱比较、选碎片、试穿翼衣、山河图追踪主线，不提前揭雾');
-  await press('Escape');await slot.waitFor();await p.reload({timeout:90000});await ready();await slot.click();await p.waitForFunction(()=>!!ink.g);await tick(6);
+  await press('Escape');await slot.waitFor();await p.reload({timeout:90000});await ready();await slot.click();await p.waitForFunction(()=>!!window.ink?.g);await tick(6);
   const s=await state();assert.deepEqual(s.log,[['post',0],['spool',0]]);assert.equal(s.battle,null);assert.equal(s.herbs,paid.herbs);assert.equal(s.crystals,paid.crystals);
   assert.equal(await p.evaluate(()=>ink.g.tutorial.done&&ink.g.tutorial.flags.route&&ink.g.travel.series[1]===2),true);
   await press('l');const goals=await quest.innerText();assert.match(goals,/芦花原/);await shot('12-reload');await press('Escape');

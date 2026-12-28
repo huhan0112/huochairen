@@ -1,3 +1,4 @@
+import {InkLine} from '../../ink-line.js';
 export const waitTime=node=>.18+[...node.text].length*.063;
 // A scene owns its lines and decisions. Playback never writes a save or chooses a reply.
 export function playback({story,watch,result,select,place='芦花原',seen=new Set(),initial='opening'}){
@@ -16,6 +17,9 @@ export function playback({story,watch,result,select,place='芦花原',seen=new S
     if(v.node.outcome)v.finish=v.node.outcome;
     if(key==='leave')v.finish='leave';
     v.status=key==='end'?result(v.finish):v.node.outcome?result(v.node.outcome):null;
+    v.line=new InkLine(v.node.text||'',.049);
+    v.receipt=new InkLine(v.status?.join('\n')||'',.036);
+    if(v.reduced||v.speed>100){v.line.finish();v.receipt.finish();v.lit=1}
     if(v.node.text)v.log.push([v.node.who,v.node.text]);
   }
   function refresh(){
@@ -35,7 +39,10 @@ export function playback({story,watch,result,select,place='芦花原',seen=new S
       if(v.age>=(v.reduced?.24:v.key==='out'?1.27:1.62))enter(v.node.next);
       return;
     }
-    v.lit=v.reduced||v.filled||v.speed>100?1:Math.max(0,Math.min(1,(v.age-.14)*v.speed/(waitTime(v.node)-.12)));
+    const instant=v.reduced||v.speed>100;
+    v.line.tick(dt*v.speed,instant);
+    v.receipt.tick(dt*v.speed,instant);
+    v.lit=v.line.ratio;
     if(v.node.choices)return;
     if(v.fast&&v.seen.has(v.node.text)&&v.age>.17){v.lit=1;advance()}
     else if(v.auto&&v.lit>=1){
@@ -44,10 +51,11 @@ export function playback({story,watch,result,select,place='芦花原',seen=new S
     }
   }
   function advance(){
-    if(v.panel||v.node.choices)return;
+    if(v.panel)return;
+    if(v.node.choices){v.line.finish();v.receipt.finish();v.lit=1;return}
     if(v.key==='opening'||v.key==='out'){enter(v.node.next);return}
     if(v.age<.12)return;
-    if(v.lit<1){v.filled=true;v.lit=1;return}
+    if(!v.line.done||!v.receipt.done){v.line.finish();v.receipt.finish();v.filled=true;v.lit=1;return}
     v.seen.add(v.node.text);enter(v.node.next);
   }
   function choose(index,serial=v.serial){

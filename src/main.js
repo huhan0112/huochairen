@@ -116,7 +116,7 @@ async function boot(){
     touch?.update(false,false,false,false);
     road.enter(g,art,{type,reward,numbers,where:pause?'暂停':'山野',guest:book.slot===null});
   }
-  const journey=new JourneyUI({game:()=>g,save,flush,draw,sound,toast:(...args)=>menu.toast(...args),
+  const journey=new JourneyUI({game:()=>g,save,flush,draw,sound,toast:msg=>menu.message(msg),
     cross(info){passageFilm={...info,time:0};sound.play('rise');flush();draw()},
     resource(id){
       if(id==='workshop')browse('bag',{workshop:true});
@@ -149,7 +149,7 @@ async function boot(){
     g.jianghu?.refresh(g);
     const target=fieldAction();
     if(!target)return false;
-    if(target.kind==='event')return journey.interact();
+    if(target.kind==='event'){menu.dismiss();return journey.interact()}
     if(target.kind==='maple')browse();else openBook(target.kind);
     return true;
   }
@@ -325,7 +325,7 @@ async function boot(){
     if(file.jianghu)journey.openLedger(true);
     else if(firstFormalScroll||legacyMainlineResume){
       const goal=hudGoal(next);
-      next.jianghu.message=(firstFormalScroll?'第一卷已展开':'主线已接续')+' · '+goal.step;
+      if(!firstFormalScroll)next.jianghu.message='主线已接续 · '+goal.step;
       if(firstFormalScroll&&!next.tutorial?.flags?.prologue){
         journey.openPrologue(read=>{if(read)journey.openLedger()});
       }else{
@@ -542,6 +542,7 @@ async function boot(){
     if(expedition.active){expedition.step(dt,controls);return}
     if(journey.active){journey.update(dt);return}
     if(pause)return;
+    if(!ceremony)menu.tick(dt,g.fx.reduced);
     if(!ceremony&&g.run.choices){beginChoice();return}
     if(ceremony){
       const ready=ceremony.ready();
@@ -566,7 +567,7 @@ async function boot(){
     if(blocked)return;
     const reborn=before!==g.stats.downs,reveal=g.jianghu?.unwritten;
     if(g.jianghu?.message){
-      menu.toast(g.jianghu.message);g.jianghu.message='';
+      menu.message(g.jianghu.message);g.jianghu.message='';
       if(!reveal&&!reborn)save();
     }
     // One snapshot covers both the fatal hit and anything uncovered that tick.
@@ -586,7 +587,7 @@ async function boot(){
       const b=volumeAt(g.run.level);
       if(b&&barrier(g.passage,g.run.level))menu.toast(threshold(b.level)+'已至 · T 打开山河图，寻找'+b.name);
     }
-    if(g.passage.message){menu.toast(g.passage.message);g.passage.message=''}
+    if(g.passage.message){menu.message(g.passage.message);g.passage.message=''}
     const full=barrier(g.passage,g.run.level)&&!g.run.choices&&g.run.xp>=need(g.run.level);
     if(full&&!g.notedCap){
       const b=volumeAt(g.run.level);

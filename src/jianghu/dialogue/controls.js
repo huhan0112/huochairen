@@ -31,6 +31,8 @@ export function controls(root,game,{draw,tone,muted,setMuted,leave,resetTime=()=
         b.onblur=b.onpointerleave=()=>{if(v.hover===i)v.hover=-1};
       });
     }
+    $('next').hidden=!!v.node.choices&&v.line.done&&v.receipt.done;
+    $('next').setAttribute('aria-label',!v.line.done||!v.receipt.done?'显示整句':'继续对白');
     buttons().forEach((b,i)=>{
       const choice=v.node.choices[i];
       b.disabled=v.age<.27||!!choice[3]||!!(choice[2]&&v.lock>0);
@@ -94,8 +96,9 @@ export function controls(root,game,{draw,tone,muted,setMuted,leave,resetTime=()=
       e.preventDefault();items[i<0?(e.shiftKey?items.length-1:0):(i+items.length+(e.shiftKey?-1:1))].focus();
       return;
     }
-    if(e.key===' '||e.key==='Enter'){
+    if(e.key===' '||e.key==='Enter'||e.code==='KeyF'){
       if(e.repeat){e.preventDefault();return}
+      if(e.code==='KeyF'){e.preventDefault();if(!v.line.done||!v.receipt.done)next();return}
       if(root.activeElement?.closest?.('#replies button,#bar button')&&root.activeElement.matches(':focus-visible'))return;
       e.preventDefault();next();return;
     }

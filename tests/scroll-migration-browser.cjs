@@ -11,7 +11,7 @@ const editions=[
 const viewport={width:1440,height:810},errors=[],checks=[],ids=new Set();
 const slot=(p,i)=>p.locator(`#gallery [data-slot="${i}"]`);
 const ready=async p=>{
-  await p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
+  await p.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});
   await slot(p,0).waitFor();
 };
 const storage=p=>p.evaluate(()=>Object.fromEntries(Object.keys(localStorage)
@@ -69,7 +69,7 @@ async function batch(browser,versions,source,need,oldCost){
             }
             await dialog.getByRole('button',{name:'升级并继续'}).click();
           }
-          await p.waitForFunction(()=>!!ink.g);
+          await p.waitForFunction(()=>!!window.ink?.g);
           const rows=await storage(p),data=JSON.parse(rows[key]),s=data.scroll;
           if(!reopen){
             assert.ok(s.id&&!ids.has(s.id));ids.add(s.id);

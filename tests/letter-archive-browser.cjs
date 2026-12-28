@@ -34,7 +34,7 @@ async function run(p,{files,reed}){
   const panel=p.locator('#jianghu-event'),body=panel.locator('#story');
   const act=id=>panel.locator(`nav button[data-do="${id}"]:visible`);
   const ready=async()=>{
-    await p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
+    await p.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});
     await p.locator('#gallery .manage').waitFor();
   };
   const exit=async()=>{await press('Escape');await ready()};
@@ -97,7 +97,7 @@ async function run(p,{files,reed}){
   pass((preview?'预览':'正式')+'入口导入三份独立的 Reed 普通卷');
 
   async function enter(i){
-    const d=await read(i);await slot(i).click();await p.waitForFunction(()=>!!ink.g);
+    const d=await read(i);await slot(i).click();await p.waitForFunction(()=>!!window.ink?.g);
     assert.deepEqual(await p.evaluate(()=>[ink.g.scroll.id,ink.g.p.x,ink.g.p.y]),[d.scroll.id,d.x,d.y]);
     assert.deepEqual(await live(),ledger(d));
   }

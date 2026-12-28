@@ -11,7 +11,7 @@ const pass=label=>{checks.push(label);console.log('PASS',label)};
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
 const atSlot=p=>p.locator('#gallery [data-slot="0"]');
 const ready=async p=>{
-  await p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
+  await p.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});
   await atSlot(p).waitFor();
 };
 async function launch(ctx){
@@ -40,11 +40,11 @@ async function verify(ctx,p){
     throw Error('Did not reach '+name);
   };
   const enter=async page=>{
-    await atSlot(page).click();await page.waitForFunction(()=>!!ink.g);
+    await atSlot(page).click();await page.waitForFunction(()=>!!window.ink?.g);
   };
   assert.equal(await read(),null);
   await shot('01-gallery');await atSlot(p).click();
-  await button(p,'普通画卷').click();await p.waitForFunction(()=>!!ink.g);
+  await button(p,'普通画卷').click();await p.waitForFunction(()=>!!window.ink?.g);
   const fresh=await read();
   assert.equal(fresh.schema,8);assert.equal(fresh.scroll.mode,'normal');
   assert.equal(fresh.scroll.revision,1);assert.equal(fresh.kit,undefined);
@@ -134,7 +134,7 @@ async function verify(ctx,p){
   pass('使用中的槽拒绝第二页签写入，释放后载入最新进度');
   await p.bringToFront();await p.reload({timeout:90000});await ready(p);
   const prior=await read();
-  await p.locator('#gallery .jianghu').click();await p.waitForFunction(()=>!!ink.g&&ink.journey.active);
+  await p.locator('#gallery .jianghu').click();await p.waitForFunction(()=>!!window.ink?.g&&ink.journey.active);
   await press('Escape');await press('Escape');await ready(p);
   assert.deepEqual(await read(),prior);
   assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage).filter(k=>/\.hero\.\d$/.test(k))),[key]);

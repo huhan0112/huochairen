@@ -17,7 +17,7 @@ async function tour(browser,mode,viewport){
     p.on('request',r=>{if(/^https?:/i.test(r.url()))errors.push('Remote request')});
     if(mode==='legacy')await p.addInitScript(()=>{Uint8Array.fromBase64=undefined});
     await p.goto(url,{timeout:90000});
-    await p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
+    await p.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});
     const press=k=>p.keyboard.press(k),shot=name=>p.screenshot({path:path.join(out,name+'.png')});
     const step=n=>p.evaluate(n=>ink.step(n,null,true),n);
     const saves=()=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes('.hero.')));

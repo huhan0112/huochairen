@@ -223,3 +223,23 @@ button:focus-visible { outline: 2px solid #79541b; outline-offset: -1px }
   @keyframes drift { 0%,100%{transform:rotate(-4deg)}50%{transform:translate(5px,5px) rotate(5deg)} }
   @keyframes unfold { from{opacity:0;transform:translate(-50%,.6em)}to{opacity:1;transform:translate(-50%,0)} }
 }
+
+/* The line keeps its final measure while the ink fills in. */
+.gesture{position:absolute;bottom:-8%;right:-13%;width:68%;transform:rotate(-7deg);pointer-events:none}
+.gesture.solo{width:98%;inset:12% auto auto 1%}
+.gesture svg{display:block;width:100%;filter:drop-shadow(0 1px 2px #fff5df)}
+.gesture path{stroke-dasharray:1;stroke-dashoffset:var(--draw,0)}
+.gesture path+path{fill-opacity:calc(1 - var(--draw,0))}
+.sheet .complete{position:absolute;display:flex;align-items:center;justify-content:center;gap:.46em;right:1em;bottom:calc(100% + .42em);min-height:2.25em;padding:.3em .92em;border:1px solid #ead6a3;background:#173d38ef;color:#fff2cc;font: .91em/1.35 KaiTi,serif;cursor:pointer;box-shadow:0 2px 7px #162a2830}
+.complete kbd{border:1px solid #e5cc94ab;padding:.06em .35em;font-size:.85em;line-height:1.25}
+.read .place:after{content:'　·　已读';color:#773420}
+.suspended *,.suspended *::after{animation-play-state:paused!important}
+.suspended nav{pointer-events:none;opacity:.6}
+@media(pointer:coarse){.complete kbd{display:none}.sheet .complete{min-height:40px}}
+@media(max-width:600px){
+  .sheet,.plain .sheet{grid-template-columns:1fr;width:97vw;gap:.5em;padding:1.2em 1.5em;bottom:1vh}
+  .sheet .art{display:none}.sheet .copy{max-height:30vh}.sheet nav{max-height:25vh}
+  .copy h2{font-size:1.25em}.sheet .rewards{grid-template-columns:1fr}
+  .scene header{top:3vh}.scene h1{font-size:1.35em}.scene .place{font-size:.77em}
+  .sheet .complete{right:.3em}.witness{top:14vh}
+}

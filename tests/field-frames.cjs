@@ -19,7 +19,7 @@ const log=()=>fs.writeFileSync(tag+'.json',JSON.stringify(report,null,2));
    page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text().slice(0,200))});
    await page.addInitScript(s=>{localStorage.setItem('inkbound.scroll.hero.0',JSON.stringify(s))},save);
    await page.goto(pathToFileURL(path.resolve(file)).href+'?probe&gallery');
-   await page.waitForSelector('canvas[data-ready="1"]');await page.keyboard.press('1');await page.waitForFunction('ink.g?.run.level===100&&ink.sound.bank.size===28');
+   await page.waitForSelector('canvas[data-gallery="1"]');await page.keyboard.press('1');await page.waitForFunction('ink.g?.run.level===100&&ink.sound.bank.size===28');
    const row={};report.runs.push(row);
    row.driver=await page.evaluate(()=>{
      const gl=document.createElement('canvas').getContext('webgl'),ext=gl?.getExtension('WEBGL_debug_renderer_info');

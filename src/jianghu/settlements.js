@@ -170,7 +170,7 @@ export function pinErrand(g,n){
   const m=g.jianghu.towns,p=n&&m.site(n.place);
   if(!p||errandAt(g,p)!==n)return null;
   g.jianghu.tracked=null;
-  m.pinned={...p,errand:n.id,name:p.label+' · '+p.who.split(' · ').at(-1)};
+  m.pinned={...p,errand:n.id,name:p.label+' · '+p.who.split(' · ').pop()};
   return m.pinned;
 }
 export const hours=t=>['晨市','日中','薄暮','灯夜'][Math.floor(t/150)%4];
@@ -275,7 +275,7 @@ export function settlementLedger(g){
       if(t.id==='pine'&&has('fire'))state+=' · 松火已燃';
       if(t.id==='bell'&&g.passage.stage>=1)state+=g.passage.done?' · 夜船复航':' · 铜片归位';
       if(t.id==='forge'&&g.saga.log.has('join'))state+=' · 炉灯重明';
-      if(visit)state+=' · 回访'+visit.who.split(' · ').at(-1);
+      if(visit)state+=' · 回访'+visit.who.split(' · ').pop();
       else if(solved)state+=' · 已帮 '+solved+' 人';
     }
     return {id:'town:'+t.id,name:t.name,icon:t.size===2?'item-11':t.size?'item-12':'item-10',selected:board.pinned===t,

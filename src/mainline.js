@@ -81,7 +81,7 @@ export function chapterProgress(g){
     return stop(chapter,(platform?.who||'山河台')+' · 飞升'+WORLDS[w+1],'修为圆满。走到界门按 F，展开'+SCROLLS[w+1]+'。旧卷可以回访。',platform,{ascend:true});
   }
   const node=next,place=site(node.place),b=s.battle;
-  const chapter=node.chapter,source=place?.label||'',who=place?.who?.split(' · ').at(-1)||'';
+  const chapter=node.chapter,source=place?.label||'',who=place?.who?.split(' · ').pop()||'';
   const tracking=b?.id===node.id,done=fought(s,node);
   if(node.id==='spool'&&tracking&&done)return stop('paper','纸鸢下 · 打开驿匣','墨灵已经散去。靠近驿匣按 F，找回丢失的半句话。',place,
     {node,who,tip:s.opening===2?'按 F 开箱 · 取纸鸢翼衣与家书线索':'按 F 开箱 · 取回家书线索'});

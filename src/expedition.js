@@ -3,6 +3,8 @@ import {loadBook} from './jianghu/atlas.js';
 import {heroRealm,realmLabel,threshold,realmPrinciple} from './chronicle/realms.js';
 import {postBattleGoal,hudGoal} from './mainline.js';
 import {chartGuide,townBusiness} from './chronicle/guide.js';
+import {pinErrand} from './jianghu/settlements.js';
+import {table} from './chronicle/script.js';
 import {mapleTrail,followChapter} from './tutorial.js';
 import {enterMemory,finishMemory,carryMemory} from './chronicle/battle.js';
 import style from './expedition.css';
@@ -134,7 +136,8 @@ export class Expedition{
     this.game=this.view=this.canvas=this.timer=this.gauge=null;
     const title=volume?.name||(type==='map'?'山河图':type==='goods'?'开脉三物':'沉钟渡');
     const sub=type==='map'?'行卷':type==='goods'?'行囊':'秘境';
-    const count=type==='map'?chartGuide(g).list.length:p.known.size;
+    const guide=type==='map'?chartGuide(g):null;
+    const count=guide?guide.list.length:p.known.size;
     const gate=[...p.known.values()].find(s=>s.kind==='bell');
     const where=area(g.land,g.p.x,g.p.y).name;
     const foot=volume?'<span><kbd>Esc</kbd>返回　　<kbd>T</kbd>山河图</span><span>'+
@@ -155,18 +158,14 @@ export class Expedition{
           p.known.has(landmarkKey(s))?nSteps(g.p,s):'未探明')+'</small></span>';
       const bearings='<div class="bearings" aria-label="相对侠客的方位">'+row(tree,5)+row(bell,10)+
         books.map(b=>row(p.signs[b.id],b.level)).join('')+'</div>';
-      main.innerHTML='<div class="mapbox"><canvas aria-label="山河图，滚轮缩放，拖动平移"></canvas><div class="landmarks"></div><div class="place"><b>所在</b>　'+where+'　·　'+heroRealm(g)+bearings+'</div>'+compass+'<div class="ruler"><b></b><span></span></div><div class="controls"><button data-do="overview" title="总览已探索区域（Home）" aria-label="总览已探索区域"><svg viewBox="0 0 24 24" width="64%" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/><path d="M6 16l5-8 3 5 1-2 3 5Z"/></svg></button><button data-do="plus" title="放大">＋</button><button data-do="center" title="回到侠客身边">◎</button><button data-do="minus" title="缩小">−</button></div></div><aside></aside>';
+      const modes=guide.goal?[['story','主线'],['towns','聚落'],['gates','副本'],['visits','委托'],['loot','寻宝']]:[];
+      const layers=modes.length?'<div class="layers" role="group" aria-label="地图图层">'+modes.map(([id,title])=>cmd('layer:'+id,title)).join('')+'</div>':'';
+      main.innerHTML='<div class="mapbox"><canvas aria-label="山河图，滚轮缩放，拖动平移"></canvas><div class="landmarks"></div><div class="place"><b>所在</b>　'+where+'　·　'+heroRealm(g)+layers+bearings+'</div>'+compass+'<div class="ruler"><b></b><span></span></div><div class="controls"><button data-do="overview" title="总览已探索区域（Home）" aria-label="总览已探索区域"><svg viewBox="0 0 24 24" width="64%" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/><path d="M6 16l5-8 3 5 1-2 3 5Z"/></svg></button><button data-do="plus" title="放大">＋</button><button data-do="center" title="回到侠客身边">◎</button><button data-do="minus" title="缩小">−</button></div></div><aside></aside>';
       this.chart=new Chart(this.q('.mapbox'),g,this.assets,key=>{
         if(key==='quest'){this.act('showQuest');return}
+        if(key.startsWith('errand:')){this.act('see:'+key.slice(7));return}
         this.selected=key;this.sidebar();
-      });
-      const {goal,target}=this.chart.guide;
-      if(goal?.target&&!target&&goal.direction){
-        // A seal in the chart margin is a bearing, never a world-space pin.
-        const clue=document.createElement('button');clue.className='marginSeal';clue.dataset.do='followQuest';
-        clue.innerHTML='<i>'+goal.seal+'</i><span>主线　'+goal.step+'<small>'+goal.direction+'　·　未探明</small></span>';
-        this.q('.mapbox').append(clue);
-      }
+      },guide);
       if(this.homeView)[this.chart.x,this.chart.y,this.chart.zoom]=this.homeView;
       else if(g.run.level>1&&p.pages.size>5)this.chart.zoom=.149;
       this.sidebar();
@@ -177,7 +176,10 @@ export class Expedition{
   }
   sidebar(){
     const g=this.field,p=this.pass,near=area(g.land,g.p.x,g.p.y);
-    const {goal,target,list:sites,index}=this.chart.guide;
+    const {goal,target,index,errands,resources,memory}=this.chart.guide;
+    const layer=this.chart.layer,sites=this.chart.sites();
+    for(const button of this.el.querySelectorAll('.layers button'))button.setAttribute('aria-pressed',String(button.dataset.do==='layer:'+layer));
+    this.q('.bearings').hidden=!['gates','all'].includes(layer);
     const selected=index.get(this.selected),town=selected?.places?selected:null;
     const kind=selected?.kind,gate=kind==='bell';
     const shape=town?.zone||kind||near.type;
@@ -211,11 +213,27 @@ export class Expedition{
     const at=selected?sites.indexOf(selected)+1:0;
     const turn=sites.length?'<div class="pages">'+cmd('prev','‹')+'<span>'+(at?'地标 '+at+' / '+sites.length:'已发现 '+sites.length+' 处')+'</span>'+cmd('next','›')+'</div>':'';
     const panel=this.q('aside');
-    const trail=mapleTrail(g),following=trail&&g.tutorial?.flags.route;
-    const mainMentionsMaple=!!goal&&(goal.step+' '+goal.detail).includes('\u4e39\u67ab\u8c37');
-    const routeBox=trail&&!mainMentionsMaple?'<button class="mapleRoute nextRoute" data-do="followQuest"><b>\u7ee7\u7eed\u5f53\u524d\u4e3b\u7ebf \u2192</b><small>\u4e0b\u4e00\u5730\u533a\u9884\u544a \u00b7 '+(following?'\u4e39\u67ab\u8c37\u8def\u7ebf\u5df2\u8bb0\u5f55':'\u5b8c\u6210\u5f53\u524d\u4efb\u52a1\u540e\u524d\u5f80\u82a6\u82b1\u539f\u3001\u677e\u98ce\u6797\u3001\u4e39\u67ab\u8c37')+'</small></button>':'';
-    const goalBox=goal?'<button class="mapGoalAside" type="button" data-do="'+(target?'showQuest':'followQuest')+'"><b>\u5f53\u524d\u4e3b\u7ebf \u00b7 '+goal.chapter+'\u3000'+(target?'\u5b9a\u4f4d \u2197':'\u5faa\u7ebf\u884c\u8def \u21a9')+'</b><strong>'+goal.step+'</strong><span>'+(goal.direction?goal.direction+'\u3000\u00b7\u3000':'')+goal.detail+'</span></button>'+routeBox:'';
-
+    const trail=mapleTrail(g)&&!g.tutorial?.flags.route;
+    const locate=target&&this.selected!=='quest'&&!trail;
+    const goalBox=goal?'<button class="mapGoalAside'+(trail?' mapleRoute':'')+'" type="button" data-do="'+(locate?'showQuest':'followQuest')+'"><b>主线　'+goal.chapter+'</b><strong>'+goal.step+'</strong><span>'+(goal.direction||'翻开手册')+(goal.target&&!target?' · 未探明':'')+'</span><small>'+(locate?'定位主线 ↗':trail?'追踪主线 · 记下丹枫谷去路 →':'继续主线 →')+'</small></button>':'';
+    panel.scrollTop=0;
+    if(layer==='visits'||layer==='loot'){
+      const visits=layer==='visits',rows=visits?errands:resources;
+      const cards=rows.map(row=>{
+        const chosen=this.selected==='errand:'+row.id;
+        const label=visits?(row.visit?'回访':'委托')+'　'+row.town:row.detail;
+        const who=visits?'<small>'+row.who+' · '+row.direction+'</small>':'';
+        const jump=visits&&row.target&&!chosen;
+        return '<button class="mapRow'+(chosen?' chosen':'')+'" data-do="'+(jump?'see:':visits?'pinVisit:':'pinLoot:')+row.id+'"><small>'+label+'</small><b>'+row.name+'</b>'+who+'<em>'+(jump?'在图中查看 ↗':!visits&&row.selected?'取消追踪':'为我指路 →')+'</em></button>';
+      }).join('');
+      panel.innerHTML=goalBox+'<div class="eyebrow">'+(visits?'聚落委托与故人回访':'附近已探明的宝藏')+'</div><section class="mapList">'+(cards||'<p>'+(visits?'走进新的聚落，听听居民的托付。':'还没有发现待取的宝藏。去山野留意旧箱与守卫。')+'</p>')+'</section>';
+      this.chart.selected=this.selected;this.chart.draw();
+      return;
+    }
+    if(!selected&&layer==='story'){
+      detail='<h3>这一程</h3><p>'+goal.detail+'</p>'+(memory?'<details class="memory"><summary>前情 · '+memory.name+'</summary><p>'+memory.detail+'</p></details>':'');
+      buttons='';
+    }
     panel.innerHTML=goalBox+'<div class="eyebrow">'+(selected?'发现地标':'当前地区')+'</div><h2>'+title+'</h2><div class="jade">'+known+'</div><canvas class="region"></canvas><div class="section">'+detail+'</div><div class="tail">'+turn+buttons+'</div>';
     const pic=panel.querySelector('canvas');
     if(volume){
@@ -314,6 +332,25 @@ export class Expedition{
     if(id==='shrine'){this.options.fromBag=false;this.exit();this.options.shrine();return}
     if(id==='plus'||id==='minus'){this.chart.scale(id==='plus'?1.38:1/1.38);return}
     if(id==='overview'){this.chart.overview();return}
+    if(this.scene==='map'&&id.includes(':')){
+      const [verb,...parts]=id.split(':'),key=parts.join(':');
+      const chart=this.chart,guide=chart.guide;
+      if(verb==='layer'&&['story','towns','gates','visits','loot'].includes(key)){
+        chart.layer=key;this.selected='';this.sidebar();return;
+      }
+      if(verb==='pinLoot'&&guide.resources.some(row=>row.id===key)){
+        g.jianghu.track(key);this.options.fromBag=false;this.exit();return;
+      }
+      const row=guide.errands.find(row=>row.id===key);
+      if(verb==='see'&&row?.target){
+        this.selected='errand:'+key;chart.focus(row.target,.31);this.sidebar();
+        this.q('.mapRow.chosen')?.scrollIntoView({block:'nearest'});return;
+      }
+      if(verb==='pinVisit'&&row&&pinErrand(g,table.get(key))){
+        this.options.fromBag=false;this.exit();
+      }
+      return;
+    }
     if(id==='followQuest'&&this.scene==='map'){
       const goal=this.chart.guide.goal;
       if(!goal||!followChapter(g))return;
@@ -333,7 +370,7 @@ export class Expedition{
     if(id==='center'){this.selected='';this.chart.focus(g.p,this.chart.homeZoom);this.sidebar();return}
     if(id==='listen'){this.dialog('听风辨向','<p>'+p.rumour(g)+'</p><p>这只是大致方向，走近后才能在图中看见地标。</p>',btn('dismiss','记下了',true),'山河图　／　问路');return}
     if(id==='next'||id==='prev'){
-      const {list,key}=this.chart.guide;
+      const {key}=this.chart.guide,list=this.chart.sites();
       const index=list.findIndex(s=>key(s)===this.selected);
       const s=list[(id==='next'?index+1:index<=0?list.length-1:index-1)%list.length];
       if(s){this.selected=key(s);this.chart.focus(s,.19);this.sidebar()}

@@ -18,7 +18,7 @@ async function verify(p,failRebirth){
   const button=name=>p.getByRole('button',{name,exact:true});
   const step=n=>p.evaluate(n=>ink.step(n),n);
   const ready=async()=>{
-    await p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
+    await p.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});
     await slot(0).waitFor();
   };
   const reload=async()=>{await p.reload({timeout:90000});await ready()};
@@ -31,7 +31,7 @@ async function verify(p,failRebirth){
   const create=async i=>{
     await slot(i).click();await button(i?'绝命画卷':'普通画卷').click();
     if(i)await button('我已了解，立下绝命卷').click();
-    await p.waitForFunction(()=>!!ink.g);
+    await p.waitForFunction(()=>!!window.ink?.g);
     const fresh=await read(i);
     assert.deepEqual([fresh.schema,fresh.seed,fresh.scroll.mode,fresh.scroll.revision],
       [8,seed,i?'permadeath':'normal',1]);
@@ -112,7 +112,7 @@ async function verify(p,failRebirth){
   const exited=await read(0);
   await reload();
   assert.equal(await slot(0).locator('.enter').textContent(),'继续');
-  await slot(0).click();await p.waitForFunction(()=>!!ink.g);await recovered();
+  await slot(0).click();await p.waitForFunction(()=>!!window.ink?.g);await recovered();
   assert.equal(await p.evaluate(()=>ink.g.scroll.revision),exited.scroll.revision);
   if(failRebirth){
     pass('普通卷重生连续两次写入失败，显示流矢并冻结，旧卷不变，恢复后只写一次，复起重载只计一次倒下');

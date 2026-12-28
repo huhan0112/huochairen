@@ -19,7 +19,7 @@ export function encounterPlay(script,meeting,send,seen){
     return [option?.label||a.label,a.id,false,!!a.disabled,note];
   });
   function conclusion(value,rows){
-    const last=rows.at(-1)||script.intro[0];
+    const last=rows[rows.length-1]||script.intro[0];
     story.out={...line(last,'end'),text:'',who:''};
     story.end={...story.out,end:true,shot:'wide',aside:value.aside,choices:answers()};
     return sequence('response',rows,'out');

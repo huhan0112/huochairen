@@ -1,3 +1,4 @@
+import {InkLine,writeLine} from './ink-line.js';
 import {realmLabel} from './chronicle/realms.js';
 import valley from '../art/valley-wide.png';
 import portrait from '../art/valley-tall.png';
@@ -75,9 +76,19 @@ export function gallery(book,onPlay,sound,onPreview){
   const notice=document.createElement('div');
   notice.id='notice';notice.hidden=true;notice.setAttribute('role','status');
   document.body.append(root,notice);
-  let mode='pick',files=[],timer;
+  let mode='pick',files=[],timer,caption=null;
+  function message(text){
+    clearTimeout(timer);
+    const line=new InkLine(text,.031);
+    notice.hidden=false;caption={line,render:writeLine(notice,line),linger:2.65};
+  }
+  function tick(dt,still){
+    if(!caption||notice.hidden||!document.hasFocus())return;
+    if(caption.line.tick(dt,still))caption.render();
+    if(caption.line.done&&(caption.linger-=dt)<=0){notice.hidden=true;caption=null}
+  }
   function toast(msg,sticky=false){
-    clearTimeout(timer);notice.hidden=false;notice.textContent=msg;
+    clearTimeout(timer);caption=null;notice.hidden=false;notice.removeAttribute('aria-label');notice.textContent=msg;
     if(!sticky)timer=setTimeout(()=>notice.hidden=true,3300);
   }
   const summary=d=>d?`${realmLabel(new Journey(d.run).level,d.saga?.world)}　·　沉钟渡 ${Math.min(3,d.passage?.stage||0)} / 3　·　第 ${d.schema} 版\n${new Date(d.updated).toLocaleString('zh-CN')}`:'空位';
@@ -197,5 +208,5 @@ export function gallery(book,onPlay,sound,onPreview){
     if(k==='Escape'&&mode!=='pick')show(mode==='confirm'?'manage':'pick');
   }
   button.onclick=()=>show(mode==='manage'?'pick':'manage');
-  return {show,key,toast,dismiss(){clearTimeout(timer);notice.hidden=true},hide:()=>{root.hidden=true},visible:()=>!root.hidden};
+  return {show,key,toast,message,tick,dismiss(){clearTimeout(timer);caption=null;notice.hidden=true},hide:()=>{root.hidden=true},visible:()=>!root.hidden};
 }

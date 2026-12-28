@@ -17,8 +17,29 @@ export function chartGuide(g){
   const index=new Map(list.map(p=>[key(p),p]));
   const goal=m?hudGoal(g):null;
   const target=goal&&knownTarget(g,goal.target)?goal.target:null;
-  const name=target?.who?.split(' · ').at(-1)||target?.name||goal?.step.split(' · ').at(-1);
-  return {marks,towns,list,key,index,goal,target,name};
+  const name=target?.who?.split(' · ').pop()||target?.name||goal?.step.split(' · ').pop();
+  const remembered=m?[...g.saga.log].reverse().find(([id])=>{
+    const n=table.get(id);return n&&n.chapter!=='side'&&(n.world||0)===g.saga.visit;
+  }):null;
+  const recent=remembered&&table.get(remembered[0]);
+  // Keep positions out of optional rows until their own cell is known. A
+  // discovered town centre is not evidence the player has visited every house.
+  const errands=[];
+  if(m)for(const town of towns)for(const {p,side} of townBusiness(g,town)){
+    const point=m.site(p.id);
+    errands.push({id:side.id,visit:!!side.requires,name:side.name,who:p.who,town:town.name,
+      direction:directionOf(g,point),target:knownTarget(g,point)?point:null});
+  }
+  errands.sort((a,b)=>Number(b.visit)-Number(a.visit));
+  const memory=recent?{name:recent.name,detail:choiceText(recent,remembered[1])}:null;
+  const resources=g.jianghu?.ledger?.(g).near?.filter(row=>{
+    const site=g.jianghu.localRoutes.find(p=>p.id===row.id);
+    if(!site||row.done||!['wild','guard','cache','cave','raid'].includes(site.kind))return false;
+    const p=g.jianghu.guide(site);
+    return samePage(g,p)&&g.passage.seen(p.x,p.y);
+  })||[];
+  return {marks,towns,list,key,index,goal,target,name,errands,memory,resources};
+
 }
 
 export function rewardHint(n,saga){

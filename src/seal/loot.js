@@ -43,6 +43,14 @@ export function collection(){
     gifts:0,rarePity:0,earned:[0,0,0,0],forced:0,fieldTime:0,fieldDrops:0,
     wish:-1,crystals:0,salvaged:[0,0,0,0],redeemed:[],removed:{},unseen:new Set()};
 }
+// Inventory drafts also run on offline browsers without structuredClone.
+// Keep Set membership and nested receipts intact across a failed transaction.
+export function copyBook(value){
+  if(!value||typeof value!=='object')return value;
+  if(value instanceof Set)return new Set(value);
+  if(Array.isArray(value))return value.map(copyBook);
+  return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,copyBook(v)]));
+}
 export function quality(odds,random){
   let x=Math.floor(random()*10000);
   for(let i=0;i<4;i++){x-=odds[i];if(x<0)return i}

@@ -1,3 +1,4 @@
+import {copyBook} from '../seal/loot.js';
 import alea from 'alea';
 import {bearing} from '../passage.js';
 import {need} from '../growth.js';
@@ -332,7 +333,7 @@ export class Wanderings{
   // A failed quota write or a conflict with another tab must not mint
   // another reward. Roll back both the receipt and its effects together.
   transact(g,save,fn){
-    const book=g.travel.book,hp=g.p.hp,draft=structuredClone(book),state={letter:this.letter};
+    const book=g.travel.book,hp=g.p.hp,draft=copyBook(book),state={letter:this.letter};
     for(const k of ['notes','progress','clears','rankByZone','chests','pages','social','standing','clues']){
       state[k]=this[k];this[k]=new Map(this[k]);
     }

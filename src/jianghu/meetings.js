@@ -167,7 +167,7 @@ export class Meeting{
       again?isTreasure(this.s)&&code!=='passage'?'已取 · 原物已入行囊，本次不再结算。':'此事已记入江湖纪事，本次不再结算。':
       chest?.crystals?'墨晶可在工坊兑换行装。按 L 查看地方小景。':letter?'怀中的家书正等着交给他。':'合卷后按 L，可在「江湖纪事」回看。';
     return this.set('result',result.name,result.detail,[...actions,done],
-      {icon:result.icon,actor:null,witness,items:result.items,comparison,seal:returnCode?'回访':chest?(again?'已取':'拾遗'):null,
+      {icon:result.icon,actor:null,witness,read:again,items:result.items,comparison,seal:returnCode?'回访':chest?(again?'已取':'拾遗'):null,
         aside:result.complete?'此地已收齐。'+aside:aside,bloom:!!chest&&!again&&!this.g.fx.reduced});
   }
   askRoad(answer=directions(this.j,this.g,this.s)){

@@ -1,3 +1,4 @@
+import {copyBook} from './seal/loot.js';
 import {need} from './growth.js';
 
 // Rolls belong to a victory, never to a click on "save again". Drafts have
@@ -7,7 +8,7 @@ export function commitSeal(trial,travel,save){
   if(trial.status!=='won'||!id)return false;
   if(trial.paid)return true;
   if(!trial.draft){
-    const book=structuredClone(kit.book);
+    const book=copyBook(kit.book);
     if(!trial.collect(book))return false;
     trial.draft={id,book,tag:'maple/'+id+'/'+trial.tier+'/'+book.total};
   }

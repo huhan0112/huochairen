@@ -1,3 +1,4 @@
+import {copyBook} from './loot.js';
 // The catalogue shares the room's live actor. Looking at a locked item
 // changes neither the underlying inventory nor what the field will wear.
 import {CATALOGUE,byId,piece,LOOKS,SERIES} from '../catalogue.js';
@@ -167,7 +168,7 @@ export class Atelier{
     if(!this.pending)return;
     const {b,id,mode}=this.pending;
     this.cancel();if(b!==this.book)return;
-    const draft=structuredClone(b);
+    const draft=copyBook(b);
     const info=mode==='buy'?exchange(draft,id):mode==='one'?salvageOne(draft,id,this.loadout):salvage(draft);
     if(!info.ok)return this.room.notify(info.message);
     // A failed storage write must undo both inventory and crystal changes.

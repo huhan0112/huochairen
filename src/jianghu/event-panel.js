@@ -1,3 +1,5 @@
+import {InkLine,writeLine} from '../ink-line.js';
+import {gestureArt} from '../chronicle/gesture.js';
 import style from './event-panel.css';
 import {definition,drawSprite,paintSprite} from './atlas.js';
 import {gearIcon,materialIcon,crystalIcon} from '../catalogue-icons.js';
@@ -97,7 +99,8 @@ function paint(canvas,id,portrait=false){
 // A modal view over the running field. It never reads or modifies game state.
 // The owner resolves actions and supplies the witness state at commit time.
 export class EventPanel{
-  constructor({choose}){
+  constructor({choose,blocked=()=>false,reduced=()=>false}){
+    this.blocked=blocked;this.reduced=reduced;
     this.choose=choose;
     this.host=document.createElement('section');
     this.host.id='jianghu-event';this.host.hidden=true;
@@ -110,12 +113,12 @@ export class EventPanel{
         '<section class="sheet">'+
           '<canvas class="paper" width="1491" height="566" aria-hidden="true"></canvas>'+
           '<div class="art"><canvas class="figure" width="384" height="384" aria-hidden="true"></canvas>'+
-            '<canvas class="badge" width="110" height="110" aria-hidden="true"></canvas></div>'+
+            '<canvas class="badge" width="110" height="110" aria-hidden="true"></canvas><div class="gesture" hidden></div></div>'+
           '<div class="copy"><h2></h2><p id="story"></p>'+
             '<ul class="rewards" aria-hidden="true" hidden></ul>'+
             '<div class="comparison" hidden><span></span><b></b><strong></strong></div>'+
             '<div class="aside"><canvas width="76" height="76" aria-hidden="true"></canvas><strong></strong><span></span></div></div>'+
-          '<nav aria-label="可选行动"></nav>'+
+          '<nav aria-label="可选行动"></nav><button class="complete" type="button" aria-keyshortcuts="Space Enter F"><kbd>空格</kbd> <span>显示整句</span></button>'+
         '</section>'+
         '<button class="back" data-do="cancel" type="button"><kbd>Esc</kbd> <span>离开</span></button>'+
       '</section>';
@@ -127,11 +130,41 @@ export class EventPanel{
     this.story=q('#story');this.aside=q('.aside');this.asideEye=q('.aside canvas');
     this.rewards=q('.rewards');this.comparison=q('.comparison');this.seal=q('.seal');
     this.asideTitle=q('.aside strong');this.asideText=q('.aside span');this.back=q('.back');
+    this.gesture=q('.gesture');this.complete=q('.complete');
+    this.complete.onclick=()=>this.finishLine();
     this.back.onclick=()=>this.dispatch('cancel');
+    this.host.addEventListener('click',e=>{if(this.blocked()||document.hidden||!document.hasFocus())e.stopImmediatePropagation()},true);
     this.buttons=[];this.revision=0;
     this.host.addEventListener('contextmenu',e=>e.preventDefault());
   }
   get active(){return !this.host.hidden}
+  update(dt){
+    if(!this.active||this.blocked()||document.hidden||!document.hasFocus()||this.paused)return;
+    this.guard=Math.max(0,this.guard-dt);
+    if(this.line.tick(dt,this.reduced()))this.renderText();
+    if(this.stroke<1){
+      this.stroke=Math.min(1,this.stroke+dt*1.32);
+      this.gesture.style.setProperty('--draw',String(1-this.stroke));
+    }
+  }
+  renderText(){
+    this.write();
+    this.complete.hidden=this.line.done&&!this.paused;
+    this.scene.dataset.line=this.line.done?'done':'writing';
+  }
+  finishLine(){
+    if(this.paused){this.setPaused(false);return true}
+    if(!this.line.finish())return false;
+    this.guard=.18;this.renderText();
+    if(!this.root.activeElement||this.root.activeElement===this.complete)focus(this.buttons.find(b=>!b.disabled&&!b.hidden)||this.back);
+    return true;
+  }
+  setPaused(on){
+    this.paused=on;this.scene.classList.toggle('suspended',on);
+    write(this.complete.querySelector('span'),on?'继续阅读':'显示整句');
+    this.complete.hidden=!on&&this.line.done;
+    this.nav.inert=on;
+  }
   button(i){
     if(!this.buttons[i]){
       const b=document.createElement('button');b.type='button';
@@ -149,7 +182,7 @@ export class EventPanel{
   show(model){
     const fresh=!this.active,phase=model.phase,actions=model.actions||[];
     const signature=JSON.stringify([phase,model.event,model.place,model.who,model.title,model.body,
-      model.aside,model.actor,model.icon,model.status,model.witness,model.bloom,model.items,model.comparison,model.seal,actions]);
+      model.aside,model.actor,model.icon,model.status,model.witness,model.bloom,model.items,model.comparison,model.seal,model.gesture,model.read,actions]);
     if(!fresh&&signature===this.signature)return;
     this.signature=signature;
     const state=eyes[model.witness]?model.witness:'';
@@ -170,11 +203,26 @@ export class EventPanel{
     write(this.heading,model.event||this.eventTitle);
     write(this.place,model.place||phases[phase]);
     write(this.caption,phase==='talk'&&model.who?model.who:model.title||model.who||phases[phase]);
-    write(this.story,model.body);
+    const still=model.reduced||this.reduced();
+    const words=model.body||'';
+    const resetLine=changed||this.line?.text!==words;
+    if(resetLine){
+      this.line=new InkLine(words);
+      if(still||model.items?.length&&!model.chronicle)this.line.finish();
+      this.write=writeLine(this.story,this.line);
+      this.guard=0;this.setPaused(false);this.renderText();
+      this.scene.classList.toggle('read',!!model.read);
+      this.stroke=still?1:0;
+      this.gesture.hidden=!model.gesture;
+      if(model.gesture){
+        this.gesture.innerHTML=gestureArt(model.gesture);
+        this.gesture.style.setProperty('--draw',String(1-this.stroke));
+      }
+    }
     // The original sentence remains the accessible description of the dialog.
     this.scene.classList.toggle('chronicle',!!model.chronicle);
     this.scene.classList.toggle('prologue',!!model.prologue);
-    this.scene.classList.toggle('still',!!model.reduced);
+    this.scene.classList.toggle('still',!!still);
     this.story.classList.toggle('transcript',!!model.items?.length&&!model.chronicle);
     this.rewards.hidden=!model.items?.length;
     this.rewards.replaceChildren(...(model.items||[]).map(rewardCard));
@@ -199,7 +247,8 @@ export class EventPanel{
     this.art.classList.toggle('portrait',face);
     paint(this.figure,sprite,face);
     paint(this.badge,face?model.status:null);
-    this.art.hidden=this.figure.hidden;
+    this.art.hidden=this.figure.hidden&&this.gesture.hidden;
+    this.gesture.classList.toggle('solo',this.figure.hidden);
     this.scene.classList.toggle('plain',this.art.hidden);
     const risk=phase==='choice'&&witness;
     this.aside.hidden=!model.aside&&!risk;
@@ -244,7 +293,8 @@ export class EventPanel{
     this.dispatch(action.id);
   }
   dispatch(id){
-    if(!this.active||this.sending)return;
+    if(!this.active||this.sending||this.blocked()||document.hidden||!document.hasFocus())return;
+    if(this.paused&&id!=='cancel')return;
     this.sending=true;
     try{this.choose(id)}finally{this.sending=false}
   }
@@ -252,7 +302,10 @@ export class EventPanel{
     if(!this.active||e.ctrlKey||e.altKey||e.metaKey)return;
     const code=e.code;
     e.preventDefault();
-    if(e.repeat||e.isComposing)return;
+    if(e.repeat||e.isComposing||this.blocked()||document.hidden||!document.hasFocus())return;
+    if(code==='KeyP'){this.setPaused(!this.paused);return}
+    if(this.paused){if(['Enter','KeyF','Space','Escape'].includes(code))this.setPaused(false);return}
+    if(['Enter','NumpadEnter','Space','KeyF'].includes(code)&&(this.finishLine()||this.guard>0||code==='KeyF'))return;
     if(code==='Escape'){this.dispatch('cancel');return}
     if(/^(Digit|Numpad)[1-9]$/.test(code)){this.activate(+code.slice(-1)-1);return}
     const candidates=this.buttons.filter(b=>!b.hidden&&!b.disabled);
@@ -269,7 +322,7 @@ export class EventPanel{
   hide(){
     if(!this.active)return;
     clearTimeout(this.timer);this.revision++;
-    this.host.hidden=true;this.actions=[];
+    this.host.hidden=true;this.actions=[];this.paused=false;this.line=this.write=null;
     if(this.previous?.isConnected)focus(this.previous);
     this.previous=null;
   }

@@ -53,7 +53,7 @@ async function trial(ctx){
   },{legacy,raw});
   await page.goto(pathToFileURL(path.resolve(file)).href+'?probe&gallery&inspect&trace&reveal',{timeout:90000});
   if(!headless)await page.bringToFront();
-  await page.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
+  await page.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});
   await page.addScriptTag({content:pilot});
   const press=k=>page.keyboard.press(k);
   await press('1');

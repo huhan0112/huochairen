@@ -134,10 +134,10 @@ async function verify(ctx,b){
   const enter=async(reload=false)=>{
     if(reload)await p.reload({timeout:90000});else await p.goto(url,{timeout:90000});
     await p.bringToFront();
-    await p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
+    await p.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});
     await p.locator('#gallery [data-slot="0"]').waitFor();
     if(!reload)assert.deepEqual(await read(),initial);
-    await press('1');await p.waitForFunction(()=>!!ink.g);
+    await press('1');await p.waitForFunction(()=>!!window.ink?.g);
     // Existing saves without a saga resume into the mainline ledger once.
     // Close that informational overlay before exercising the gate controls.
     if(await p.locator('#jianghu-ledger:not([hidden])').count())await press('Escape');

@@ -1,3 +1,4 @@
+import {gestureFor} from './gesture.js';
 import {CHAPTERS,table,nextVisit,actionText,choiceText,nine} from './script.js';
 import {visitLine,streetReply} from './visits.js';
 import {approachLine} from './approaches.js';
@@ -52,7 +53,9 @@ export class ChronicleMeeting{
   show(title,body,actions,extra={}){
     this.phase=extra.phase||'talk';this.actions=actions;
     this.model={phase:this.phase,event:title,title,body,place:this.s.label+'　／　'+hours(this.j.clock),
-      who:this.s.who,actor:this.s.actor?this.s.actor+'-idle':null,icon:'item-11',seal:'行记',chronicle:true,actions,...extra};
+      who:this.s.who,actor:this.s.actor?this.s.actor+'-idle':null,icon:'item-11',seal:'行记',chronicle:true,actions,
+      gesture:gestureFor(this.node,this.phase),read:extra.seal==='回访'&&!this.node&&[...this.g.saga.log.keys()].some(id=>table.get(id)?.place===this.id),
+      ...extra};
     return this.model;
   }
   refresh(){return false}
@@ -160,13 +163,13 @@ export class ChronicleMeeting{
       actions.push(action('inspect','查看装备',g.run.choices?'先选碎片，再试穿':'试穿后再决定'));
     }
     const follow=nextVisit.get(n.id),place=follow&&this.j.towns.site(follow.place);
-    if(place)actions.push(action('followUp','去找'+place.who.split(' · ').at(-1),place.label+' · '+directionOf(g,place)));
+    if(place)actions.push(action('followUp','去找'+place.who.split(' · ').pop(),place.label+' · '+directionOf(g,place)));
     actions.push(action('cancel',g.run.choices?'领悟碎片':'继续行路'));
     if(!g.fx.reduced){g.fx.ring(this.p.x,this.p.y,8,145,'#f6c77f',.78);this.j.bloom={id:this.id,at:g.time}}
     g.sound(x?'gong':'mote');
     return this.show(n.id==='spool'?'驿匣已开 · 护信有功':n.name,choiceText(n,i),actions,{phase:'result',title:row.xp?'修为 +'+row.xp:'已记入画卷',
       seal:n.chapter==='side'?'谢礼':'落印',icon:icon(n),actor:null,items,comparison,bloom:!g.fx.reduced,
-      aside:place?'回访　'+follow.name+' · '+place.label+'的'+place.who.split(' · ').at(-1):
+      aside:place?'回访　'+follow.name+' · '+place.label+'的'+place.who.split(' · ').pop():
         '下一步　'+goal.step+(goal.direction?' · '+goal.direction:'')});
   }
 }

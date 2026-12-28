@@ -224,3 +224,27 @@ aside .pages{display:flex;align-items:center;justify-content:space-between;gap:.
 .bambooIntro .plain{background:#132f2ae6;border-color:#c7bd9e}
 .bambooIntro .plain:hover{background:#234f47;color:white}
 @media(max-aspect-ratio:3/2){.nav{gap:.87em;font-size:1em}.realmLedger .card .meta{font-size:.87em}.realmLedger .ledger{gap:.76em}.realmLedger .ledger button{padding:.66em .88em}}
+
+/* Layer choices belong to the chart. Nothing is saved by browsing a layer. */
+.map .place{padding:.65em .8em;max-width:calc(100% - 7em);z-index:3}
+.layers{pointer-events:auto;display:flex;align-items:center;border-top:1px solid #b9a58291;margin:.5em 0 -.29em;padding-top:.35em;gap:.15em}
+.layers button{color:#28594b;min-height:2.13em;padding:.25em .56em;letter-spacing:.04em;white-space:nowrap;font:inherit}
+.layers button[aria-pressed=true]{background:#265447;color:#fff4d8;outline:1px solid #a7a079;outline-offset:-3px}
+.layers button:hover:not([aria-pressed=true]){background:#eee0bd}
+.mapGoalAside,.mapGoalAside.mapleRoute{display:flex;position:relative;gap:.38em;align-items:stretch;flex-direction:column;letter-spacing:.04em;padding:1em 1em .86em;border:1px solid #b3945c;border-top:3px solid #9c3620;background:linear-gradient(128deg,#fff9e7,#eeddb5);color:var(--jade);margin:0 0 1.2em;box-shadow:0 2px 5px #6a461911}
+.mapGoalAside b{font-size:.94em;color:var(--verm)}
+.mapGoalAside strong{font:1.52em/1.28 var(--brush);letter-spacing:.04em;color:#153f38}
+.mapGoalAside span{font-size:1.02em;color:#604729}
+.mapGoalAside small,.mapGoalAside.mapleRoute small{font-size:.98em;letter-spacing:.09em;color:var(--verm);padding-top:.45em;border-top:1px solid #bb956457;text-align:right}
+.mapGoalAside:hover,.mapGoalAside.mapleRoute:hover{background:#fff5dd;color:var(--jade)}
+.map aside .mapGoalAside~.region{height:4.7em}
+.map aside h2{font-size:2em}.map aside .section h3{font-size:1.18em}
+.map .memory{margin-top:.65em;color:#83462a;cursor:pointer}
+.map .memory p{font-size:.96em;margin-top:.5em}
+.mapList{display:grid;gap:.55em;margin-top:.8em}
+.mapRow{display:grid;gap:.35em;padding:.65em .6em;line-height:1.35;text-align:left;border:1px solid #a38c5d73;background:#fff8e66b}
+.mapRow b{font-size:1.23em;color:var(--jade)}
+.mapRow small{font-size:.91em;letter-spacing:.01em;color:#6c5b43}
+.mapRow em{font-style:normal;color:var(--verm);text-align:right;font-size:.95em}
+.mapRow:hover,.mapRow.chosen{background:#fff9e6;border-color:#a94827}
+@media(max-width:800px){.layers button{padding:.3em .4em}.map .place{max-width:calc(100% - 4em)}.map .layers{flex-wrap:wrap}}

@@ -40,7 +40,7 @@ const tours=scenarios();
 export class JourneyUI{
   constructor({game,save,flush,toast,battle,inspect,resource,sound,draw,cross,images,blocked=()=>false}){
     Object.assign(this,{game,save,flush,toast,battle,inspect,resource,sound,draw,cross});
-    this.panel=new EventPanel({choose:id=>this.choose(id)});
+    this.panel=new EventPanel({choose:id=>this.choose(id),blocked,reduced:()=>!!game()?.fx.reduced});
     this.story=new StoryScreen({images,sound,blocked,send:(id,after)=>this.choose(id,after)});
     this.ledger=new Ledger({close:()=>this.close(),track:id=>this.track(id),visit:id=>this.visit(id),
       resource:id=>{this.close();this.resource(id)}});
@@ -48,7 +48,7 @@ export class JourneyUI{
   }
   get active(){return this.story.active||this.panel.active||this.ledger.active}
   key(e){
-    if(this.prologueActive&&e.code==='KeyL'){e.preventDefault();if(!e.repeat)this.choose('read');return}
+    if(this.prologueActive&&!this.panel.paused&&e.code==='KeyL'){e.preventDefault();if(!e.repeat)this.choose('read');return}
     if(this.story.active)this.story.key(e);
     else if(this.panel.active)this.panel.key(e);
     else if(this.ledger.active)this.ledger.key(e);
@@ -89,7 +89,7 @@ export class JourneyUI{
   }
   close(){
     if(this.story.active){this.story.hide();this.ignoreClickUntil=performance.now()+220}
-    if(this.panel.active)this.panel.hide();
+    if(this.panel.active){this.panel.hide();this.ignoreClickUntil=performance.now()+220}
     if(this.ledger.active)this.ledger.hide();
     this.current?.close();this.current=null;
     this.flush();this.sound.pause(document.hidden||!document.hasFocus());this.draw();
@@ -109,7 +109,7 @@ export class JourneyUI{
       if(id==='quest'){
         const goal=hudGoal(g);
         this.toast([goal.step,goal.direction].filter(Boolean).join(' · '));
-      }else this.toast('委托地点已标在主线下方');
+      }else this.toast('已指引委托地点 · T 可切回主线');
       return;
     }
     if(j.demo&&j.returnSite?.id===id&&j.visit?.id!==id&&j.returnReady(j.returnSite))return this.visit(id);
@@ -194,7 +194,8 @@ export class JourneyUI{
     this.panel.show(value);this.draw();
   }
   update(dt){
-    if(!this.current||this.story.paused||this.save.blocked?.())return;
+    if(this.panel.active)this.panel.update(dt);
+    if(!this.current||this.panel.paused||this.story.paused||this.save.blocked?.()||document.hidden||!document.hasFocus())return;
     if(this.story.active)this.story.play.update(dt);
     const j=this.current.j;
     if(this.current.phase==='result'){

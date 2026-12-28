@@ -60,10 +60,10 @@ async function run(p){
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   p.on('requestfailed',r=>errors.push(r.failure()?.errorText||'Request failed'));
   p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Remote request')});
-  const ready=()=>p.locator('#scroll[data-ready="1"]').waitFor({state:'attached',timeout:90000});
+  const ready=()=>p.locator('#scroll[data-gallery="1"]').waitFor({state:'attached',timeout:90000});
   const slot=p.locator('#gallery [data-slot="0"]'),button=name=>p.getByRole('button',{name,exact:true});
   const open=async()=>{
-    await slot.click();await p.waitForFunction(()=>!!ink.g);
+    await slot.click();await p.waitForFunction(()=>!!window.ink?.g);
     await p.keyboard.press('Tab');await p.locator('#page[data-ready="1"][data-scene="bag"]').waitFor();
   };
   const click=selector=>p.locator(selector).click(),entry=id=>`#pockets [data-entry="${id}"]`;
