@@ -212,6 +212,7 @@
     "core": [
       "src/realms/actors.js",
       "src/realms/ink-figure.js",
+      "src/jianghu/guard-ink.js",
       "src/realms/soldier-costume.js",
       "src/realms/forge-costume.js",
       "src/realms/yan/costume.js"
@@ -229,9 +230,9 @@
     ]
   },
   "semantic": {
-    "core": "???? style.json palette",
-    "spirit": "??????????????????????",
-    "artifact": "??????????????????????"
+    "core": "角色核心只用 style.json 的调色板",
+    "spirit": "墨灵及既有战斗效果的登记色",
+    "artifact": "器物和装备专用色，不得回流至角色主体"
   },
   "forbidden": [
     "#f6b94e",
@@ -242,5 +243,16 @@
     "#e2a34e",
     "#f7ce87"
   ],
-  "remainingViolations": 0
+  "remainingViolations": 0,
+  "illustrationAreaLimit": 0.27,
+  "bossFloorSaturation": 0.22,
+  "illustrationFiles": [
+    "src/realms/art/wind-armored.png",
+    "src/realms/art/forge-armored.png",
+    "src/realms/art/wind-stage.png",
+    "src/realms/art/forge-stage.png",
+    "docs/境界突破/双关提案/art/wind-road.png",
+    "docs/境界突破/双关提案/art/forge-road.png"
+  ],
+  "illustrationGoldPolicy": "双卷对阵、道路及两张首领空景原图逐张限暖金面积。接战后空景按 bossFloorSaturation 降饱和，实时角色和机关不享受例外。"
 }

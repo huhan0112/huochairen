@@ -1,5 +1,6 @@
 import style from '../../art/portable/style.json' with {type:'json'};
 import specs from '../../art/portable/combat-actors.json' with {type:'json'};
+import shapes from '../../art/portable/guard-shapes.json' with {type:'json'};
 const P=style.palette;
 const {PI}=Math;
 const line=(c,a,b,w=1,col=P.ink)=>{c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineWidth=w;c.strokeStyle=col;c.stroke()};
@@ -23,17 +24,25 @@ function face(c,[x,y],side,r){
   disk(c,[x,y],r,P.ink);
   line(c,[x+side*r*.23,y-.4],[x+side*r*.63,y-1.6],1.65,P.paper);
 }
+const anchored=(points,pose,side)=>points.map(([joint,dx,dy])=>
+  [pose[joint][0]+side*dx,pose[joint][1]+dy]);
 // Front edge follows the chest, the back hem follows the pelvis. Keep the gap between the legs open.
 function coat(c,pose,spec,side){
   const [x,y]=pose.chest,[u,v]=pose.pelvis,w=spec.shoulder??8.6;
   const a=(dx,dy)=>[x+side*dx,y+dy],b=(dx,dy)=>[u+side*dx,v+dy];
   const ink=P[spec.coat],wash=P[spec.secondaryInk||'far']+'90';
-  if(spec.feature==='mantle'){
+  const shape=shapes[spec.feature];
+  if(shape?.coat){
+    const tones={main:ink,wash,light:P.paper+'35'};
+    for(const [tone,points] of shape.coat)
+      poly(c,anchored(points,pose,side),tones[tone],tone==='light'?null:P.ink);
+  }else if(spec.feature==='mantle'){
     // Two hanging, bevelled flanks leave the hammer arm and the knees free.
     poly(c,[a(-w,-3),a(-8,0),b(5,-4),b(-9,18),b(-14,13),b(-25,16),b(-20,-3)],wash);
     poly(c,[a(-w,2),a(-3,-4),a(w,1),a(w+3,12),a(9,9),b(15,9),b(2,6),b(-8,0),a(-14,9),a(-w-3,12)],ink);
     poly(c,[a(-w,2),a(-3,-4),a(w,1),a(6,5),a(-10,6)],P.paper+'35',null);
   }else{
+    if(shape?.cape)poly(c,anchored(shape.cape,pose,side),wash);
     if(spec.feature==='halfCape'){
       poly(c,[a(-w,0),a(3,3),b(-6,11),b(-25,17),b(-21,8),b(-30,9)],wash);
     }
@@ -83,6 +92,14 @@ function weapon(c,pose,spec,side){
   if(spec.weapon==='hook'){
     line(c,a,b,1.6);chain(c,[b,[b[0]+side*6,b[1]+6],[b[0]+side*10,b[1]-2]],2.4);return;
   }
+  const shape=shapes[spec.feature];
+  if(shape?.blade){
+    const d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    c.save();c.translate(...a);c.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));
+    line(c,[-10,0],[5,0],3);line(c,[4,-5],[4,5],2);
+    poly(c,shape.blade.map(([t,x,y])=>[t*d+x,y*m]),P[shape.bladeFill]);
+    c.restore();return;
+  }
   const heavy=spec.weapon==='hammer'||spec.weapon==='shield';
   line(c,tail,spec.weapon==='saber'?a:b,heavy?3.2*m:2.5*m);
   c.save();c.translate(...b);c.rotate(Math.atan2(b[1]-tail[1],b[0]-tail[0]));
@@ -100,11 +117,11 @@ function weapon(c,pose,spec,side){
   }
   c.restore();
 }
-export function drawInkFigure(c,pose,role,{flash=0,banner,showRig=false,facing}={}){
+export function drawInkFigure(c,pose,role,{flash=0,banner,showRig=false,facing,rank,shadow=true}={}){
   const spec=specs.roles[role],side=facing??(pose.head[0]>=pose.chest[0]?1:-1);
   const weight=spec.tier==='boss'?3.9:spec.tier==='elite'?3.6:3.3;
   c.save();c.lineCap=c.lineJoin='round';
-  c.beginPath();c.ellipse(0,1,spec.shoulder?26:18,4,0,0,2*PI);c.fillStyle=P.ink+'38';c.fill();
+  if(shadow){c.beginPath();c.ellipse(0,1,spec.shoulder?26:18,4,0,0,2*PI);c.fillStyle=P.ink+'38';c.fill()}
   for(const [i,leg] of pose.legs.entries())limb(c,leg,i,weight+.4);
   gear(c,pose,spec,side,banner);
   if(role==='saber')line(c,pose.arms[1][2],pose.offTip,2.7);
@@ -113,10 +130,12 @@ export function drawInkFigure(c,pose,role,{flash=0,banner,showRig=false,facing}=
   limb(c,pose.arms[0],true,weight);
   weapon(c,pose,spec,side);
   for(const arm of pose.arms)disk(c,arm[2],weight*.82,P.ink);
-  if(spec.feature==='shield')shield(c,pose.arms[1][2],spec,side);
+  if(spec.feature==='shield'||spec.feature==='shoulderPlate')shield(c,pose.arms[1][2],spec,side);
   const r=role==='forge'?8.3:9.6;
   line(c,pose.chest,pose.head,weight+1);
   face(c,pose.head,side,r);
+  const hat=shapes[spec.feature]?.hat;
+  if(hat&&rank===4)poly(c,anchored(hat,pose,side),P.jade);
   if(flash>.035)disk(c,pose.head,r,P.paper+'66');
   if(showRig)for(const links of [...pose.legs,...pose.arms,[pose.head,pose.chest,pose.pelvis],[pose.butt,pose.tip]]){
     chain(c,links,1,P.paper);for(const p of links)disk(c,p,1.7,P.red);

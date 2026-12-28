@@ -1,3 +1,4 @@
+import visuals from 'realm-art:all';
 import {entrance} from './entrance.js';
 import {books,blank,normalize,nextRoom,settle,count,ascend,windowAt} from './scrolls.js';
 import {Duo} from './duo.js';
@@ -53,7 +54,10 @@ const saveStatus=()=>`<div class="saveStatus" role="status">${saveProblem?
   `<small>${saveProblem}本次进度仅本页有效。</small>${saveAction(false)}`:
   '<small>已保存到本机试打记录</small>'}</div>`;
 const relic=n=>`<span class="relic" style="background-position:${n*50}% ${i*100}%"></span>`;
-const art=()=>artbook[book().id];
+const art=()=>visuals.books[book().id];
+const relicStyle=document.createElement('style');
+relicStyle.textContent='.relic{background-image:url("'+visuals.relics+'")}';
+document.head.append(relicStyle);
 const resetKeys=()=>{keys.clear();held=false;edge={};bank=0;if(g)clearCombatInput(g.p)};
 const booklet=()=>progress().advanced?book().gift+' · 已悟':nextRoom(progress())===3?'材料齐备':'凭证 '+nextRoom(progress())+' / 3';
 function yanHome(){
@@ -159,7 +163,7 @@ function start(){
   <div class="hud"><div class="badge"><div class="row"><span>${b.name} · ${roomData()[0]}</span><span class="small" id="life"></span></div>
   <div class="hp"><i id="hp"></i></div><div class="small" id="stance"></div></div><div id="boss" class="enemy"></div>
   ${btn('pause','暂停　Esc','pause')}<div class="hint" id="tip"></div><footer id="skills"></footer></div>`;
-  mountScene($('scene'),art().backgrounds[room],i===1);
+  mountScene($('scene'),art().backgrounds[room],i===1,room);
   canvas=$('board');c=canvas.getContext('2d');g.note(!i&&room===2?drills[drill][2]:roomData()[4],3);
   render();sound('swap');
 }

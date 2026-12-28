@@ -1,15 +1,5 @@
 import {threshold,realmLabel} from '../chronicle/realms.js';
-import range from './art/wind-range.png';
-import pass from './art/wind-pass.png';
-import wind from './art/wind-stage.png';
-import coal from './art/forge-coal.png';
-import sluice from './art/forge-sluice.png';
-import forge from './art/forge-stage.png';
-import yan from './art/wind-armored.png';
-import zhu from './art/forge-armored.png';
-import relics from '../../docs/境界突破/双关提案/art/relics.png';
-import cliffRoad from '../../docs/境界突破/双关提案/art/wind-road.png';
-import furnaceRoad from '../../docs/境界突破/双关提案/art/forge-road.png';
+import visuals from 'realm-art:all';
 import {entrance} from './entrance.js';
 import {frame,aimAt,mountScene,panScene} from './camera.js';
 import {paint} from './paint.js';
@@ -19,12 +9,15 @@ import {need} from '../growth.js';
 import {books,nextRoom,count} from './scrolls.js';
 import {canBreak,canChallenge,secondsLeft,opened,complete} from './journey.js';
 
-const floors=[[range,pass,wind],[coal,sluice,forge]];
-export const realmImages=b=>[...floors[books.indexOf(b)],portrait(b),b.id==='wind'?cliffRoad:furnaceRoad,relics];
+const bookVisual=b=>visuals.books[b.id];
+const floors=books.map(b=>bookVisual(b).backgrounds);
+const road=b=>bookVisual(b).road;
+const relics=visuals.relics;
+export const realmImages=b=>[...floors[books.indexOf(b)],portrait(b),road(b),relics];
 const order=['壹','贰','叁'];
-export const portrait=b=>b.id==='wind'?yan:zhu;
+export const portrait=b=>bookVisual(b).portrait;
 export function introduction(host,b,buttons){
-  return entrance(host.el,b,b.id==='wind'?cliffRoad:furnaceRoad,portrait(b),buttons,
+  return entrance(host.el,b,road(b),portrait(b),buttons,
     host.field.fx.reduced,(...args)=>host.sound.play(...args));
 }
 export function relic(b,i){
@@ -116,7 +109,7 @@ export class RealmView{
     this.c=c;this.g=g;
     c.canvas.width=1440;c.canvas.height=810;
     this.stage=c.canvas.parentElement.querySelector('.realmScene');
-    mountScene(this.stage,floors[g.book][g.room],!!g.book);
+    mountScene(this.stage,floors[g.book][g.room],!!g.book,g.room);
     this.resize();
   }
   resize(){this.rect=this.c.canvas.getBoundingClientRect()}

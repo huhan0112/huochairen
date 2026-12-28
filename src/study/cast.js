@@ -2,6 +2,7 @@ import {ground,landscape} from './stage.js';
 import {STEP,DEPTH,ease} from '../math.js';
 import {loadBook,definition,drawSprite} from '../jianghu/atlas.js';
 import {drawWalker,waiting} from '../jianghu/walk-art.js';
+import {bossHeight} from '../jianghu/guard-ink.js';
 import {guardBody} from '../jianghu/guard-stage.js';
 import {guardHeight,guardVisual} from '../jianghu/guard-trial.js';
 import {mountFighter,animateFighter} from '../realms/enemy-rig.js';
@@ -44,7 +45,7 @@ export function model(index,source=null,mode='walk',sign=1){
     r:id==='mountain'?46:41,phase:0,dead:false};
   const fighter=kind===3,guard=kind===1;
   if(fighter)draw.mountFighter(e);
-  const h=fighter?(id==='wind'?124:87)*e.rig.s:guard?guardHeight(e):kind===0?74:e.r*3.5;
+  const h=fighter?(id==='wind'?124:87)*e.rig.s:guard?(bossHeight(id)||guardHeight(e)):kind===0?74:e.r*3.5;
   const zoom=display[id]??(fighter?3.06:306/h);
   const frame=kind===0?id+(mode==='still'?'-idle':'-stride'):id+'_ready';
   const travel=()=>advanceTravel(e,h);

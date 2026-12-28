@@ -1,6 +1,5 @@
-import {clamp,proj} from '../../math.js';
+import {clamp} from '../../math.js';
 import {bambooPose} from './pose.js';
-import {paintBamboo} from './costume.js';
 
 // Snapshot only. Neither a redraw during pause nor a second camera advances
 // the pose. The trial owns aim lock, movement, contact and cancellation.
@@ -26,15 +25,4 @@ export function guardPose(e,time,scale){
     opt.u=l.span>0?1-e.timer/l.span:1;
   }
   return bambooPose(opt);
-}
-
-export function paintBambooGuard(c,e,x,y,h,time){
-  const scale=h/128,q=guardPose(e,time,scale);
-  // The arena root is the body, while the solo track is based on the
-  // planted rear toe. Re-centre on the hips during the travelling step.
-  const [dx,dy]=proj([q.hip[0],q.hip[1],0]);
-  c.save();c.translate(x,y);c.scale(scale,scale);
-  if(e.dead)c.rotate((Math.cos(e.a)<0?1:-1)*(1-clamp(e.fall/e.deathTime))*1.4);
-  c.translate(-dx,-dy);
-  paintBamboo(c,q,{rank:e.rank});c.restore();
 }

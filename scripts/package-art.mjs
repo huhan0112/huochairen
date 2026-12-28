@@ -37,7 +37,7 @@ export async function packageArt(dir,bundle){
   const portable=JSON.parse(await readFile('art/portable/manifest.json','utf8'));
   const cast=images.find(i=>basename(i.url).startsWith('cast-'));
   portable.texture=basename(cast.url);
-  for(const data of [portable.style,portable.rig,...portable.actions])await copyFile('art/portable/'+data,join(dir,'assets',data));
+  for(const data of [portable.style,portable.rig,portable.realmVisuals,...portable.actions])await copyFile('art/portable/'+data,join(dir,'assets',data));
   await save('assets/manifest.json',JSON.stringify(portable,null,2));
   const manifest={version:1,origin:'top-left',units:'pixels',duration:'milliseconds; zero = hold until state changes',portable:'assets/manifest.json',images,story,book:{frames:book.frames,urls}};
   await save('manifest.json',JSON.stringify(manifest));

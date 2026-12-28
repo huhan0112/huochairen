@@ -1,4 +1,5 @@
-﻿import style from '../../art/portable/style.json' with {type:'json'};
+import style from '../../art/portable/style.json' with {type:'json'};
+import shapes from '../../art/portable/guard-shapes.json' with {type:'json'};
 const P=style.palette;
 const {PI,cos,sin,abs}=Math;
 const line=(c,a,b,w=1,col=P.ink)=>{c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineWidth=w;c.strokeStyle=col;c.stroke()};
@@ -6,7 +7,7 @@ const poly=(c,pts,fill,stroke=P.ink,w=.8)=>{c.beginPath();c.moveTo(pts[0][0],pts
 const ellipse=(c,x,y,rx,ry,fill,stroke=P.ink,w=.8,rot=0)=>{c.beginPath();c.ellipse(x,y,rx,ry,rot,0,PI*2);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke()}};
 const ring=(c,x,y,rx,ry,stroke=P.ink,w=.8,rot=0)=>{c.beginPath();c.ellipse(x,y,rx,ry,rot,0,PI*2);c.strokeStyle=stroke;c.lineWidth=w;c.stroke()};
 
-// Non-human澧ㄧ伒 share the same dry-ink edge, paper face and restrained red danger mark.
+// Non-human spirits share the same dry-ink edge, paper face and restrained red danger mark.
 // Their identities remain silhouette-based and never become human soldiers.
 export function drawInkSpirit(c,e,{size=52,flash=0,fade=0}={}){
   const kind=e.kind??0, elite=!!e.elite, wind=e.state==='wind'||e.state==='rush';
@@ -62,5 +63,28 @@ export function drawInkSpirit(c,e,{size=52,flash=0,fade=0}={}){
   }
   if(flash>.02){c.globalAlpha=Math.min(1,flash/.08);ellipse(c,0,-18,34,30,P.paper,null,0)}
   if(fade>0){c.globalAlpha=Math.max(0,1-fade*.55)}
+  c.restore();
+}
+
+// Each joint has a local pivot and three angular offsets. Cache geometry only.
+const paths=new Map();
+export function drawInkBeast(c,spec,{front,side,load,strike,step,breath,hurt}){
+  const parts=shapes[spec.species][front?'front':'side'];
+  const fills={main:P[spec.coat],wash:P[spec.secondaryInk]+'ac'};
+  c.save();c.scale(front?1:side,1);c.lineJoin=c.lineCap='round';
+  for(const [joint,x,y,wind,hit,stride,layers] of parts){
+    const planted=['legs','hind','fore'].includes(joint);
+    const lift=planted?0:breath+load*5-strike*2;
+    c.save();c.translate(x,y+lift);
+    c.rotate((wind*load+hit*strike+step*stride-(planted?0:hurt*9))*PI/180);
+    c.translate(-x,-y);
+    for(const [tone,d,w=1.1] of layers){
+      if(!paths.has(d))paths.set(d,new Path2D(d));
+      const path=paths.get(d);
+      c.fillStyle=fills[tone]??P[tone];c.fill(path);
+      if(w){c.lineWidth=w;c.strokeStyle=P.ink;c.stroke(path)}
+    }
+    c.restore();
+  }
   c.restore();
 }

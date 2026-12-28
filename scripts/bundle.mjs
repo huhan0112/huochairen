@@ -26,5 +26,25 @@ const sources={name:'project-sources',setup(b){
     return {contents:loader==='empty'?'':await readFile(path),loader,resolveDir:dirname(path)};
   });
 }};
-export const localBuild=options=>esbuild({...options,plugins:[...(options.plugins||[]),sources]});
-export const build=process.env.INK_LOCAL_SOURCES==='1'?localBuild:esbuild;
+// Resolve the portable catalogue at build time. esbuild's PNG loader still
+// chooses data URLs or files, including under the restricted local resolver.
+export const realmArt={name:'realm-art',setup(b){
+  b.onResolve({filter:/^realm-art:(all|wind-portrait)$/},({path})=>({path,namespace:'realm-art'}));
+  b.onLoad({filter:/.*/,namespace:'realm-art'},async({path})=>{
+    const file=resolve(root,'art/portable/realm-visuals.json');
+    const {books,relics}=JSON.parse(await readFile(file,'utf8'));
+    const imports=[];
+    function asset(src){
+      const id='png'+imports.length;
+      imports.push('import '+id+' from '+JSON.stringify('./'+src)+';');
+      return id;
+    }
+    const book=([id,v])=>JSON.stringify(id)+':{portrait:'+asset(v.portrait)+',road:'+asset(v.road)+
+      ',backgrounds:['+v.backgrounds.map(asset).join(',')+']}';
+    const value=path==='realm-art:wind-portrait'?asset(books.wind.portrait):
+      '{books:{'+Object.entries(books).map(book).join(',')+'},relics:'+asset(relics)+'}';
+    return {contents:imports.join('\n')+'\nexport default '+value,resolveDir:root,watchFiles:[file]};
+  });
+}};
+export const localBuild=options=>esbuild({...options,plugins:[realmArt,...(options.plugins||[]),sources]});
+export const build=process.env.INK_LOCAL_SOURCES==='1'?localBuild:options=>esbuild({...options,plugins:[realmArt,...(options.plugins||[])]});

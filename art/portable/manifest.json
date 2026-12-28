@@ -21,7 +21,12 @@
     "shield",
     "guard",
     "forge",
-    "wind"
+    "wind",
+    "wolfKing",
+    "stoneApe",
+    "armoredBandit",
+    "fireScorpion",
+    "bambooSwordsman"
   ],
   "nonHuman": [
     "knife",
@@ -46,7 +51,8 @@
     "actions.json",
     "yan.json",
     "residents.json",
-    "combat-actors.json"
+    "combat-actors.json",
+    "guard-shapes.json"
   ],
   "frames": {
     "hero-front": {

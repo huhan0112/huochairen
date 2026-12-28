@@ -7,8 +7,9 @@ import {DEPTH,HEIGHT,clamp,CAPTION_LIFT} from '../math.js';
 import {actor,line,disc,poly} from './actors.js';
 import {figureScale} from './ink-figure.js';
 import {anvils,rocks,springs,channelEnd,waterEnd} from './duo.js';
+import style from '../../art/portable/style.json' with {type:'json'};
 const {PI,cos,sin}=Math;
-const ink='#202e2f',gold='#ffd48b',red='#be381b',teal='#147a77';
+const ink='#202e2f',groundMark=style.palette.jade,groundLight=style.palette.paper,red='#be381b',teal='#147a77';
 const stamp=document.createElement('canvas');
 stamp.width=stamp.height=90;
 const ctx=stamp.getContext('2d');
@@ -31,12 +32,12 @@ function flame(c,x,y,j,t){
   const h=12+6*sin(j*9+t*11),dx=4*sin(t*6+j*2);
   disc(c,x,y,12,'#a33817a6',7);
   poly(c,'#e65617e6',[x-7,y+1],[x-3,y-h*.5],[x-1,y-h*.31],[x+dx,y-h],[x+7,y+1]);
-  disc(c,x,y-3,3.4,'#ffe391',h*.36);
+  disc(c,x,y-3,3.4,style.palette.paper,h*.36);
 }
 function field(c,g){
   const t=g.time;
   if(!g.book&&g.room===2)for(const s of rocks){
-    stele(c,g,s);badge(c,s.x,s.y+12,'止马石','#2b3935df',gold,11);
+    stele(c,g,s);badge(c,s.x,s.y+12,'止马石','#2b3935df',groundLight,11);
   }
   if(g.book&&g.room===1){
     line(c,'#417d79ae',59,[-g.ring,0],[g.ring,0]);
@@ -44,15 +45,15 @@ function field(c,g){
     for(const {x,y} of anvils){
       disc(c,x,y,36,'#4128124a',16);
       poly(c,'#3b3533',[x-24,y],[x-14,y-19],[x-34,y-32],[x+32,y-32],[x+13,y-19],[x+25,y]);
-      line(c,gold,2,[x-32,y-32],[x+29,y-32]);badge(c,x,y+9,'铁砧');
+      line(c,groundLight,2,[x-32,y-32],[x+29,y-32]);badge(c,x,y+9,'铁砧');
     }
   }
   if(g.book&&g.room===2){
     for(let i=0;i<8;i++){
       const v=g.slots.find(s=>s.index===i),a=PI*i/4;
       c.save();c.rotate(a);
-      line(c,'#43291892',16,[42,0],[channelEnd,0]);line(c,'#ae7649a9',12,[42,0],[channelEnd,0]);
-      for(const y of [-6,6])line(c,'#ffe4a77a',1.3,[42,y],[channelEnd,y]);
+      line(c,'#43291892',16,[42,0],[channelEnd,0]);line(c,style.palette.jade+'a9',12,[42,0],[channelEnd,0]);
+      for(const y of [-6,6])line(c,style.palette.paper+'90',1.3,[42,y],[channelEnd,y]);
       // The empty copper channels belong to the forge. Fire becomes visible
       // only when it is burning, never as a projected strip or boundary.
       if(v&&v.at<=t){
@@ -62,15 +63,15 @@ function field(c,g){
         }
       }c.restore();
     }
-    arc(c,{x:0,y:0},39,'#c59151',5);
+    arc(c,{x:0,y:0},39,groundMark,5);
     springs.forEach((q,i)=>{
       const open=g.water[i]>t;
       if(open){
         line(c,'#1cabaaba',58,[0,0],[i?waterEnd:-waterEnd,0]);line(c,'#cefffc',3,[0,-4],[q.x,-4]);
       }
-      disc(c,q.x,0,31,ink);arc(c,q,29,g.phase?'#9cfff3':gold,2.5);
-      arc(c,q,24,g.phase?teal:'#806654',5,open?(g.water[i]-t)/6:1);
-      badge(c,q.x,0,g.phase?open?'泉涌':'泉闸':'封',ink,g.phase?'#96ffff':gold,15);
+      disc(c,q.x,0,31,ink);arc(c,q,29,g.phase?'#9cfff3':groundLight,2.5);
+      arc(c,q,24,g.phase?teal:groundMark,5,open?(g.water[i]-t)/6:1);
+      badge(c,q.x,0,g.phase?open?'泉涌':'泉闸':'封',ink,g.phase?'#96ffff':groundLight,15);
     });
   }
   for(const q of g.burn){
@@ -80,7 +81,7 @@ function field(c,g){
     }
   }
   for(const q of [...g.coals,...g.echo]){
-    disc(c,q.x,q.y,16,red);disc(c,q.x,q.y,11,'#fffbd4');if(q.coal)arc(c,q,20,teal,4,clamp((q.land+.6-t)/.6));
+    disc(c,q.x,q.y,16,red);disc(c,q.x,q.y,11,style.palette.paper);if(q.coal)arc(c,q,20,teal,4,clamp((q.land+.6-t)/.6));
   }
   if(g.gales.length){
     c.save();c.beginPath();c.arc(0,0,g.ring,0,2*PI);c.clip();
@@ -125,7 +126,7 @@ export function paint(c,g,f){
       badge(c,0,0,(m.parry?'弹 ':'避 ')+m.name,hot?m.parry?teal:'#9d2f19':ink,'#fffaeb',13);
       if(left>0){
         line(c,ink,3,[-30,14],[30,14]);
-        line(c,gold,3,[-30,14],[-30+60*clamp((t-m.at)/(m.hit-m.at)),14]);
+        line(c,groundLight,3,[-30,14],[-30+60*clamp((t-m.at)/(m.hit-m.at)),14]);
       }
     }else if(e.casting)badge(c,0,0,'避  双刃开阵','#9d2f19');
     else if(e.open>t)badge(c,0,0,e.core>t?'击炉心':'失衡',teal);

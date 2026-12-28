@@ -1,3 +1,4 @@
+import colors from '../../art/portable/color-policy.json' with {type:'json'};
 import {STAGE_SCALE} from '../arena.js';
 import {AIM_LIFT,DEPTH,clamp} from '../math.js';
 
@@ -33,7 +34,7 @@ export function captionRow(g,f){
 
 // Paint the stage once. Carry only defocused colour into the overscan, so
 // the cliff, stairs, braziers and distant trees never repeat or invert.
-export function mountScene(node,src,forge){
+export function mountScene(node,src,forge,room){
   const image=new Image();
   image.onload=()=>{
     if(!node.isConnected)return;
@@ -54,7 +55,10 @@ export function mountScene(node,src,forge){
     c.filter='none';
     c.fillStyle=forge?'#30191284':'#f7f3e1a3';c.fillRect(-px,-py,sheet.width,sheet.height);
     const paper=document.createElement('canvas');paper.width=W;paper.height=H;
-    const ink=paper.getContext('2d');stamp(ink,0,0,W,H);
+    const ink=paper.getContext('2d');
+    // Tint the static final-room plate once, before actors and UI are drawn.
+    if(room===2)ink.filter='saturate('+colors.bossFloorSaturation+')';
+    stamp(ink,0,0,W,H);ink.filter='none';
     ink.globalCompositeOperation='destination-in';
     for(const [x,y] of [[38,0],[-38,0],[0,46],[0,-38]]){
       const a=x<0?W:0,b=y<0?H:0,fade=ink.createLinearGradient(a,b,a+x,b+y);

@@ -1,4 +1,4 @@
-import reference from '../art/wind-armored.png';
+import reference from 'realm-art:wind-portrait';
 import {bake,portrait} from './pose.js';
 import {paintYan} from './costume.js';
 import {write} from './stage.js';

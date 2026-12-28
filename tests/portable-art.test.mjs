@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import {SETTLEMENTS} from '../src/jianghu/settlements.js';
 import {STORIES} from '../src/jianghu/routes.js';
 import {master} from '../scripts/ink-masters.js';
+import {goldRatio} from '../scripts/illustration-palette.mjs';
+import {drawGuardBoss,bossHeight} from '../src/jianghu/guard-ink.js';
+import {guardVisual} from '../src/jianghu/guard-trial.js';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const poses=read('art/portable/residents.json');
 const style=read('art/portable/style.json');
@@ -119,11 +122,7 @@ test('palette and pen weights are enforced on authored residents and realm weapo
 });
 
 test('角色绘制颜色必须注册到限定调色板或明确器物/效果组',()=>{
-  const files={
-    core:['src/realms/actors.js','src/realms/ink-figure.js','src/realms/soldier-costume.js','src/realms/forge-costume.js','src/realms/yan/costume.js'],
-    spirit:['src/mask-art.js','src/entities.js','src/realms/ink-spirit.js','src/realms/yan/draw.js'],
-    artifact:['src/attire-ink.js','src/attire.js','src/attune.js']
-  };
+  const files=colorPolicy.rolePaths;
   const palette=new Set(Object.values(style.palette).map(v=>v.toLowerCase()));
   const allowed=new Set([...palette,...colorPolicy.groups.spirit,...colorPolicy.groups.artifact]);
   const violations=[];
@@ -148,4 +147,95 @@ test('角色绘制颜色必须注册到限定调色板或明确器物/效果组'
   assert.equal(colorPolicy.remainingViolations,0);
   assert.ok(colorPolicy.artifactAreaLimit<=.12);
   assert.ok(colorPolicy.effectAreaLimit<=.08);
+});
+
+test('据点首领按原身份、挂点、分组和体量接入墨线层',()=>{
+  const {roles,status,referenceHeight}=read('art/portable/combat-actors.json');
+  const shapes=read('art/portable/guard-shapes.json');
+  assert.deepEqual(manifest.combat,Object.keys(roles));
+  assert.ok(manifest.actions.includes('guard-shapes.json'));
+  assert.deepEqual(status.guardMapping,{
+    wolf:'wolfKing',ape:'stoneApe',chief:'armoredBandit',scorpion:'fireScorpion',bamboo:'bambooSwordsman'
+  });
+  for(const spec of Object.values(roles))assert.ok(spec.details<={soldier:2,elite:3,boss:4}[spec.tier]);
+  for(const [i,[actor,role]] of Object.entries(status.guardMapping).entries()){
+    const spec=roles[role];
+    assert.equal(spec.id,'B0'+(i+1));assert.equal(spec.legacyActor,actor);
+    assert.equal(spec.tier,'boss');assert.equal(spec.groups.length,spec.details);
+    assert.equal(spec.shapes,'guard-shapes.json');
+    assert.ok(spec.scale>=1.5&&spec.scale<=1.65);
+    assert.equal(bossHeight(actor),referenceHeight*spec.scale);
+    assert.ok(style.palette[spec.coat]&&style.palette[spec.secondaryInk]);
+    assert.notEqual(spec.coat,spec.secondaryInk);
+    const beast=['wolf','ape','scorpion'].includes(actor);
+    assert.equal(spec.renderLayer,beast?'src/realms/ink-spirit.js':'src/realms/ink-figure.js');
+    if(beast){
+      for(const view of ['front','side']){
+        const parts=shapes[spec.species][view];
+        assert.ok(parts.some(([joint])=>joint===spec.weaponAnchor));
+        for(const part of parts)for(const [tone,path] of part.at(-1)){
+          assert.ok(['main','wash'].includes(tone)||style.palette[tone]);assert.match(path,/^M.+Z$/i);
+        }
+      }
+    }else{
+      assert.equal(spec.weaponAnchor,'right');assert.ok(shapes[spec.feature].blade.length>=4);
+    }
+  }
+});
+
+test('实绘五首领正侧面和动作相位，坐标有效，绘制不改战斗对象',()=>{
+  const {status}=read('art/portable/combat-actors.json');
+  const old=globalThis.Path2D;
+  try{
+    globalThis.Path2D=class {constructor(d){this.d=d}};
+    for(const actor of Object.keys(status.guardMapping))for(const a of [0,Math.PI/2,Math.PI]){
+      const poses=new Set();
+      for(const state of ['idle','wind','rush','recover','down']){
+        const e=Object.freeze({actor,a,id:7,boss:true,rank:4,dummy:state==='idle',state,timer:.15,
+          dead:state==='down',deathTime:1,fall:.7,landing:{a,span:1},
+          move:['wind','rush'].includes(state)?{a,wind:1,active:1,line:true,
+            ...(actor==='bamboo'?{bamboo:'straight',bodyTravel:()=>0,length:0}:{})}:null});
+        const log=[];
+        const c=new Proxy({},{get(target,k){return (...args)=>{
+          for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n),actor+'/'+state+' '+k);
+          log.push([k,...args]);
+        }}});
+        assert.equal(drawGuardBoss(c,e,guardVisual(e),0,0,bossHeight(actor),0),true);
+        assert.ok(log.some(([op])=>op==='fill'));poses.add(JSON.stringify(log));
+      }
+      assert.ok(poses.size>=4,actor);
+    }
+  }finally{if(old===undefined)delete globalThis.Path2D;else globalThis.Path2D=old}
+});
+
+test('主游戏、双卷试打和燕回研究禁止另列 PNG 来源',()=>{
+  for(const [path,entry] of [['field-view.js','all'],['main.js','all'],['yan/study.js','wind-portrait']]){
+    const src=fs.readFileSync('src/realms/'+path,'utf8');
+    assert.doesNotMatch(src,/\.png\b/i);assert.ok(src.includes('realm-art:'+entry));
+  }
+  const plugin=fs.readFileSync('scripts/bundle.mjs','utf8');
+  assert.match(plugin,/art\/portable\/realm-visuals\.json/);
+  assert.doesNotMatch(plugin,/(?:wind-|forge-|relics).*?\.png\b/);
+  const {books,relics}=read('art/portable/'+manifest.realmVisuals);
+  assert.ok(fs.existsSync(relics));
+  for(const {portrait,road,backgrounds} of Object.values(books)){
+    assert.equal(backgrounds.length,3);
+    for(const path of [portrait,road,...backgrounds])assert.ok(fs.existsSync(path),path);
+  }
+});
+
+test('插画逐张限暖金面积，战场空景降饱和，实时机关不复用旧金色',()=>{
+  const {illustrationAreaLimit:limit,illustrationFiles:files,bossFloorSaturation}=colorPolicy;
+  const {books}=read('art/portable/'+manifest.realmVisuals);
+  const expected=Object.values(books).flatMap(b=>[b.portrait,b.road,b.backgrounds[2]]);
+  assert.deepEqual([...files].sort(),expected.sort());assert.equal(files.length,6);
+  assert.ok(limit>0&&limit<=.27);assert.ok(bossFloorSaturation>=0&&bossFloorSaturation<=.22);
+  for(const file of files){
+    const ratio=goldRatio(file);
+    console.log(file,'goldRatio='+ratio.toFixed(6),'limit='+limit);
+    assert.ok(ratio<=limit,file);
+  }
+  for(const file of ['src/realms/paint.js','src/realms/yan/arena.js'])
+    assert.doesNotMatch(fs.readFileSync(file,'utf8'),/#(?:ffd48b|efd18e|c59151|ffe4a7|f4da9a)|\bgold\b/i);
+  assert.match(fs.readFileSync('src/realms/camera.js','utf8'),/saturate\(.*bossFloorSaturation/);
 });

@@ -13,6 +13,8 @@ import {spawn} from '../src/spirits.js';
 import {maskSpirit} from '../src/mask-art.js';
 import {spirit} from '../src/entities.js';
 import {mountFighter,animateFighter} from '../src/realms/enemy-rig.js';
+import {drawGuardBoss} from '../src/jianghu/guard-ink.js';
+import {guardVisual} from '../src/jianghu/guard-trial.js';
 import {actor} from '../src/realms/actors.js';
 import {proj,STEP,HERO_SCALE} from '../src/math.js';
 import alea from 'alea';
@@ -42,9 +44,9 @@ export async function render(originals,source,portraits){
   mountFighter(yan);for(let j=1;j<90;j++)animateFighter(yan,j*STEP);
   const ids=['hero',...Object.keys(style.residents),...poses.guards.map(id=>'guard-'+id),'wind'],density=4,w=288*density,H=208*density;
   const plate=canvas(3*w,2*H+Math.ceil((ids.length-2)/2)*128*density),ctx=plate.getContext('2d',{willReadFrequently:true});
-  const manifest={version:3,residents:Object.keys(style.residents),combat:Object.keys(combatData.roles),nonHuman:style.nonHuman.kinds,texture:'cast.png',size:[plate.width,plate.height],density,origin:'top-left',axes:'right,down',pivot:'frame-local ground',bounds:'frame-local inclusive alpha >= 24',style:'style.json',rig:'rig.json',actions:['actions.json','yan.json','residents.json','combat-actors.json'],frames:{}};
+  const manifest={version:3,residents:Object.keys(style.residents),combat:Object.keys(combatData.roles),nonHuman:style.nonHuman.kinds,texture:'cast.png',size:[plate.width,plate.height],density,origin:'top-left',axes:'right,down',pivot:'frame-local ground',bounds:'frame-local inclusive alpha >= 24',style:'style.json',rig:'rig.json',actions:['actions.json','yan.json','residents.json','combat-actors.json','guard-shapes.json'],frames:{}};
   manifest.realmVisuals='realm-visuals.json';
-  const board=canvas(1774,4120),c=board.getContext('2d');c.fillStyle='#f6eedc';c.fillRect(0,0,board.width,board.height);
+  const board=canvas(1774,4930),c=board.getContext('2d');c.fillStyle='#f6eedc';c.fillRect(0,0,board.width,board.height);
   const label=(s,x,y,size=20,col='#193b3a',align='left')=>{c.fillStyle=col;c.textAlign=align;c.font=`${size}px "Microsoft YaHei",sans-serif`;c.fillText(s,x,y)};
   const rule=(y,color='#c4b597')=>{c.fillStyle=color;c.fillRect(46,y,1682,1)};
   const title=(y,n,s,note)=>{rule(y);label(n,47,y+39,23,'#a13623');label(s,116,y+40,26);label(note,1724,y+39,18,'#725f48','right')};
@@ -138,7 +140,7 @@ export async function render(originals,source,portraits){
   }
   title(1741,'06','杂兵、精英、首领 · 统一战斗层','实战绘制函数   /   斜正面、侧面、原寸   /   以少侠 40 px 为标尺，标注为档位参考高度');
   const tier={soldier:'杂兵',elite:'精英',boss:'首领'};
-  for(const [i,[id,spec]] of Object.entries(combatData.roles).entries()){
+  for(const [i,[id,spec]] of Object.entries(combatData.roles).filter(([,spec])=>!spec.legacyActor).entries()){
     const col=i%3,row=Math.floor(i/3),x=46+col*568,y=1932+row*235;
     combatShow(id,x+82,y,83,1.1);
     combatShow(id,x+332,y,83,Math.PI);
@@ -162,6 +164,33 @@ export async function render(originals,source,portraits){
     label(combatData.roles[id].label+'    /    封面与登场原画',x+227,2959,18,'#725f48','center');
     label('接战    /    实时墨线',x+645,2959,18,'#193b3a','center');
   }
+  title(2990,'06 续',' 据点首领 · 正侧同尺','少侠标尺 69 px    /    统一 60 px    /    起手与释放    /    40 px 标尺剪影');
+  const notes=['白鬃长吻 · 四足伏身','厚肩低胯 · 长臂重拳','覆肩沉胯 · 前盾重刀','低甲双螯 · 翘尾毒针','斜披弓步 · 破笠长剑'];
+  for(const [i,role] of Object.values(combatData.status.guardMapping).entries()){
+    const spec=combatData.roles[role],x=213+334*i;
+    const showBoss=(dx,y,height,a,phase='idle',ctx=c)=>{
+      const e={actor:spec.legacyActor,boss:true,rank:4,id:0,a,dummy:phase==='idle',state:phase,timer:.12,
+        move:phase==='idle'?null:{a,wind:1,active:1,line:true}};
+      if(e.actor==='bamboo'&&e.move)Object.assign(e.move,{bamboo:'straight',bodyTravel:()=>0,length:0});
+      drawGuardBoss(ctx,e,guardVisual(e),x+dx,y,height,0);
+    };
+    label(spec.id+'    /    '+spec.label,x,3083,22,'#193b3a','center');
+    showBoss(-79,3226,69*spec.scale,Math.PI/2);showBoss(72,3226,69*spec.scale,0);
+    label('正面         '+spec.scale.toFixed(2)+' ×         侧面',x,3296,17,'#725f48','center');
+    showBoss(-65,3403,60,Math.PI/2);showBoss(63,3403,60,0);
+    label('60 px    /    '+notes[i],x,3442,17,'#193b3a','center');
+    showBoss(-78,3604,77,0,'wind');showBoss(68,3604,77,0,'rush');
+    label('蓄力                  出手',x,3646,17,'#725f48','center');
+    const strip=canvas(316,96),pen=strip.getContext('2d');
+    pen.save();pen.translate(65,78);pen.scale(40/h,40/h);
+    actor(pen,g,combatSample('saber',0));pen.restore();
+    showBoss(208-x,78,40*spec.scale,0,'idle',pen);
+    pen.globalCompositeOperation='source-in';pen.fillStyle=style.palette.ink;pen.fillRect(0,0,316,96);
+    c.drawImage(strip,x-158,3664);
+    label(`刀客 40 px        ${spec.id}  ${40*spec.scale} px`,x-15,3773,16,'#725f48','center');
+  }
+  for(const y of [3323,3470,3662])rule(y,'#d9ccae');
+  c.translate(0,810);
   title(2990,'07','居民纯黑剪影测试','去掉颜色与道具明暗，只看 40px 轮廓   /   目标至少 6 类可分');
   function silhouette(id,x){
     const temp=canvas(88,88),tc=temp.getContext('2d');const f=manifest.frames[id+'-right'];tc.save();tc.translate(44,82);tc.scale(.4,.4);inkLegs(tc,'right');tc.drawImage(plate,...f.rect,-f.pivot[0]/density,-f.pivot[1]/density,f.rect[2]/density,f.rect[3]/density);tc.restore();tc.globalCompositeOperation='source-in';tc.fillStyle='#101b21';tc.fillRect(0,0,88,88);c.drawImage(temp,x-44,3093-82);}

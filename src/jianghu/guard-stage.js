@@ -6,10 +6,9 @@ import {offscreen,line,oval,glow,poly,sprite} from '../paint.js';
 import {paintFootfalls} from '../seal/footfalls.js';
 import {guardVisual,guardHeight} from './guard-trial.js';
 import {drawWalker,waiting} from './walk-art.js';
-import {drawBeast} from '../beast-stride.js';
 import {drawSprite,definition,paintSprite} from './atlas.js';
 import {guardDais} from './world-art.js';
-import {paintBambooGuard} from './bamboo/live.js';
+import {drawGuardBoss,bossHeight} from './guard-ink.js';
 
 const {min,max,sin,cos,PI,abs}=Math;
 const palettes={
@@ -145,18 +144,10 @@ function terrain(art,g,r){
   return plate;
 }
 export function guardBody(c,e,v,x,y,h,time){
-  if(drawRetainer(c,e,v,x,y,h,time))return;
-  if(e.boss&&e.actor==='bamboo'&&e.rank>=2){
-    paintBambooGuard(c,e,x,y,h,time);return;
-  }
+  if(drawGuardBoss(c,e,v,x,y,h,time)||drawRetainer(c,e,v,x,y,h,time))return;
   const mobile=v.phase==='chase'||v.phase==='idle';
-  const walking=mobile&&e.travelPose?.amount>.035;
   const scale=h/definition(v.frame).referenceHeight;
-  if(walking&&['wolf','ape','scorpion'].includes(e.actor)){
-    c.save();c.translate(x,y);c.scale((v.flip?-1:1)*h/200,h/200);
-    drawBeast(c,e.actor,e.travelPose,()=>drawSprite(c,v.frame,0,0,{scale:scale*200/h}),v.flip);
-    c.restore();
-  }else if(!(mobile&&drawWalker(c,v.frame,x,y,h,v.flip,e.travelPose,time+e.id))){
+  if(!(mobile&&drawWalker(c,v.frame,x,y,h,v.flip,e.travelPose,time+e.id))){
     if(mobile)waiting(c,v.frame,x,y,scale,v.flip,time+e.id);
     else drawSprite(c,v.frame,x,y,{scale,flip:v.flip});
   }
@@ -188,23 +179,26 @@ class GuardPaper{
   scatter(){}
   actor(c,g,e){
     const v=guardVisual(e),f=definition(v.frame);
-    if(!f)return false;
+    const height=bossHeight(e.actor);
+    if(!height&&!f)return false;
     // The new rig carries its own blade. Do not overlay the old atlas
     // thrust, even on the exact impact tick or during a perfect parry.
     const rig=e.boss&&e.actor==='bamboo'&&e.rank>=2;
-    const x=e.x,y=e.y*DEPTH,h=guardHeight(e),fx=rig?null:definition(v.fx);
+    // Only scale the body. Effect offsets and sizes use their original plate.
+    const effectHeight=guardHeight(e),h=height||effectHeight;
+    const x=e.x,y=e.y*DEPTH,fx=rig?null:definition(v.fx);
     c.save();c.globalAlpha=v.alpha;
     oval(c,x+4,y+1,e.r*1.15,e.r*.44,'#1b352d66');
-    if(fx&&fx.layer!=='front')artFx(c,g,e,v,h);
+    if(fx&&fx.layer!=='front')artFx(c,g,e,v,effectHeight);
     if(e.boss&&e.rank>1&&g.time<1.27){
       const n=g.fx.reduced?3:1+Math.min(3,Math.floor(g.time/.31));
-      drawSprite(c,'rise-'+n,x,y,{width:h*2.48,alpha:clamp((1.27-g.time)*4)});
+      drawSprite(c,'rise-'+n,x,y,{width:effectHeight*2.48,alpha:clamp((1.27-g.time)*4)});
     }
     guardBody(c,e,v,x,y,h,g.time);
-    if(fx&&fx.layer==='front')artFx(c,g,e,v,h);
-    if(e.hurt>0&&!e.dead)glow(c,x,y-h*.47,h*.48,'#ffd486',.42*clamp(e.hurt/.12));
+    if(fx&&fx.layer==='front')artFx(c,g,e,v,effectHeight);
+    if(e.hurt>0&&!e.dead)glow(c,x,y-h*.47,h*.48,'#fff8df',.42*clamp(e.hurt/.12));
     if(!e.dead){
-      const top=rig?y-h*1.09:y-max(h,(f.pivot[1]+4)*h/f.referenceHeight);
+      const top=height?y-h*1.09:y-max(h,(f.pivot[1]+4)*h/f.referenceHeight);
       if(e.boss&&!rig)paintSprite(c,'rank-'+e.rank,x-16,top-48,32,32);
       const k=clamp(e.hp/e.maxHp),len=e.boss?91:50;
       c.fillStyle='#452c20dc';c.fillRect(x-len*.5-1,top-14,len+2,5);

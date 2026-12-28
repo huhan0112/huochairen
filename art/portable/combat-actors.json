@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "unit": "local rig units",
   "outline": [
     0.7,
@@ -111,6 +111,119 @@
       "secondaryInk": "dark",
       "weaponMass": 1.35,
       "shoulder": 17
+    },
+    "wolfKing": {
+      "label": "白鬃狼王",
+      "tier": "boss",
+      "species": "wolf",
+      "legacyActor": "wolf",
+      "coat": "dark",
+      "weapon": "fang",
+      "scale": 1.55,
+      "details": 4,
+      "secondaryInk": "far",
+      "weaponAnchor": "jaw",
+      "renderLayer": "src/realms/ink-spirit.js",
+      "id": "B01",
+      "groups": [
+        "白鬃",
+        "长吻獠牙",
+        "低伏四足",
+        "扫尾"
+      ],
+      "shapes": "guard-shapes.json"
+    },
+    "stoneApe": {
+      "label": "撼山石猿",
+      "tier": "boss",
+      "species": "ape",
+      "legacyActor": "ape",
+      "coat": "dark",
+      "weapon": "fist",
+      "scale": 1.65,
+      "details": 4,
+      "secondaryInk": "far",
+      "weaponAnchor": "knuckles",
+      "renderLayer": "src/realms/ink-spirit.js",
+      "id": "B02",
+      "groups": [
+        "石肩",
+        "压眉",
+        "长臂重拳",
+        "短蹲后腿"
+      ],
+      "shapes": "guard-shapes.json"
+    },
+    "armoredBandit": {
+      "label": "披甲山匪",
+      "tier": "boss",
+      "legacyActor": "chief",
+      "coat": "dark",
+      "trim": "cloth",
+      "feature": "shoulderPlate",
+      "shapes": "guard-shapes.json",
+      "weapon": "cleaver",
+      "scale": 1.55,
+      "details": 4,
+      "secondaryInk": "far",
+      "weaponMass": 1.45,
+      "shoulder": 23,
+      "weaponAnchor": "right",
+      "renderLayer": "src/realms/ink-figure.js",
+      "id": "B03",
+      "groups": [
+        "覆肩",
+        "前盾",
+        "重刀",
+        "沉胯"
+      ],
+      "rigHeight": 114
+    },
+    "fireScorpion": {
+      "label": "赤焰巨蝎",
+      "tier": "boss",
+      "species": "scorpion",
+      "legacyActor": "scorpion",
+      "coat": "dark",
+      "weapon": "stinger",
+      "scale": 1.6,
+      "details": 4,
+      "secondaryInk": "far",
+      "weaponAnchor": "tail",
+      "renderLayer": "src/realms/ink-spirit.js",
+      "id": "B04",
+      "groups": [
+        "低甲",
+        "八足",
+        "双螯",
+        "钩尾"
+      ],
+      "shapes": "guard-shapes.json"
+    },
+    "bambooSwordsman": {
+      "label": "青竹剑客",
+      "tier": "boss",
+      "legacyActor": "bamboo",
+      "coat": "far",
+      "trim": "jade",
+      "feature": "bambooCape",
+      "shapes": "guard-shapes.json",
+      "weapon": "jian",
+      "scale": 1.5,
+      "details": 4,
+      "secondaryInk": "dark",
+      "weaponMass": 1.35,
+      "shoulder": 15,
+      "weaponAnchor": "right",
+      "renderLayer": "src/realms/ink-figure.js",
+      "id": "B05",
+      "groups": [
+        "斜肩长披",
+        "长剑",
+        "弓步",
+        "破笠"
+      ],
+      "rigHeight": 114
     }
   },
   "renderLayer": "src/realms/ink-figure.js",
@@ -124,7 +237,12 @@
       "shield",
       "guard",
       "forge",
-      "wind"
+      "wind",
+      "wolfKing",
+      "stoneApe",
+      "armoredBandit",
+      "fireScorpion",
+      "bambooSwordsman"
     ],
     "pendingNonHuman": [],
     "nonHumanRedrawn": [
@@ -133,12 +251,72 @@
       "entities:2",
       "maskSpirit:3",
       "maskSpirit:4"
-    ]
+    ],
+    "guardMapping": {
+      "wolf": "wolfKing",
+      "ape": "stoneApe",
+      "chief": "armoredBandit",
+      "scorpion": "fireScorpion",
+      "bamboo": "bambooSwordsman"
+    }
   },
   "referenceHeight": 90,
   "restHeight": {
     "regular": 92,
     "forge": 117,
     "wind": 109
+  },
+  "guardTrack": {
+    "columns": [
+      "phase",
+      "load",
+      "strike"
+    ],
+    "wind": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        0
+      ]
+    ],
+    "hit": [
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0.52,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        1
+      ]
+    ],
+    "recover": [
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        0.72,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0
+      ]
+    ]
   }
 }
